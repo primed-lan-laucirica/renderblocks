@@ -372,9 +372,16 @@ export function drawRainOverlay(
     ctx.lineWidth = lerp(1.1, 2.2, effectiveRain)
     ctx.lineCap = 'round'
     ctx.beginPath()
+    const hash01 = (n: number) => {
+      const s = Math.sin(n) * 43758.5453123
+      return s - Math.floor(s)
+    }
     for (let i = 0; i < count; i++) {
-      const rx = ((i * 73.13 + time * Math.abs(slant) * 1.1) % (w + 180)) - 90
-      const ry = ((i * 197.7 + time * speed) % (h + 60)) - 30
+      const seedX = hash01(i * 12.9898 + 1.23)
+      const seedY = hash01(i * 78.233 + 4.56)
+      const spd = speed * (0.82 + hash01(i * 39.425 + 7.89) * 0.36)
+      const rx = ((seedX * (w + 180) + time * Math.abs(slant) * 1.15) % (w + 180)) - 90
+      const ry = ((seedY * (h + 60) + time * spd) % (h + 60)) - 30
       ctx.moveTo(rx, ry)
       ctx.lineTo(rx + (slant / speed) * dropLen, ry + dropLen)
     }
@@ -585,49 +592,58 @@ export function drawDancingCharacter(
   const x0 = -bodyW / 2
   const y0 = -bodyH / 2
 
-  // 1. Cute cartoon limbs (arms + legs, or 8 Octoblock arms on 512!)
-  const limbColor = '#1E293B'
+  // 1. Cute cartoon limbs (legs + left arm behind body; right arm drawn AFTER 3D side face so it is never obscured!)
+  const limbColor = '#0F172A'
+  const limbOutline = 'rgba(255,255,255,0.55)'
   const legSwing = Math.sin(time * (6 + chaos * 5)) * 7
   const armWave = Math.sin(time * (7 + chaos * 6)) * (0.35 + chaos * 0.4)
-  ctx.strokeStyle = limbColor
-  ctx.lineWidth = Math.max(2.5, Math.min(6, bodyW * 0.04))
-  ctx.lineCap = 'round'
-
-  // Legs
+  const limbWidth = Math.max(3, Math.min(6.5, bodyW * 0.04))
   const legLen = Math.max(9, Math.min(24, bodyH * 0.14))
-  ctx.beginPath()
-  ctx.moveTo(-bodyW * 0.18, bodyH / 2)
-  ctx.lineTo(-bodyW * 0.2, bodyH / 2 + legLen + legSwing * 0.35)
-  ctx.moveTo(bodyW * 0.18, bodyH / 2)
-  ctx.lineTo(bodyW * 0.2, bodyH / 2 + legLen - legSwing * 0.35)
-  ctx.stroke()
+  const armLen = Math.max(12, Math.min(30, bodyW * 0.17))
 
-  // Arms
-  const armLen = Math.max(10, Math.min(28, bodyW * 0.16))
-  if (char.faceStyle === 'octo512') {
-    // 8 little arms (4 on each side like Octoblock 512!)
-    for (let k = 0; k < 4; k++) {
-      const ay = y0 + bodyH * (0.45 + k * 0.1)
-      ctx.beginPath()
-      ctx.moveTo(x0, ay)
-      ctx.lineTo(x0 - armLen * 0.8, ay + Math.sin(time * 8 + k) * 6)
-      ctx.moveTo(x0 + bodyW, ay)
-      ctx.lineTo(x0 + bodyW + armLen * 0.8, ay - Math.sin(time * 8 + k) * 6)
-      ctx.stroke()
-    }
-  } else {
+  const strokeLimb = (x1: number, y1: number, x2: number, y2: number, withHand = false) => {
+    ctx.lineCap = 'round'
+    ctx.strokeStyle = limbOutline
+    ctx.lineWidth = limbWidth + 2.4
     ctx.beginPath()
-    ctx.moveTo(x0, 0)
-    ctx.lineTo(x0 - armLen * Math.cos(armWave), -armLen * Math.sin(armWave) - 4)
-    ctx.moveTo(x0 + bodyW, 0)
-    ctx.lineTo(x0 + bodyW + armLen * Math.cos(armWave), armLen * Math.sin(armWave) - 4)
+    ctx.moveTo(x1, y1)
+    ctx.lineTo(x2, y2)
     ctx.stroke()
+
+    ctx.strokeStyle = limbColor
+    ctx.lineWidth = limbWidth
+    ctx.beginPath()
+    ctx.moveTo(x1, y1)
+    ctx.lineTo(x2, y2)
+    ctx.stroke()
+
+    if (withHand) {
+      ctx.fillStyle = limbColor
+      ctx.beginPath()
+      ctx.arc(x2, y2, limbWidth * 0.72, 0, Math.PI * 2)
+      ctx.fill()
+    }
   }
 
-  // 2. 2.5D Top & Right extruded faces (for cubes/3D blocks)
-  const baseColor = designerColors[char.value] ?? char.color
+  // Legs
+  strokeLimb(-bodyW * 0.18, bodyH / 2, -bodyW * 0.2, bodyH / 2 + legLen + legSwing * 0.35)
+  strokeLimb(bodyW * 0.18, bodyH / 2, bodyW * 0.2, bodyH / 2 + legLen - legSwing * 0.35)
+
+  // Left arm(s)
+  if (char.faceStyle === 'octo512') {
+    for (let k = 0; k < 4; k++) {
+      const ay = y0 + bodyH * (0.45 + k * 0.1)
+      strokeLimb(x0, ay, x0 - armLen * 0.85, ay + Math.sin(time * 8 + k) * 6, true)
+    }
+  } else {
+    strokeLimb(x0, 0, x0 - armLen * Math.cos(armWave), -armLen * Math.sin(armWave) - 4, true)
+  }
+
+  // 2. 2.5D Top & Right extruded faces (matched to actual front-face body color)
+  const topSample = cellFillColor(char, cols - 1, 0, cols, rows, designerColors).fill
+  const sideSample = cellFillColor(char, cols - 1, Math.floor(rows / 2), cols, rows, designerColors).fill
   if (char.depth > 1) {
-    ctx.fillStyle = shadeHex(baseColor, 1.15)
+    ctx.fillStyle = shadeHex(topSample, 1.15)
     ctx.strokeStyle = 'rgba(15,23,42,0.5)'
     ctx.lineWidth = Math.max(1.2, Math.min(2.6, unit * 0.06))
     ctx.beginPath()
@@ -639,7 +655,7 @@ export function drawDancingCharacter(
     ctx.fill()
     ctx.stroke()
 
-    ctx.fillStyle = shadeHex(baseColor, 0.72)
+    ctx.fillStyle = shadeHex(sideSample, 0.72)
     ctx.beginPath()
     ctx.moveTo(x0 + bodyW, y0)
     ctx.lineTo(x0 + bodyW + dx, y0 + dy)
@@ -648,6 +664,25 @@ export function drawDancingCharacter(
     ctx.closePath()
     ctx.fill()
     ctx.stroke()
+  }
+
+  // Right arm(s) drawn AFTER the 2.5D side face, anchored cleanly on the visible right side
+  const rightAnchorX = char.depth > 1 ? x0 + bodyW + dx * 0.52 : x0 + bodyW
+  const rightAnchorYOff = char.depth > 1 ? dy * 0.52 : 0
+  const rightReach = (char.depth > 1 ? dx * 0.48 : 0) + armLen
+  if (char.faceStyle === 'octo512') {
+    for (let k = 0; k < 4; k++) {
+      const ay = y0 + bodyH * (0.45 + k * 0.1) + rightAnchorYOff
+      strokeLimb(rightAnchorX, ay, rightAnchorX + rightReach * 0.85, ay - Math.sin(time * 8 + k) * 6, true)
+    }
+  } else {
+    strokeLimb(
+      rightAnchorX,
+      rightAnchorYOff,
+      rightAnchorX + rightReach * Math.cos(armWave),
+      rightAnchorYOff + armLen * Math.sin(armWave) - 4,
+      true,
+    )
   }
 
   // 3. Front cube grid (or staircase silhouette for Step Triangles!)
@@ -790,7 +825,9 @@ export function drawDancingCharacter(
   // 5. Crisp floating label above the shape showing BOTH notation AND the full number!
   if (!options.compact) {
     const hasNotation = Boolean(char.notation && char.notation !== char.label)
-    const labelY = y0 - (char.faceStyle === 'rainbow343' ? Math.max(20, unit * 0.62) : 14)
+    const topEdgeY = y0 + (char.depth > 1 ? dy : 0)
+    const labelCx = char.depth > 1 ? dx * 0.4 : 0
+    const labelY = topEdgeY - (char.faceStyle === 'rainbow343' ? Math.max(20, unit * 0.62) : 14)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'bottom'
 
@@ -802,9 +839,9 @@ export function drawDancingCharacter(
       ctx.font = `900 ${fontSize}px system-ui, -apple-system, sans-serif`
       ctx.lineWidth = 6
       ctx.strokeStyle = 'rgba(15,23,42,0.92)'
-      ctx.strokeText(combined, 0, labelY)
+      ctx.strokeText(combined, labelCx, labelY)
       ctx.fillStyle = '#FFFFFF'
-      ctx.fillText(combined, 0, labelY)
+      ctx.fillText(combined, labelCx, labelY)
     } else {
       // Stacked two-line label so huge numbers (e.g. 10,000³ / = 1,000,000,000,000) stay crisp & legible
       const numSize = Math.round(Math.max(16, Math.min(28, 360 / Math.max(12, char.label.length))))
@@ -813,14 +850,14 @@ export function drawDancingCharacter(
       ctx.strokeStyle = 'rgba(15,23,42,0.92)'
 
       ctx.font = `900 ${numSize}px system-ui, -apple-system, sans-serif`
-      ctx.strokeText(char.label, 0, labelY)
+      ctx.strokeText(char.label, labelCx, labelY)
       ctx.fillStyle = '#FFFFFF'
-      ctx.fillText(char.label, 0, labelY)
+      ctx.fillText(char.label, labelCx, labelY)
 
       ctx.font = `900 ${notSize}px system-ui, -apple-system, sans-serif`
-      ctx.strokeText(char.notation, 0, labelY - numSize - 3)
+      ctx.strokeText(char.notation, labelCx, labelY - numSize - 3)
       ctx.fillStyle = '#FDE047'
-      ctx.fillText(char.notation, 0, labelY - numSize - 3)
+      ctx.fillText(char.notation, labelCx, labelY - numSize - 3)
     }
   }
 
