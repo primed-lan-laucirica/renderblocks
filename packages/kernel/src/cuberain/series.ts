@@ -6,6 +6,8 @@
  * custom keypad-built ranges.
  */
 
+import { NB_BRIGHT, primaryColorForValue, wearCountForValue } from './nbColor'
+
 export type RainSetId = 'cubes' | 'squares' | 'steps' | 'powers' | 'factors' | 'rects' | 'factorials'
 export type RainRangeTier = 'core' | 'big' | 'tiny'
 
@@ -101,32 +103,11 @@ export interface RainSeries {
   characters: RainCharacter[]
 }
 
-export const NB_COLORS: Record<number, string> = {
-  1: '#E52521',
-  2: '#FF8C00',
-  3: '#FFD700',
-  4: '#22C55E',
-  5: '#38BDF8',
-  6: '#6366F1',
-  7: '#A855F7',
-  8: '#EC4899',
-  9: '#94A3B8',
-  10: '#FFFFFF',
-}
+export const NB_COLORS: Record<number, string> = { ...NB_BRIGHT }
 
-export function colorForNumber(n: number): string {
+export function colorForNumber(n: number, decimalPlaces?: number): string {
   if (!Number.isFinite(n) || n <= 0) return '#CBD5E1'
-  if (n < 1) {
-    const scaled = Math.round(n * 10000)
-    const digit = Number(String(scaled).replace(/0+$/, '').slice(-1) || '1')
-    return NB_COLORS[digit] ?? '#38BDF8'
-  }
-  const rounded = Math.round(n)
-  if (rounded <= 10) return NB_COLORS[rounded]
-  if (rounded === 100) return '#EF4444'
-  if (rounded === 1000) return '#991B1B'
-  const mod = rounded % 10
-  return mod === 0 ? '#FFFFFF' : NB_COLORS[mod]
+  return primaryColorForValue(n, decimalPlaces)
 }
 
 const SUP_DIGITS: Record<string, string> = {
@@ -175,147 +156,106 @@ function rampChaos(idx: number, total: number, min = 0.06, max = 0.98): number {
   return Number((min + (idx / (total - 1)) * (max - min)).toFixed(2))
 }
 
-// ---------------------------------------------------------------------------
-// Curated iconic characters (matching YouTube Cubes Band & Squares Band art)
-// ---------------------------------------------------------------------------
-
-const ICONIC_CUBES: Record<number, Partial<RainCharacter>> = {
-  1: { color: '#E52521', faceStyle: 'one', danceStyle: 'hop' },
-  2: { color: '#EC4899', faceStyle: 'octo', danceStyle: 'spin' },
-  3: { color: '#FDBA74', accent: '#6366F1', faceStyle: 'cube27', danceStyle: 'wobble' },
-  4: { color: '#A855F7', accent: '#22C55E', faceStyle: 'window64', danceStyle: 'spin' },
-  5: { color: '#F87171', accent: '#38BDF8', faceStyle: 'cube125', danceStyle: 'hop' },
-  6: { color: '#F5D0A9', accent: '#6D28D9', faceStyle: 'cube216', danceStyle: 'wobble' },
-  7: { color: '#86EFAC', accent: '#FACC15', faceStyle: 'rainbow343', danceStyle: 'fly' },
-  8: { color: '#22D3EE', accent: '#EC4899', faceStyle: 'octo512', danceStyle: 'stomp' },
-  9: { color: '#FACC15', accent: '#DC2626', faceStyle: 'mosaic729', danceStyle: 'stomp' },
-  10: { color: '#991B1B', accent: '#450A0A', faceStyle: 'crimson1000', danceStyle: 'stomp' },
-  11: { color: '#EF4444', accent: '#FFFFFF', faceStyle: 'white10', danceStyle: 'march' },
-  12: { color: '#DC2626', accent: '#FACC15', faceStyle: 'rainbow12c', danceStyle: 'wobble' },
-  13: { color: '#C2410C', accent: '#FACC15', faceStyle: 'orange13c', danceStyle: 'hop' },
-  16: { color: '#16A34A', accent: '#EC4899', faceStyle: 'green16c', danceStyle: 'spin' },
-  17: { color: '#15803D', accent: '#94A3B8', faceStyle: 'silver17c', danceStyle: 'wobble' },
-  19: { color: '#3730A3', accent: '#EC4899', faceStyle: 'heart19c', danceStyle: 'fly' },
-  20: { color: '#C026D3', accent: '#F0ABFC', faceStyle: 'magenta20c', danceStyle: 'stomp' },
+/** Exact near-square [cols, rows] factorization with cols <= rows and cols * rows === n. */
+function bestRectDims(n: number): [number, number] {
+  const safe = Math.max(1, Math.round(n))
+  if (safe === 1) return [1, 1]
+  if (safe === 2 || safe === 3 || safe === 5 || safe === 7) return [1, safe]
+  if (safe === 10) return [2, 5]
+  for (let d = Math.floor(Math.sqrt(safe)); d >= 1; d--) {
+    if (safe % d === 0) {
+      return [d, safe / d]
+    }
+  }
+  return [1, safe]
 }
 
-const CUBE_STYLES: BlockFaceStyle[] = [
-  'window64',
-  'cube125',
-  'cube216',
-  'rainbow343',
-  'octo512',
-  'mosaic729',
-  'crimson1000',
-  'rainbow12c',
-  'orange13c',
-  'green16c',
-  'heart19c',
-  'magenta20c',
-]
+function canonicalFaceStyle(value: number, decimalPlaces?: number): BlockFaceStyle {
+  const wear = wearCountForValue(value, decimalPlaces)
+  if (wear === 1n) return 'one'
+  if (wear === 8n) return 'octo'
+  return 'standard'
+}
+
+// ---------------------------------------------------------------------------
+// Mathematically exact character builders using Designer place-value colours
+// ---------------------------------------------------------------------------
 
 function makeCubeChar(side: number, idx: number, total: number, minScale = 0.26, minChaos = 0.05): RainCharacter {
-  const val = side ** 3
-  const iconic = ICONIC_CUBES[side]
-  const grid = Math.max(1, Math.min(10, Math.round(side)))
-  const style: BlockFaceStyle =
-    iconic?.faceStyle ?? (side % 10 === 0 ? 'crimson1000' : CUBE_STYLES[side % CUBE_STYLES.length])
+  const s = Math.max(1, Math.round(side))
+  const val = s ** 3
   return {
     value: val,
     label: fmtVal(val),
-    notation: `${fmtVal(side)}³`,
-    sublabel: `${fmtVal(side)} × ${fmtVal(side)} × ${fmtVal(side)}`,
-    cols: grid,
-    rows: grid,
-    depth: side === 1 ? 1 : Math.min(5, Math.max(2, Math.ceil(grid / 2))),
+    notation: `${fmtVal(s)}³`,
+    sublabel: `${fmtVal(s)} × ${fmtVal(s)} × ${fmtVal(s)}`,
+    cols: s,
+    rows: s,
+    depth: s,
     scale: rampScale(idx, total, minScale, 0.96),
     naturalChaos: rampChaos(idx, total, minChaos, 0.98),
-    color: iconic?.color ?? colorForNumber(side),
-    accent: iconic?.accent,
-    faceStyle: style,
-    danceStyle: iconic?.danceStyle ?? danceFor(idx),
+    color: colorForNumber(val),
+    faceStyle: canonicalFaceStyle(val),
+    danceStyle: danceFor(idx),
   }
 }
 
 function makeDecimalCubeChar(tenths: number, idx: number, total: number): RainCharacter {
   const side = tenths / 10
   const val = Number((side ** 3).toFixed(3))
-  const grid = Math.max(1, Math.min(10, tenths))
+  const s = Math.max(1, Math.round(tenths))
   return {
     value: val,
     label: fmtVal(val, 3),
     notation: `${fmtVal(side, 1)}³`,
     sublabel: `${fmtVal(side, 1)} × ${fmtVal(side, 1)} × ${fmtVal(side, 1)}`,
-    cols: grid,
-    rows: grid,
-    depth: Math.min(4, Math.max(1, Math.ceil(grid / 3))),
+    cols: s,
+    rows: s,
+    depth: s,
     scale: rampScale(total - 1 - idx, total, 0.28, 0.88),
     naturalChaos: rampChaos(idx, total, 0.14, 0.86),
     decimalPlaces: 3,
-    color: colorForNumber(tenths),
-    faceStyle: tenths === 10 ? 'crimson1000' : tenths === 7 ? 'rainbow343' : tenths === 1 ? 'one' : 'standard',
+    color: colorForNumber(val, 3),
+    faceStyle: canonicalFaceStyle(val, 3),
     danceStyle: danceFor(idx),
   }
 }
 
 function makeSquareChar(side: number, idx: number, total: number, minScale = 0.28): RainCharacter {
-  const val = side * side
-  const grid = Math.max(1, Math.min(10, Math.round(side)))
-  const faceStyle: BlockFaceStyle =
-    side === 1 || side === 10 || side === 100 || side === 1000
-      ? 'one'
-      : side === 3
-        ? 'gray9'
-        : side === 7
-          ? 'rainbow343'
-          : side === 8
-            ? 'window64'
-            : 'standard'
-  const colorMap: Record<number, string> = {
-    1: '#E52521',
-    2: '#22C55E',
-    3: '#94A3B8',
-    4: '#4ADE80',
-    5: '#38BDF8',
-    6: '#FDE047',
-    7: '#86EFAC',
-    8: '#A855F7',
-    9: '#F472B6',
-    10: '#F87171',
-  }
+  const s = Math.max(1, Math.round(side))
+  const val = s * s
   return {
     value: val,
     label: fmtVal(val),
-    notation: `${fmtVal(side)}²`,
-    sublabel: `${fmtVal(side)} × ${fmtVal(side)}`,
-    cols: grid,
-    rows: grid,
+    notation: `${fmtVal(s)}²`,
+    sublabel: `${fmtVal(s)} × ${fmtVal(s)}`,
+    cols: s,
+    rows: s,
     depth: 1,
     scale: rampScale(idx, total, minScale, 0.95),
     naturalChaos: rampChaos(idx, total, 0.06, 0.94),
-    color: colorMap[side] ?? colorForNumber(side),
-    accent: side === 6 ? '#7C3AED' : side === 10 ? '#DC2626' : undefined,
-    faceStyle,
+    color: colorForNumber(val),
+    faceStyle: canonicalFaceStyle(val),
     danceStyle: danceFor(idx),
   }
 }
 
 function makeDecimalSquareChar(side: number, places: number, idx: number, total: number): RainCharacter {
   const val = Number((side * side).toFixed(places * 2))
-  const grid = Math.max(1, Math.min(10, Math.round(side * 10 ** places)))
+  const s = Math.max(1, Math.round(side * 10 ** places))
   return {
     value: val,
     label: fmtVal(val, places * 2),
     notation: `${fmtVal(side, places)}²`,
     sublabel: `${fmtVal(side, places)} × ${fmtVal(side, places)}`,
-    cols: grid,
-    rows: grid,
+    cols: s,
+    rows: s,
     depth: 1,
     scale: rampScale(total - 1 - idx, total, 0.26, 0.88),
     naturalChaos: rampChaos(idx, total, 0.12, 0.84),
     decimalPlaces: places * 2,
-    color: colorForNumber(grid),
-    faceStyle: grid === 1 ? 'one' : grid === 7 ? 'rainbow343' : 'standard',
+    color: colorForNumber(val, places * 2),
+    faceStyle: canonicalFaceStyle(val, places * 2),
     danceStyle: danceFor(idx),
   }
 }
@@ -325,13 +265,13 @@ function triangleNum(k: number): number {
 }
 
 function makeStepChar(k: number, idx: number, total: number, minScale = 0.28): RainCharacter {
-  const val = triangleNum(k)
-  const steps = Math.max(1, Math.min(10, k))
+  const steps = Math.max(1, Math.round(k))
+  const val = triangleNum(steps)
   return {
     value: val,
     label: fmtVal(val),
-    notation: `T(${fmtVal(k)})`,
-    sublabel: k <= 4 ? Array.from({ length: k }, (_, i) => i + 1).join('+') : `1+2+…+${fmtVal(k)}`,
+    notation: `T(${fmtVal(steps)})`,
+    sublabel: steps <= 4 ? Array.from({ length: steps }, (_, i) => i + 1).join('+') : `1+2+…+${fmtVal(steps)}`,
     shapeKind: 'stairs',
     cols: steps,
     rows: steps,
@@ -339,27 +279,28 @@ function makeStepChar(k: number, idx: number, total: number, minScale = 0.28): R
     scale: rampScale(idx, total, minScale, 0.95),
     naturalChaos: rampChaos(idx, total, 0.08, 0.95),
     color: colorForNumber(val),
-    faceStyle: k === 1 ? 'one' : k === 7 ? 'rainbow7' : 'standard',
+    faceStyle: canonicalFaceStyle(val),
     danceStyle: idx % 2 === 0 ? 'march' : 'hop',
   }
 }
 
 function makeDecimalStepChar(k: number, scalePow: number, idx: number, total: number): RainCharacter {
-  const val = Number((triangleNum(k) / 10 ** scalePow).toFixed(scalePow))
+  const steps = Math.max(1, Math.round(k))
+  const val = Number((triangleNum(steps) / 10 ** scalePow).toFixed(scalePow))
   return {
     value: val,
     label: fmtVal(val, scalePow),
-    notation: `T(${k}) ÷ ${fmtVal(10 ** scalePow)}`,
-    sublabel: `${k} tiny steps`,
+    notation: `T(${steps}) ÷ ${fmtVal(10 ** scalePow)}`,
+    sublabel: `${steps} tiny steps`,
     shapeKind: 'stairs',
-    cols: k,
-    rows: k,
+    cols: steps,
+    rows: steps,
     depth: 1,
     scale: rampScale(total - 1 - idx, total, 0.3, 0.86),
     naturalChaos: rampChaos(idx, total, 0.12, 0.8),
     decimalPlaces: scalePow,
-    color: colorForNumber(k),
-    faceStyle: k === 1 ? 'one' : 'standard',
+    color: colorForNumber(val, scalePow),
+    faceStyle: canonicalFaceStyle(val, scalePow),
     danceStyle: 'march',
   }
 }
@@ -369,96 +310,98 @@ function makePowerChar(base: number, exp: number, idx: number, total: number): R
   const isFrac = exp < 0
   const places = isFrac ? Math.min(4, Math.max(1, Math.ceil(-exp * Math.log10(base)) + 1)) : 0
   const val = isFrac ? Number(raw.toFixed(places)) : raw
-  const grid =
-    val === 1
-      ? 1
-      : isFrac
-        ? Math.max(2, Math.min(8, 8 + exp))
-        : Math.max(2, Math.min(10, Math.round(Math.log2(Math.max(2, val)))))
+
+  let cols = 1
+  let rows = 1
+  let depth = 1
+  if (exp === 0) {
+    cols = 1
+    rows = 1
+    depth = 1
+  } else if (!isFrac && exp >= 3 && exp % 3 === 0) {
+    // True perfect cube (e.g. 2³=8, 2⁶=64, 2⁹=512, 3³=27, 10³=1000)
+    const side = base ** (exp / 3)
+    cols = side
+    rows = side
+    depth = side
+  } else if (!isFrac) {
+    if (exp === 1 && (base === 2 || base === 3 || base === 5)) {
+      cols = 1
+      rows = base
+    } else if (val === 10) {
+      cols = 2
+      rows = 5
+    } else {
+      // Exact O(1) near-square upright factorization: cols = base^floor(e/2), rows = base^ceil(e/2)
+      const lo = Math.floor(exp / 2)
+      const hi = exp - lo
+      cols = base ** lo
+      rows = base ** hi
+    }
+  } else {
+    // Negative powers: exact block count for their decimal wear count (e.g. 0.5 -> 1×5, 0.25 -> 5×5, 0.125 -> 5×5×5)
+    const wear = Number(wearCountForValue(val, places))
+    const cbrt = Math.round(Math.cbrt(wear))
+    if (wear > 1 && cbrt ** 3 === wear) {
+      cols = cbrt
+      rows = cbrt
+      depth = cbrt
+    } else {
+      const [c, r] = bestRectDims(wear)
+      cols = c
+      rows = r
+    }
+  }
+
   return {
     value: val,
     label: fmtVal(val, places),
     notation: `${base}${toSup(exp)}`,
     sublabel: exp === 0 ? 'Power of zero' : `${base} to the ${exp}`,
-    cols: grid,
-    rows: grid,
-    depth: exp >= 3 ? Math.min(5, Math.max(2, Math.floor(exp / 2))) : 1,
+    cols,
+    rows,
+    depth,
     scale: isFrac ? rampScale(total - 1 - idx, total, 0.28, 0.88) : rampScale(idx, total, 0.28, 0.96),
     naturalChaos: rampChaos(idx, total, 0.1, 0.98),
     decimalPlaces: places || undefined,
-    color: colorForNumber(val >= 1 ? val : Math.abs(exp)),
-    accent: base === 10 ? '#E52521' : undefined,
-    faceStyle:
-      val === 1
-        ? 'one'
-        : val === 8
-          ? 'octo'
-          : val === 64
-            ? 'window64'
-            : val === 512
-              ? 'octo512'
-              : val >= 1000 && base === 10
-                ? 'crimson1000'
-                : val === 10
-                  ? 'white10'
-                  : 'standard',
+    color: colorForNumber(val, places || undefined),
+    faceStyle: canonicalFaceStyle(val, places || undefined),
     danceStyle: danceFor(idx),
   }
 }
 
-function bestRectDims(n: number): [number, number] {
-  let bestR = 1
-  let bestC = n
-  for (let d = Math.floor(Math.sqrt(n)); d >= 1; d--) {
-    if (n % d === 0) {
-      bestR = d
-      bestC = n / d
-      break
-    }
-  }
-  return [bestR, bestC]
-}
-
 function makeFactorChar(n: number, idx: number, total: number): RainCharacter {
   const [r, c] = bestRectDims(n)
-  const scaleVis = Math.max(r, c) > 10 ? 10 / Math.max(r, c) : 1
-  const cols = Math.max(2, Math.min(10, Math.round(c * scaleVis)))
-  const rows = Math.max(2, Math.min(10, Math.round(r * scaleVis)))
   return {
     value: n,
     label: fmtVal(n),
     notation: `${fmtVal(r)} × ${fmtVal(c)}`,
     sublabel: 'Super Rectangle',
-    cols,
-    rows,
-    depth: n >= 100 ? 3 : 2,
+    cols: r,
+    rows: c,
+    depth: 1,
     scale: rampScale(idx, total, 0.36, 0.95),
     naturalChaos: rampChaos(idx, total, 0.1, 0.96),
     color: colorForNumber(n),
-    accent: n % 10 === 0 ? '#E52521' : '#0F172A',
-    faceStyle: n % 100 === 0 ? 'white10' : n === 64 ? 'window64' : 'standard',
+    faceStyle: canonicalFaceStyle(n),
     danceStyle: danceFor(idx),
   }
 }
 
 function makeRectChar(r: number, c: number, idx: number, total: number): RainCharacter {
   const val = r * c
-  const ratio = c / Math.max(1, r)
-  const cols = Math.max(2, Math.min(10, Math.round(Math.min(10, Math.max(3, Math.sqrt(Math.min(val, 100)) * Math.sqrt(ratio))))))
-  const rows = Math.max(2, Math.min(10, Math.round(cols / Math.max(0.5, ratio))))
   return {
     value: val,
     label: fmtVal(val),
     notation: `${fmtVal(r)} × ${fmtVal(c)}`,
     sublabel: `Area ${fmtVal(val)}`,
-    cols,
-    rows,
-    depth: val >= 500 ? 3 : 1,
+    cols: c,
+    rows: r,
+    depth: 1,
     scale: rampScale(idx, total, 0.34, 0.95),
     naturalChaos: rampChaos(idx, total, 0.1, 0.94),
     color: colorForNumber(val),
-    accent: '#FACC15',
-    faceStyle: val === 100 ? 'one' : 'standard',
+    faceStyle: canonicalFaceStyle(val),
     danceStyle: danceFor(idx),
   }
 }
@@ -471,31 +414,19 @@ function factorial(n: number): number {
 
 function makeFactorialChar(n: number, idx: number, total: number): RainCharacter {
   const val = factorial(n)
-  const grid = n <= 1 ? 1 : n === 2 ? 2 : Math.min(10, n + 1)
-  const faceStyle: BlockFaceStyle =
-    n <= 1
-      ? 'one'
-      : n === 5
-        ? 'cube125'
-        : n === 6
-          ? 'mosaic729'
-          : n === 7
-            ? 'rainbow343'
-            : n >= 8
-              ? 'crimson1000'
-              : 'standard'
+  const [r, c] = bestRectDims(val)
   return {
     value: val,
     label: fmtVal(val),
     notation: `${n}!`,
     sublabel: n <= 1 ? `${n} factorial` : `1 × 2 × … × ${n}`,
-    cols: n === 2 ? 1 : grid,
-    rows: n === 2 ? 2 : grid,
-    depth: n >= 4 ? Math.min(5, n - 2) : 1,
+    cols: r,
+    rows: c,
+    depth: 1,
     scale: rampScale(idx, total, 0.26, 0.96),
     naturalChaos: rampChaos(idx, total, 0.12, 1.0),
     color: colorForNumber(val),
-    faceStyle,
+    faceStyle: canonicalFaceStyle(val),
     danceStyle: n >= 6 ? 'stomp' : danceFor(idx),
   }
 }
@@ -1234,7 +1165,7 @@ export function characterForNumber(rawValue: number): RainCharacter {
       scale: 0.42 + n * 0.04,
       naturalChaos: 0.18,
       color,
-      faceStyle: n === 1 ? 'one' : 'standard',
+      faceStyle: canonicalFaceStyle(n),
       danceStyle: 'hop',
     }
   }
@@ -1250,14 +1181,31 @@ export function characterForNumber(rawValue: number): RainCharacter {
       scale: 0.62,
       naturalChaos: 0.32,
       color,
-      accent: n === 10 ? '#E52521' : undefined,
-      faceStyle: n === 7 ? 'rainbow7' : n === 9 ? 'gray9' : n === 8 ? 'octo' : n === 10 ? 'white10' : 'standard',
+      faceStyle: canonicalFaceStyle(n),
       danceStyle: n === 8 ? 'spin' : 'wobble',
     }
   }
-  const side = Math.min(10, Math.max(3, Math.ceil(Math.sqrt(Math.min(n, 100)))))
-  const cols = n <= 20 ? 2 : Math.min(10, side)
-  const rows = n <= 20 ? Math.ceil(n / 2) : Math.min(10, Math.ceil(Math.min(n, 100) / cols))
+  const cbrt = Math.round(Math.cbrt(n))
+  if (cbrt > 1 && cbrt ** 3 === n) {
+    return {
+      value: n,
+      label: fmtVal(n),
+      notation: `${fmtVal(cbrt)}³`,
+      sublabel: `${fmtVal(cbrt)} × ${fmtVal(cbrt)} × ${fmtVal(cbrt)}`,
+      cols: cbrt,
+      rows: cbrt,
+      depth: cbrt,
+      scale: Math.min(0.92, 0.54 + Math.log10(n) * 0.12),
+      naturalChaos: Math.min(0.95, 0.35 + Math.log10(n) * 0.2),
+      color,
+      faceStyle: canonicalFaceStyle(n),
+      danceStyle: 'stomp',
+    }
+  }
+  const [c, r] = bestRectDims(n)
+  // For primes > 10 (where c === 1), use Designer's near-square width so it's not a 1×17 hairline
+  const cols = c === 1 ? Math.max(2, Math.floor(Math.sqrt(n))) : c
+  const rows = c === 1 ? Math.ceil(n / cols) : r
   return {
     value: n,
     label: fmtVal(n),
@@ -1265,12 +1213,11 @@ export function characterForNumber(rawValue: number): RainCharacter {
     sublabel: 'Super Number!',
     cols,
     rows,
-    depth: n >= 27 ? 3 : 2,
+    depth: 1,
     scale: Math.min(0.92, 0.58 + Math.log10(n) * 0.12),
     naturalChaos: Math.min(0.95, 0.35 + Math.log10(n) * 0.2),
     color,
-    accent: '#E52521',
-    faceStyle: n % 10 === 0 ? 'white10' : 'standard',
+    faceStyle: canonicalFaceStyle(n),
     danceStyle: 'spin',
   }
 }

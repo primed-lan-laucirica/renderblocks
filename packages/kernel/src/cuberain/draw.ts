@@ -5,6 +5,14 @@
  * + true scale progression + weather-reactive expressions researched across
  * YouTube "Cubes band numberblocks" videos.
  */
+import {
+  bandParts,
+  bands,
+  colourOf,
+  limbColorForValue,
+  wearCountForValue,
+  type Band,
+} from './nbColor'
 import type { RainCharacter, StageThemeId } from './series'
 
 const RAINBOW = ['#EF4444', '#F97316', '#FACC15', '#22C55E', '#38BDF8', '#6366F1', '#A855F7']
@@ -423,110 +431,521 @@ export function drawRainOverlay(
   }
 }
 
-/** Community-authentic per-cube cell color for iconic Cubes Band characters. */
-function cellFillColor(
-  char: RainCharacter,
-  c: number,
-  r: number,
-  cols: number,
-  rows: number,
-  designerColors: Record<number, string>,
-): { fill: string; stroke: string } {
-  const custom = designerColors[char.value]
-  if (custom) return { fill: custom, stroke: 'rgba(15,23,42,0.45)' }
-
-  const style = char.faceStyle ?? 'standard'
-  const isBorder = c === 0 || c === cols - 1 || r === 0 || r === rows - 1
-
-  if (style === 'rainbow7') {
-    return { fill: RAINBOW[(rows - 1 - r) % RAINBOW.length], stroke: 'rgba(15,23,42,0.45)' }
+/** A contiguous cell range [start, start + count) laid row-by-row from bottom up, `cols` wide. */
+function runRects(
+  start: bigint,
+  count: bigint,
+  cols: bigint,
+): { col: number; rowFromBottom: number; w: number; h: number }[] {
+  const out: { col: number; rowFromBottom: number; w: number; h: number }[] = []
+  let s = start
+  let left = count
+  const c = Number(cols)
+  if (s % cols !== 0n && left > 0n) {
+    const col = s % cols
+    const take = left < cols - col ? left : cols - col
+    out.push({ col: Number(col), rowFromBottom: Number(s / cols), w: Number(take), h: 1 })
+    s += take
+    left -= take
   }
-  if (style === 'gray9') {
-    const shades = ['#CBD5E1', '#94A3B8', '#64748B']
-    return { fill: shades[r % shades.length], stroke: 'rgba(15,23,42,0.45)' }
+  const fullRows = left / cols
+  if (fullRows > 0n) {
+    out.push({ col: 0, rowFromBottom: Number(s / cols), w: c, h: Number(fullRows) })
+    s += fullRows * cols
+    left -= fullRows * cols
   }
-  if (style === 'white10') {
-    return { fill: '#FFFFFF', stroke: '#DC2626' }
+  if (left > 0n) {
+    out.push({ col: 0, rowFromBottom: Number(s / cols), w: Number(left), h: 1 })
   }
-  if (style === 'cube27') {
-    if (r === 0 && c < 2) return { fill: '#67E8F9', stroke: '#0F172A' }
-    if (r === 0 && c === 2) return { fill: '#FB923C', stroke: '#0F172A' }
-    return { fill: '#FFF7ED', stroke: '#DC2626' }
-  }
-  if (style === 'window64') {
-    return { fill: isBorder ? '#A855F7' : '#4ADE80', stroke: 'rgba(15,23,42,0.45)' }
-  }
-  if (style === 'cube125') {
-    if (r === 0) return { fill: c % 2 === 0 ? '#DC2626' : '#FCA5A5', stroke: 'rgba(15,23,42,0.4)' }
-    if (r === 1) return { fill: c % 2 === 0 ? '#F87171' : '#FEE2E2', stroke: 'rgba(15,23,42,0.4)' }
-    if (r === rows - 1) return { fill: c % 2 === 0 ? '#38BDF8' : '#E0F2FE', stroke: 'rgba(15,23,42,0.4)' }
-    return { fill: c % 2 === 0 ? '#FDBA74' : '#FFF7ED', stroke: 'rgba(15,23,42,0.4)' }
-  }
-  if (style === 'cube216') {
-    if (isBorder) return { fill: '#EED2A4', stroke: 'rgba(120,53,15,0.45)' }
-    if (r === rows - 2 || (r === rows - 3 && c >= 2 && c <= cols - 3)) {
-      return { fill: '#6D28D9', stroke: 'rgba(15,23,42,0.4)' }
-    }
-    return { fill: '#F8FAFC', stroke: 'rgba(15,23,42,0.35)' }
-  }
-  if (style === 'rainbow343') {
-    if (c === 0 && r > 0) return { fill: '#EA580C', stroke: 'rgba(15,23,42,0.4)' }
-    if (isBorder) return { fill: '#FEF08A', stroke: 'rgba(15,23,42,0.4)' }
-    if (r === Math.floor(rows / 2) && c >= 2 && c <= cols - 3) {
-      return { fill: '#EAB308', stroke: 'rgba(15,23,42,0.35)' }
-    }
-    return { fill: '#86EFAC', stroke: 'rgba(15,23,42,0.35)' }
-  }
-  if (style === 'octo512') {
-    const inWindow = r >= 1 && r <= 3 && c >= 2 && c <= cols - 3
-    if (inWindow) return { fill: '#FDE2E4', stroke: 'rgba(15,23,42,0.35)' }
-    return { fill: (c + r) % 2 === 0 ? '#22D3EE' : '#06B6D4', stroke: 'rgba(15,23,42,0.42)' }
-  }
-  if (style === 'mosaic729') {
-    if (r === 0) return { fill: c < 5 ? '#DC2626' : '#C026D3', stroke: 'rgba(15,23,42,0.45)' }
-    if (r === 1) return { fill: '#94A3B8', stroke: 'rgba(15,23,42,0.5)' }
-    if (r >= rows - 2) return { fill: c < 4 ? '#4ADE80' : '#22D3EE', stroke: 'rgba(15,23,42,0.4)' }
-    if (c >= cols - 2) return { fill: '#A855F7', stroke: 'rgba(15,23,42,0.4)' }
-    if (c < 2) return { fill: '#EED2A4', stroke: 'rgba(15,23,42,0.4)' }
-    return { fill: '#FDE047', stroke: 'rgba(15,23,42,0.35)' }
-  }
-  if (style === 'crimson1000') {
-    return { fill: (c + r) % 2 === 0 ? '#991B1B' : '#7F1D1D', stroke: 'rgba(30,10,10,0.65)' }
-  }
-  if (style === 'rainbow12c') {
-    if (isBorder) return { fill: '#DC2626', stroke: 'rgba(15,23,42,0.5)' }
-    return { fill: RAINBOW[(r - 1) % RAINBOW.length], stroke: 'rgba(15,23,42,0.35)' }
-  }
-  if (style === 'orange13c') {
-    if (r === 0 && c < 7) return { fill: c % 2 === 0 ? '#DC2626' : '#E2E8F0', stroke: 'rgba(15,23,42,0.4)' }
-    if (r === 1 && c < 6) return { fill: RAINBOW[c % RAINBOW.length], stroke: 'rgba(15,23,42,0.4)' }
-    return { fill: (c + r) % 2 === 0 ? '#C2410C' : '#9A3412', stroke: 'rgba(15,23,42,0.45)' }
-  }
-  if (style === 'green16c') {
-    if (c >= 3 && c <= 6 && r >= 1) return { fill: r >= 7 ? '#1E293B' : '#64748B', stroke: 'rgba(15,23,42,0.45)' }
-    return { fill: '#16A34A', stroke: 'rgba(15,23,42,0.45)' }
-  }
-  if (style === 'silver17c') {
-    if (c >= 3 && c <= 7 && r >= 2 && r <= 7) {
-      return { fill: c <= 5 ? '#94A3B8' : '#334155', stroke: 'rgba(15,23,42,0.45)' }
-    }
-    return { fill: '#15803D', stroke: 'rgba(15,23,42,0.45)' }
-  }
-  if (style === 'heart19c') {
-    const dx = Math.abs(c - (cols - 1) / 2)
-    const dy = Math.abs(r - (rows - 1) / 2)
-    if (dx + dy <= 2.4) return { fill: '#38BDF8', stroke: 'rgba(15,23,42,0.4)' }
-    if (dx + dy <= 3.6) return { fill: '#EC4899', stroke: 'rgba(15,23,42,0.4)' }
-    return { fill: '#3730A3', stroke: 'rgba(15,23,42,0.5)' }
-  }
-  if (style === 'magenta20c') {
-    return { fill: (c + r) % 2 === 0 ? '#C026D3' : '#A21CAF', stroke: 'rgba(15,23,42,0.45)' }
-  }
-
-  return { fill: char.color, stroke: char.accent ?? 'rgba(15,23,42,0.42)' }
+  return out
 }
 
-/** Draw a dancing 2.5D Numberblock character with true scale, iconic face, arms/legs & exponent badge! */
+function drawParallelogram(
+  ctx: CanvasRenderingContext2D,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  x3: number,
+  y3: number,
+  x4: number,
+  y4: number,
+  fill: string,
+  tint: string | null,
+  stroke: string | null,
+  lineWidth: number,
+): void {
+  ctx.beginPath()
+  ctx.moveTo(x1, y1)
+  ctx.lineTo(x2, y2)
+  ctx.lineTo(x3, y3)
+  ctx.lineTo(x4, y4)
+  ctx.closePath()
+  ctx.fillStyle = fill
+  ctx.fill()
+  if (tint) {
+    ctx.fillStyle = tint
+    ctx.fill()
+  }
+  if (stroke && lineWidth > 0) {
+    ctx.strokeStyle = stroke
+    ctx.lineWidth = lineWidth
+    ctx.stroke()
+  }
+}
+
+/**
+ * Draw a flat 2D Numberblock (squares, factorials, factors, rectangles, non-cube powers)
+ * using exact block counts and Designer place-value colour bands.
+ */
+function drawFlat2DBody(
+  ctx: CanvasRenderingContext2D,
+  x0: number,
+  y0: number,
+  bodyW: number,
+  bodyH: number,
+  cols: number,
+  rows: number,
+  unit: number,
+  totalN: bigint,
+  bs: Band[],
+): void {
+  const strokeW = Math.max(0.9, Math.min(2.4, unit * 0.07))
+  const exactBlockByBlock = totalN <= 1000n && cols <= 40 && rows <= 40
+
+  if (exactBlockByBlock) {
+    const count = Number(totalN)
+    const drawCellBorder = unit >= 3.2
+    for (let i = 0; i < count; i++) {
+      const col = i % cols
+      const rFromBottom = Math.floor(i / cols)
+      const cxCell = x0 + col * unit
+      const cyCell = y0 + (rows - 1 - rFromBottom) * unit
+      const { fill, edge } = colourOf(totalN, BigInt(i), bs)
+      ctx.fillStyle = fill
+      ctx.fillRect(cxCell, cyCell, unit, unit)
+      if (drawCellBorder) {
+        ctx.strokeStyle = edge ?? 'rgba(15,23,42,0.34)'
+        ctx.lineWidth = edge ? Math.max(1.1, strokeW) : strokeW
+        ctx.strokeRect(cxCell + 0.35, cyCell + 0.35, Math.max(0.5, unit - 0.7), Math.max(0.5, unit - 0.7))
+      }
+    }
+  } else {
+    // Huge counts: exact proportional Designer bands (zero loops over millions of blocks!)
+    const colsBig = BigInt(cols)
+    const totalNum = Number(totalN)
+    const useFractionalBands = totalN > 1000000n || rows > 250
+    if (useFractionalBands) {
+      for (const b of bs) {
+        for (const part of bandParts(b)) {
+          const f0 = Number(part.start) / totalNum
+          const f1 = Number(part.start + part.count) / totalNum
+          const yBotRaw = y0 + bodyH * (1 - f0)
+          // Keep thin top accent bands (e.g. 2,000 inside 512,000) visibly crisp
+          const drawH = Math.min(bodyH, Math.max(2.5, bodyH * (f1 - f0)))
+          const yTop = Math.max(y0, yBotRaw - drawH)
+          const yBot = Math.min(y0 + bodyH, Math.max(yBotRaw, yTop + drawH))
+          ctx.fillStyle = part.fill
+          ctx.fillRect(x0, yTop, bodyW, Math.max(1, yBot - yTop))
+        }
+      }
+    } else {
+      for (const b of bs) {
+        for (const part of bandParts(b)) {
+          ctx.fillStyle = part.fill
+          for (const r of runRects(part.start, part.count, colsBig)) {
+            const rx = x0 + r.col * unit
+            const ry = y0 + (rows - r.rowFromBottom - r.h) * unit
+            ctx.fillRect(rx, ry, r.w * unit, r.h * unit)
+          }
+        }
+      }
+    }
+
+    // Subtle fading grid while cells are still wide enough to see
+    if (unit >= 4 && cols <= 64 && rows <= 64) {
+      ctx.save()
+      ctx.strokeStyle = `rgba(15,23,42,${Math.min(0.28, (unit - 3.5) / 22)})`
+      ctx.lineWidth = 1
+      ctx.beginPath()
+      for (let c = 1; c < cols; c++) {
+        const lx = x0 + c * unit
+        ctx.moveTo(lx, y0)
+        ctx.lineTo(lx, y0 + bodyH)
+      }
+      for (let r = 1; r < rows; r++) {
+        const ly = y0 + r * unit
+        ctx.moveTo(x0, ly)
+        ctx.lineTo(x0 + bodyW, ly)
+      }
+      ctx.stroke()
+      ctx.restore()
+    }
+  }
+
+  // Outer silhouette border (uses dominant band's edge colour for pale numbers like 10, 1,000, 512,000)
+  const fullCells = BigInt(cols) * BigInt(rows)
+  const firstEdge = bandParts(bs[0])[0]?.edge
+  ctx.strokeStyle = firstEdge ?? 'rgba(15,23,42,0.72)'
+  ctx.lineWidth = Math.max(2, strokeW * 1.35)
+  if (totalN >= fullCells) {
+    ctx.strokeRect(x0, y0, bodyW, bodyH)
+  } else {
+    // Prime / partial top row silhouette
+    const rem = Number(totalN % BigInt(cols))
+    const fullRows = Math.floor(Number(totalN) / cols)
+    const fullTopY = y0 + (rows - fullRows) * unit
+    ctx.beginPath()
+    ctx.moveTo(x0, y0 + bodyH)
+    ctx.lineTo(x0 + bodyW, y0 + bodyH)
+    ctx.lineTo(x0 + bodyW, fullTopY)
+    if (rem > 0) {
+      ctx.lineTo(x0 + rem * unit, fullTopY)
+      ctx.lineTo(x0 + rem * unit, y0)
+      ctx.lineTo(x0, y0)
+    } else {
+      ctx.lineTo(x0, fullTopY)
+    }
+    ctx.closePath()
+    ctx.stroke()
+  }
+}
+
+/**
+ * Draw a true 2.5D extruded `s × s × s` cube with exact per-block Designer place-value colours
+ * on all 3 visible faces (Front, Top, Right) for `s <= 10`, and exact proportional Designer
+ * bands wrapping cleanly around Front, Right, and Top faces for large cubes (e.g. 80³ = 512,000).
+ */
+function drawCube3DBody(
+  ctx: CanvasRenderingContext2D,
+  x0: number,
+  y0: number,
+  bodyW: number,
+  bodyH: number,
+  side: number,
+  unit: number,
+  dx: number,
+  dy: number,
+  totalN: bigint,
+  bs: Band[],
+): void {
+  const strokeW = Math.max(1, Math.min(2.4, unit * 0.065))
+  const firstEdge = bandParts(bs[0])[0]?.edge
+  const outlineColor = firstEdge ?? 'rgba(15,23,42,0.72)'
+
+  if (side <= 10) {
+    // Exact 3D block indexing: bottom-to-top (y), back-to-front (z), left-to-right (x)
+    // Back-to-front places units/remainder blocks right along the visible FRONT-TOP row!
+    const cellIdx = (x: number, yFromBottom: number, zBackToFront: number): bigint =>
+      BigInt(yFromBottom * side * side + zBackToFront * side + x)
+
+    const stepDx = dx / side
+    const stepDy = dy / side
+    const cellLine = unit >= 4 ? strokeW : 0
+
+    // 1. TOP FACE (y = side - 1): z = 0 (back) -> side - 1 (front)
+    for (let z = 0; z < side; z++) {
+      // z = side - 1 touches the front edge (offset 0), z = 0 is at the back (offset dx, dy)
+      const backStep = side - 1 - z
+      const ox0 = backStep * stepDx
+      const oy0 = backStep * stepDy
+      const ox1 = (backStep + 1) * stepDx
+      const oy1 = (backStep + 1) * stepDy
+      for (let x = 0; x < side; x++) {
+        const { fill, edge } = colourOf(totalN, cellIdx(x, side - 1, z), bs)
+        const bx = x0 + x * unit
+        drawParallelogram(
+          ctx,
+          bx + ox0,
+          y0 + oy0,
+          bx + unit + ox0,
+          y0 + oy0,
+          bx + unit + ox1,
+          y0 + oy1,
+          bx + ox1,
+          y0 + oy1,
+          fill,
+          'rgba(255,255,255,0.16)',
+          edge ?? 'rgba(15,23,42,0.34)',
+          cellLine,
+        )
+      }
+    }
+
+    // 2. RIGHT FACE (x = side - 1): y = 0 (bottom) -> side - 1 (top), z = 0 (back) -> side - 1 (front)
+    for (let y = 0; y < side; y++) {
+      const cyBot = y0 + (side - y) * unit
+      const cyTop = cyBot - unit
+      for (let z = 0; z < side; z++) {
+        const backStep = side - 1 - z
+        const ox0 = backStep * stepDx
+        const oy0 = backStep * stepDy
+        const ox1 = (backStep + 1) * stepDx
+        const oy1 = (backStep + 1) * stepDy
+        const { fill, edge } = colourOf(totalN, cellIdx(side - 1, y, z), bs)
+        drawParallelogram(
+          ctx,
+          x0 + bodyW + ox0,
+          cyTop + oy0,
+          x0 + bodyW + ox1,
+          cyTop + oy1,
+          x0 + bodyW + ox1,
+          cyBot + oy1,
+          x0 + bodyW + ox0,
+          cyBot + oy0,
+          fill,
+          'rgba(0,0,0,0.2)',
+          edge ?? 'rgba(15,23,42,0.34)',
+          cellLine,
+        )
+      }
+    }
+
+    // 3. FRONT FACE (z = side - 1): y = 0 (bottom) -> side - 1 (top), x = 0 -> side - 1
+    for (let y = 0; y < side; y++) {
+      const cyCell = y0 + (side - 1 - y) * unit
+      for (let x = 0; x < side; x++) {
+        const cxCell = x0 + x * unit
+        const { fill, edge } = colourOf(totalN, cellIdx(x, y, side - 1), bs)
+        ctx.fillStyle = fill
+        ctx.fillRect(cxCell, cyCell, unit, unit)
+        if (cellLine > 0) {
+          ctx.strokeStyle = edge ?? 'rgba(15,23,42,0.34)'
+          ctx.lineWidth = edge ? Math.max(1.15, cellLine) : cellLine
+          ctx.strokeRect(cxCell + 0.35, cyCell + 0.35, Math.max(0.5, unit - 0.7), Math.max(0.5, unit - 0.7))
+        }
+      }
+    }
+  } else {
+    // Large 3D cube (e.g. 20³ = 8,000, 80³ = 512,000, 100³ = 1,000,000, 10,000³):
+    // Proportional Designer bands wrap cleanly across Front, Right, and Top faces!
+    const allParts = bs.flatMap((b) => bandParts(b))
+    const totalNum = Number(totalN)
+
+    // 1. TOP FACE: bands intersecting the top layer [(side-1)*side², side³)
+    const layerSize = totalNum / side
+    const topLayerStart = totalNum - layerSize
+    // Base fill with dominant top-layer band
+    const topFallback = allParts[allParts.length - 1]?.fill ?? '#FFFFFF'
+    drawParallelogram(
+      ctx,
+      x0,
+      y0,
+      x0 + bodyW,
+      y0,
+      x0 + bodyW + dx,
+      y0 + dy,
+      x0 + dx,
+      y0 + dy,
+      topFallback,
+      null,
+      null,
+      0,
+    )
+    for (const part of allParts) {
+      const pStart = Number(part.start)
+      const pEnd = Number(part.start + part.count)
+      const lo = Math.max(pStart, topLayerStart)
+      const hi = Math.min(pEnd, totalNum)
+      if (hi <= lo) continue
+      // z goes back (0 -> offset dx,dy) to front (1 -> offset 0,0)
+      const t0 = (lo - topLayerStart) / layerSize
+      const t1 = (hi - topLayerStart) / layerSize
+      const bx0 = (1 - t0) * dx
+      const by0 = (1 - t0) * dy
+      const bx1 = (1 - t1) * dx
+      const by1 = (1 - t1) * dy
+      drawParallelogram(
+        ctx,
+        x0 + bx1,
+        y0 + by1,
+        x0 + bodyW + bx1,
+        y0 + by1,
+        x0 + bodyW + bx0,
+        y0 + by0,
+        x0 + bx0,
+        y0 + by0,
+        part.fill,
+        'rgba(255,255,255,0.16)',
+        null,
+        0,
+      )
+    }
+
+    // 2. RIGHT FACE: vertical bands matching the front face + 3D side shading
+    for (const part of allParts) {
+      const f0 = Number(part.start) / totalNum
+      const f1 = Number(part.start + part.count) / totalNum
+      const yBotRaw = y0 + bodyH * (1 - f0)
+      const drawH = Math.min(bodyH, Math.max(2.5, bodyH * (f1 - f0)))
+      const yTop = Math.max(y0, yBotRaw - drawH)
+      const yBot = Math.min(y0 + bodyH, Math.max(yBotRaw, yTop + drawH))
+      drawParallelogram(
+        ctx,
+        x0 + bodyW,
+        yTop,
+        x0 + bodyW + dx,
+        yTop + dy,
+        x0 + bodyW + dx,
+        yBot + dy,
+        x0 + bodyW,
+        yBot,
+        part.fill,
+        'rgba(0,0,0,0.2)',
+        null,
+        0,
+      )
+    }
+
+    // 3. FRONT FACE: proportional horizontal bands from bottom up
+    for (const part of allParts) {
+      const f0 = Number(part.start) / totalNum
+      const f1 = Number(part.start + part.count) / totalNum
+      const yBotRaw = y0 + bodyH * (1 - f0)
+      const drawH = Math.min(bodyH, Math.max(2.5, bodyH * (f1 - f0)))
+      const yTop = Math.max(y0, yBotRaw - drawH)
+      const yBot = Math.min(y0 + bodyH, Math.max(yBotRaw, yTop + drawH))
+      ctx.fillStyle = part.fill
+      ctx.fillRect(x0, yTop, bodyW, Math.max(1, yBot - yTop))
+    }
+
+    // Subtle fading grid on medium cubes (e.g. 11³–30³) when cells are visible
+    if (side <= 32 && unit >= 4) {
+      ctx.save()
+      ctx.strokeStyle = `rgba(15,23,42,${Math.min(0.24, (unit - 3.5) / 22)})`
+      ctx.lineWidth = 1
+      ctx.beginPath()
+      for (let i = 1; i < side; i++) {
+        const frac = i / side
+        // Front grid
+        ctx.moveTo(x0 + frac * bodyW, y0)
+        ctx.lineTo(x0 + frac * bodyW, y0 + bodyH)
+        ctx.moveTo(x0, y0 + frac * bodyH)
+        ctx.lineTo(x0 + bodyW, y0 + frac * bodyH)
+        // Top grid
+        ctx.moveTo(x0 + frac * bodyW, y0)
+        ctx.lineTo(x0 + frac * bodyW + dx, y0 + dy)
+        ctx.moveTo(x0 + frac * dx, y0 + frac * dy)
+        ctx.lineTo(x0 + bodyW + frac * dx, y0 + frac * dy)
+        // Right grid
+        ctx.moveTo(x0 + bodyW + frac * dx, y0 + frac * dy)
+        ctx.lineTo(x0 + bodyW + frac * dx, y0 + bodyH + frac * dy)
+        ctx.moveTo(x0 + bodyW, y0 + frac * bodyH)
+        ctx.lineTo(x0 + bodyW + dx, y0 + frac * bodyH + dy)
+      }
+      ctx.stroke()
+      ctx.restore()
+    }
+  }
+
+  // Crisp outer 3D wireframe border (coloured in edge colour for pale cubes like 1,000 & 512,000!)
+  ctx.save()
+  ctx.strokeStyle = outlineColor
+  ctx.lineWidth = Math.max(2, strokeW * 1.35)
+  ctx.lineJoin = 'round'
+  // Front face border
+  ctx.strokeRect(x0, y0, bodyW, bodyH)
+  // Top & right outer prism edges
+  ctx.beginPath()
+  ctx.moveTo(x0, y0)
+  ctx.lineTo(x0 + dx, y0 + dy)
+  ctx.lineTo(x0 + bodyW + dx, y0 + dy)
+  ctx.lineTo(x0 + bodyW + dx, y0 + bodyH + dy)
+  ctx.lineTo(x0 + bodyW, y0 + bodyH)
+  ctx.moveTo(x0 + bodyW, y0)
+  ctx.lineTo(x0 + bodyW + dx, y0 + dy)
+  ctx.stroke()
+  ctx.restore()
+}
+
+/**
+ * Draw a Step Triangle `T(k)` staircase with exact `1 + 2 + … + k` block count
+ * and bottom-to-top Designer place-value colours.
+ */
+function drawStaircaseBody(
+  ctx: CanvasRenderingContext2D,
+  x0: number,
+  y0: number,
+  bodyW: number,
+  bodyH: number,
+  steps: number,
+  unit: number,
+  totalN: bigint,
+  bs: Band[],
+): void {
+  const strokeW = Math.max(0.9, Math.min(2.4, unit * 0.07))
+  const firstEdge = bandParts(bs[0])[0]?.edge
+
+  if (steps <= 22) {
+    // Exact block-by-block, bottom row up so largest place-value band sits cleanly at the bottom
+    let idx = 0n
+    const drawCellBorder = unit >= 3.2
+    for (let rFromBottom = 0; rFromBottom < steps; rFromBottom++) {
+      const rowCols = steps - rFromBottom
+      const cyCell = y0 + (steps - 1 - rFromBottom) * unit
+      for (let c = 0; c < rowCols; c++) {
+        const cxCell = x0 + c * unit
+        const { fill, edge } = colourOf(totalN, idx, bs)
+        idx += 1n
+        ctx.fillStyle = fill
+        ctx.fillRect(cxCell, cyCell, unit, unit)
+        if (drawCellBorder) {
+          ctx.strokeStyle = edge ?? 'rgba(15,23,42,0.34)'
+          ctx.lineWidth = edge ? Math.max(1.1, strokeW) : strokeW
+          ctx.strokeRect(cxCell + 0.35, cyCell + 0.35, Math.max(0.5, unit - 0.7), Math.max(0.5, unit - 0.7))
+        }
+      }
+    }
+  } else {
+    // Large staircase (e.g. T(100) = 5,050, T(1000) = 500,500): clip to stepped silhouette & fill exact area bands
+    const stride = Math.max(1, Math.floor(steps / 100))
+    const buildStairPath = () => {
+      ctx.beginPath()
+      ctx.moveTo(x0, y0 + bodyH)
+      ctx.lineTo(x0, y0)
+      for (let c = 0; c < steps; c += stride) {
+        const nextC = Math.min(steps, c + stride)
+        const hFrac = (steps - c) / steps
+        const sx0 = x0 + (c / steps) * bodyW
+        const sx1 = x0 + (nextC / steps) * bodyW
+        const sy = y0 + bodyH * (1 - hFrac)
+        ctx.lineTo(sx0, sy)
+        ctx.lineTo(sx1, sy)
+      }
+      ctx.lineTo(x0 + bodyW, y0 + bodyH)
+      ctx.closePath()
+    }
+
+    ctx.save()
+    buildStairPath()
+    ctx.clip()
+    const totalNum = Number(totalN)
+    for (const b of bs) {
+      for (const part of bandParts(b)) {
+        const cum0 = Number(part.start) / totalNum
+        const cum1 = Number(part.start + part.count) / totalNum
+        // Cumulative area of right triangle from bottom up: A(f) = 1 - (1 - f)^2 => f = 1 - sqrt(1 - A)
+        const f0 = 1 - Math.sqrt(Math.max(0, 1 - cum0))
+        const f1 = 1 - Math.sqrt(Math.max(0, 1 - cum1))
+        const yBot = y0 + bodyH * (1 - f0)
+        const drawH = Math.max(2, bodyH * (f1 - f0))
+        const yTop = Math.max(y0, yBot - drawH)
+        ctx.fillStyle = part.fill
+        ctx.fillRect(x0, yTop, bodyW, Math.max(1, yBot - yTop))
+      }
+    }
+    ctx.restore()
+
+    ctx.save()
+    buildStairPath()
+    ctx.strokeStyle = firstEdge ?? 'rgba(15,23,42,0.72)'
+    ctx.lineWidth = Math.max(2, strokeW * 1.3)
+    ctx.stroke()
+    ctx.restore()
+  }
+}
+
+/** Draw a dancing 2.5D Numberblock character with exact block counts, Designer place-value colours, face, arms/legs & badge! */
 export function drawDancingCharacter(
   ctx: CanvasRenderingContext2D,
   char: RainCharacter,
@@ -536,21 +955,27 @@ export function drawDancingCharacter(
   time: number,
   chaos: number,
   beatPulse: number,
-  designerColors: Record<number, string>,
+  _designerColors: Record<number, string>,
   options: { compact?: boolean } = {},
 ): void {
-  const cols = char.cols
-  const rows = char.rows
-  // Respect true Cubes Band scale progression in watch mode, full fill in compact card previews
+  const cols = Math.max(1, char.cols)
+  const rows = Math.max(1, char.rows)
+  const isCube3D = char.depth > 1 && char.shapeKind !== 'stairs'
+  const isStairs = char.shapeKind === 'stairs'
+
+  // Respect true scale progression in watch mode, full fill in compact card previews
   const box = options.compact ? maxBox * 0.88 : maxBox * char.scale
-  const unit = Math.min(box / Math.max(cols, 1), box / Math.max(rows, 1))
+  const unit = Math.min(box / cols, box / rows)
   const bodyW = cols * unit
   const bodyH = rows * unit
 
-  // Extruded 2.5D top + right depth vector
-  const depthScale = Math.min(char.depth, 5) * 0.14
-  const dx = unit * Math.min(1.4, Math.max(0.26, cols * depthScale * 0.34))
-  const dy = -dx * 0.56
+  // Crisp oblique 2.5D depth vector proportional to cube face width (scales cleanly from 2³ to 10,000³)
+  const dx = isCube3D ? bodyW * 0.34 : 0
+  const dy = isCube3D ? -dx * 0.56 : 0
+
+  // Canonical Designer place-value bands for this character's exact value
+  const totalN = wearCountForValue(char.value, char.decimalPlaces)
+  const bs = bands(totalN)
 
   // Beat-synced contrasting "bouncing around" choreography:
   //  - Sunny (<0.4): wide, joyful cartoon hops leaping left-and-right with springy landing squash
@@ -562,7 +987,7 @@ export function drawDancingCharacter(
   const bounceCurve = Math.abs(hopPhase)
   const landingSquash = Math.pow(1 - bounceCurve, 3)
 
-  // Horizontal bouncing travel (scaled down for towering 10³ blocks so they stay nicely framed)
+  // Horizontal bouncing travel (scaled down for towering blocks so they stay nicely framed)
   const roomFactor = Math.max(0.28, 1.15 - char.scale)
   const roamX = options.compact
     ? 0
@@ -579,7 +1004,6 @@ export function drawDancingCharacter(
     tilt = Math.sin(time * (2.8 + chaos * 3.8)) * (0.32 + chaos * 0.34)
     hopY = -bounce * 1.15
   } else if (char.danceStyle === 'wobble') {
-    // Off-kilter bouncing polka wobble
     tilt = Math.sin(time * (5.6 + chaos * 5.2)) * (0.18 + chaos * 0.18)
   } else if (char.danceStyle === 'stomp') {
     const stompLift = Math.pow(Math.max(0, Math.sin(time * (3.6 + chaos * 3.8))), 1.7)
@@ -620,14 +1044,15 @@ export function drawDancingCharacter(
   const x0 = -bodyW / 2
   const y0 = -bodyH / 2
 
-  // 1. Cute cartoon limbs (legs + left arm behind body; right arm drawn AFTER 3D side face so it is never obscured!)
-  const limbColor = '#0F172A'
-  const limbOutline = 'rgba(255,255,255,0.55)'
+  // 1. Limbs in Designer's units colour (darker shade with subtle contrast halo)
+  const limbColor = shadeHex(limbColorForValue(char.value, char.decimalPlaces), 0.72)
+  const limbOutline = 'rgba(255,255,255,0.58)'
   const legSwing = Math.sin(time * (6 + chaos * 5)) * 7
   const armWave = Math.sin(time * (7 + chaos * 6)) * (0.35 + chaos * 0.4)
-  const limbWidth = Math.max(3, Math.min(6.5, bodyW * 0.04))
+  const limbRef = Math.max(24, Math.min(bodyW, bodyH))
+  const limbWidth = Math.max(3, Math.min(6.5, limbRef * 0.055))
   const legLen = Math.max(9, Math.min(24, bodyH * 0.14))
-  const armLen = Math.max(12, Math.min(30, bodyW * 0.17))
+  const armLen = Math.max(12, Math.min(30, limbRef * 0.22))
 
   const strokeLimb = (x1: number, y1: number, x2: number, y2: number, withHand = false) => {
     ctx.lineCap = 'round'
@@ -657,123 +1082,45 @@ export function drawDancingCharacter(
   strokeLimb(-bodyW * 0.18, bodyH / 2, -bodyW * 0.2, bodyH / 2 + legLen + legSwing * 0.35)
   strokeLimb(bodyW * 0.18, bodyH / 2, bodyW * 0.2, bodyH / 2 + legLen - legSwing * 0.35)
 
-  // Left arm(s)
-  if (char.faceStyle === 'octo512') {
-    for (let k = 0; k < 4; k++) {
-      const ay = y0 + bodyH * (0.45 + k * 0.1)
-      strokeLimb(x0, ay, x0 - armLen * 0.85, ay + Math.sin(time * 8 + k) * 6, true)
-    }
+  // Left arm (drawn behind body)
+  strokeLimb(x0, 0, x0 - armLen * Math.cos(armWave), -armLen * Math.sin(armWave) - 4, true)
+
+  // 2. Body (exact 2.5D Cube, Staircase, or 2D Grid in canonical Designer place-value bands)
+  if (isCube3D) {
+    drawCube3DBody(ctx, x0, y0, bodyW, bodyH, cols, unit, dx, dy, totalN, bs)
+  } else if (isStairs) {
+    drawStaircaseBody(ctx, x0, y0, bodyW, bodyH, cols, unit, totalN, bs)
   } else {
-    strokeLimb(x0, 0, x0 - armLen * Math.cos(armWave), -armLen * Math.sin(armWave) - 4, true)
+    drawFlat2DBody(ctx, x0, y0, bodyW, bodyH, cols, rows, unit, totalN, bs)
   }
 
-  // 2. 2.5D Top & Right extruded faces (matched to actual front-face body color)
-  const topSample = cellFillColor(char, cols - 1, 0, cols, rows, designerColors).fill
-  const sideSample = cellFillColor(char, cols - 1, Math.floor(rows / 2), cols, rows, designerColors).fill
-  if (char.depth > 1) {
-    ctx.fillStyle = shadeHex(topSample, 1.15)
-    ctx.strokeStyle = 'rgba(15,23,42,0.5)'
-    ctx.lineWidth = Math.max(1.2, Math.min(2.6, unit * 0.06))
-    ctx.beginPath()
-    ctx.moveTo(x0, y0)
-    ctx.lineTo(x0 + dx, y0 + dy)
-    ctx.lineTo(x0 + bodyW + dx, y0 + dy)
-    ctx.lineTo(x0 + bodyW, y0)
-    ctx.closePath()
-    ctx.fill()
-    ctx.stroke()
+  // Right arm drawn AFTER the 3D side face so it is never obscured behind the extrusion
+  const rightAnchorX = isCube3D ? x0 + bodyW + dx * 0.52 : x0 + bodyW
+  const rightAnchorYOff = isCube3D ? dy * 0.52 : 0
+  const rightReach = (isCube3D ? dx * 0.48 : 0) + armLen
+  strokeLimb(
+    rightAnchorX,
+    rightAnchorYOff,
+    rightAnchorX + rightReach * Math.cos(armWave),
+    rightAnchorYOff + armLen * Math.sin(armWave) - 4,
+    true,
+  )
 
-    ctx.fillStyle = shadeHex(sideSample, 0.72)
-    ctx.beginPath()
-    ctx.moveTo(x0 + bodyW, y0)
-    ctx.lineTo(x0 + bodyW + dx, y0 + dy)
-    ctx.lineTo(x0 + bodyW + dx, y0 + bodyH + dy)
-    ctx.lineTo(x0 + bodyW, y0 + bodyH)
-    ctx.closePath()
-    ctx.fill()
-    ctx.stroke()
-  }
-
-  // Right arm(s) drawn AFTER the 2.5D side face, anchored cleanly on the visible right side
-  const rightAnchorX = char.depth > 1 ? x0 + bodyW + dx * 0.52 : x0 + bodyW
-  const rightAnchorYOff = char.depth > 1 ? dy * 0.52 : 0
-  const rightReach = (char.depth > 1 ? dx * 0.48 : 0) + armLen
-  if (char.faceStyle === 'octo512') {
-    for (let k = 0; k < 4; k++) {
-      const ay = y0 + bodyH * (0.45 + k * 0.1) + rightAnchorYOff
-      strokeLimb(rightAnchorX, ay, rightAnchorX + rightReach * 0.85, ay - Math.sin(time * 8 + k) * 6, true)
-    }
-  } else {
-    strokeLimb(
-      rightAnchorX,
-      rightAnchorYOff,
-      rightAnchorX + rightReach * Math.cos(armWave),
-      rightAnchorYOff + armLen * Math.sin(armWave) - 4,
-      true,
-    )
-  }
-
-  // 3. Front cube grid (or staircase silhouette for Step Triangles!)
-  const strokeW = Math.max(1, Math.min(2.6, unit * 0.06))
-  const isStairs = char.shapeKind === 'stairs'
-  for (let c = 0; c < cols; c++) {
-    const colHeight = isStairs ? Math.max(1, rows - c) : rows
-    for (let rFromBottom = 0; rFromBottom < colHeight; rFromBottom++) {
-      const r = rows - 1 - rFromBottom
-      const cxCell = x0 + c * unit
-      const cyCell = y0 + r * unit
-      const { fill, stroke } = cellFillColor(char, c, r, cols, rows, designerColors)
-      ctx.fillStyle = fill
-      ctx.fillRect(cxCell, cyCell, unit, unit)
-      ctx.strokeStyle = stroke
-      ctx.lineWidth = strokeW
-      ctx.strokeRect(cxCell, cyCell, unit, unit)
-    }
-  }
-
-  // Crisp outer silhouette border (only rectangular outline for non-stairs)
-  if (!isStairs) {
-    ctx.strokeStyle = 'rgba(15,23,42,0.72)'
-    ctx.lineWidth = Math.max(2, strokeW * 1.4)
-    ctx.strokeRect(x0, y0, bodyW, bodyH)
-  }
-
-  // Signature rainbow spiky crown on 343 / 49!
-  if (char.faceStyle === 'rainbow343') {
-    const spikes = 14
-    const sw = bodyW / spikes
-    for (let i = 0; i < spikes; i++) {
-      ctx.fillStyle = RAINBOW[i % RAINBOW.length]
-      ctx.beginPath()
-      ctx.moveTo(x0 + i * sw, y0)
-      ctx.lineTo(x0 + (i + 0.5) * sw, y0 - Math.max(7, unit * 0.42))
-      ctx.lineTo(x0 + (i + 1) * sw, y0)
-      ctx.closePath()
-      ctx.fill()
-    }
-  }
-
-  // 4. Expressive Numberblocks Face!
-  const isOneEye = char.faceStyle === 'one' || char.faceStyle === 'crimson1000'
+  // 3. Expressive Numberblocks Face!
+  const isOneEye = char.faceStyle === 'one'
+  const isOcto = char.faceStyle === 'octo'
   const worried = !options.compact && chaos >= 0.62 && char.naturalChaos >= 0.55
   const faceCx = isStairs && cols >= 3 ? -bodyW * 0.17 : 0
-  const faceCy =
-    isStairs && rows >= 3
-      ? y0 + bodyH * 0.64
-      : char.faceStyle === 'octo512'
-        ? y0 + bodyH * 0.3
-        : char.faceStyle === 'cube216'
-          ? y0 + bodyH * 0.34
-          : y0 + bodyH * 0.42
-  const faceScale = Math.min(bodyW, bodyH) * (isStairs && cols >= 3 ? 0.72 : 1)
+  const faceCy = isStairs && rows >= 3 ? y0 + bodyH * 0.64 : y0 + bodyH * 0.42
+  const faceScale = Math.max(36, Math.min(bodyW, bodyH)) * (isStairs && cols >= 3 ? 0.72 : 1)
   const eyeW = Math.max(5.5, faceScale * (isOneEye ? 0.145 : 0.088))
   const eyeH = eyeW * (isOneEye ? 1.05 : 1.32)
   const eyeGap = faceScale * 0.12
   const pupilShiftX = Math.sin(time * 2.8) * eyeW * 0.22
   const pupilShiftY = Math.cos(time * 2.1) * eyeH * 0.12
 
-  // Optional pink spiky Octoblock mask around eyes on 8, 512, 16³
-  if (char.faceStyle === 'octo' || char.faceStyle === 'octo512' || char.faceStyle === 'green16c') {
+  // Pink Octoblock eye mask on 8 / 0.008
+  if (isOcto) {
     ctx.save()
     ctx.fillStyle = '#EC4899'
     const mw = eyeGap * 2.7
@@ -811,7 +1158,7 @@ export function drawDancingCharacter(
     drawEye(faceCx + eyeGap, faceCy)
   }
 
-  // Worried eyebrows in heavy storm (authentic Cubes Band 7³–10³ emotion!)
+  // Worried eyebrows in heavy storm
   if (worried && !isOneEye) {
     ctx.strokeStyle = '#0F172A'
     ctx.lineWidth = Math.max(2, eyeW * 0.26)
@@ -850,12 +1197,12 @@ export function drawDancingCharacter(
     ctx.stroke()
   }
 
-  // 5. Crisp floating label above the shape showing BOTH notation AND the full number!
+  // 4. Crisp floating label above the shape showing BOTH notation AND the full number!
   if (!options.compact) {
     const hasNotation = Boolean(char.notation && char.notation !== char.label)
-    const topEdgeY = y0 + (char.depth > 1 ? dy : 0)
-    const labelCx = char.depth > 1 ? dx * 0.4 : 0
-    const labelY = topEdgeY - (char.faceStyle === 'rainbow343' ? Math.max(20, unit * 0.62) : 14)
+    const topEdgeY = y0 + (isCube3D ? dy : 0)
+    const labelCx = isCube3D ? dx * 0.4 : 0
+    const labelY = topEdgeY - 14
     ctx.textAlign = 'center'
     ctx.textBaseline = 'bottom'
 
@@ -871,7 +1218,6 @@ export function drawDancingCharacter(
       ctx.fillStyle = '#FFFFFF'
       ctx.fillText(combined, labelCx, labelY)
     } else {
-      // Stacked two-line label so huge numbers (e.g. 10,000³ / = 1,000,000,000,000) stay crisp & legible
       const numSize = Math.round(Math.max(16, Math.min(28, 360 / Math.max(12, char.label.length))))
       const notSize = Math.round(Math.max(17, Math.min(26, numSize + 2)))
       ctx.lineWidth = 5
