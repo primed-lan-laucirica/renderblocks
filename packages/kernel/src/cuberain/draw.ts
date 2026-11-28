@@ -1082,8 +1082,20 @@ export function drawDancingCharacter(
   strokeLimb(-bodyW * 0.18, bodyH / 2, -bodyW * 0.2, bodyH / 2 + legLen + legSwing * 0.35)
   strokeLimb(bodyW * 0.18, bodyH / 2, bodyW * 0.2, bodyH / 2 + legLen - legSwing * 0.35)
 
+  // Staircase arm anchor: sit at shoulder height (~68% down) flush against the rightmost step block at that row
+  const stairRowFromBottom = isStairs ? Math.min(cols - 1, Math.floor(0.32 * cols)) : 0
+  const stairRightCols = cols - stairRowFromBottom
+  const stairArmY = isStairs ? y0 + bodyH - (stairRowFromBottom + 0.5) * unit : 0
+  const stairRightX = isStairs ? x0 + (stairRightCols / cols) * bodyW : x0 + bodyW
+
   // Left arm (drawn behind body)
-  strokeLimb(x0, 0, x0 - armLen * Math.cos(armWave), -armLen * Math.sin(armWave) - 4, true)
+  strokeLimb(
+    x0,
+    stairArmY,
+    x0 - armLen * Math.cos(armWave),
+    stairArmY - armLen * Math.sin(armWave) - 4,
+    true,
+  )
 
   // 2. Body (exact 2.5D Cube, Staircase, or 2D Grid in canonical Designer place-value bands)
   if (isCube3D) {
@@ -1095,8 +1107,8 @@ export function drawDancingCharacter(
   }
 
   // Right arm drawn AFTER the 3D side face so it is never obscured behind the extrusion
-  const rightAnchorX = isCube3D ? x0 + bodyW + dx * 0.52 : x0 + bodyW
-  const rightAnchorYOff = isCube3D ? dy * 0.52 : 0
+  const rightAnchorX = isCube3D ? x0 + bodyW + dx * 0.52 : stairRightX
+  const rightAnchorYOff = isCube3D ? dy * 0.52 : stairArmY
   const rightReach = (isCube3D ? dx * 0.48 : 0) + armLen
   strokeLimb(
     rightAnchorX,
