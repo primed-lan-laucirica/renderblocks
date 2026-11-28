@@ -127,15 +127,20 @@ function clip(name: string): HTMLAudioElement {
 let token = 0
 
 /** Play clips back to back. A new call cancels whatever is still speaking. */
-export function playClips(names: string[], volume = 1): void {
+export function playClips(names: string[], volume = 1, onDone?: () => void): void {
   const mine = ++token
   let i = 0
   const next = () => {
-    if (mine !== token || i >= names.length) return
+    if (mine !== token) return
+    if (i >= names.length) {
+      onDone?.()
+      return
+    }
     const a = clip(names[i++])
     a.volume = volume
     a.currentTime = 0
     a.onended = next
+    a.onerror = next
     void a.play().catch(() => {
       // Autoplay restrictions before first interaction — skip ahead.
       next()
@@ -144,8 +149,8 @@ export function playClips(names: string[], volume = 1): void {
   next()
 }
 
-export function speakNumber(value: number | bigint, volume = 1): void {
-  playClips(numberToClips(value), volume)
+export function speakNumber(value: number | bigint, volume = 1, places = 4, onDone?: () => void): void {
+  playClips(numberToClips(value, places), volume, onDone)
 }
 
 const OP_SLUG: Record<string, string> = {

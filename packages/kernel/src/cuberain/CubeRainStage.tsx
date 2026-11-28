@@ -1,8 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { speakNumber, stopSpeech } from '../numberSpeech'
+import { numberToClips, speakNumber, stopSpeech } from '../numberSpeech'
 import { drawDancingCharacter, drawRainBackdrop, drawRainOverlay, readDesignerColors } from './draw'
 import { CubeBandSynth } from './music'
 import type { MusicStyleId, RainCharacter, StageThemeId } from './series'
+
+const SPEAK_PREF_KEY = 'rb:cuberain:speakLabels'
+
+function readSpeakPref(): boolean {
+  try {
+    if (typeof localStorage === 'undefined') return true
+    return localStorage.getItem(SPEAK_PREF_KEY) !== 'off'
+  } catch {
+    return true
+  }
+}
 
 interface CubeRainStageProps {
   title: string
@@ -27,10 +38,10 @@ const PRESETS: { label: string; mode: CurveMode; chaos?: number }[] = [
 
 /**
  * Full-screen Cube Raining Watch Stage (60 fps 2.5D Canvas + procedural Cubes Band synth)
- * with a Sneeze-style bottom Chaos / Rain curve slider.
- *
- * Used both as the main stage of the standalone Cube Raining tile AND as the
- * ~30-second celebratory reward overlay when a QT is answered right.
+ * with:
+ *  - Sneeze-style bottom Chaos / Rain curve slider
+ *  - Toggleable spoken number labels that ALWAYS complete before cutting to the next shape
+ *  - Screen wake lock while watching
  */
 export function CubeRainStage({
   title,
@@ -49,6 +60,7 @@ export function CubeRainStage({
   const [curveMode, setCurveMode] = useState<CurveMode>('auto')
   const [manualChaos, setManualChaos] = useState(0.55)
   const [muted, setMuted] = useState(false)
+  const [speakLabels, setSpeakLabels] = useState<boolean>(readSpeakPref)
   const [rewardLeft, setRewardLeft] = useState<number>(rewardDurationSec ?? 0)
 
   const stateRef = useRef({
@@ -77,6 +89,39 @@ export function CubeRainStage({
     synthRef.current?.setCharacterIndex(charIdx)
   }, [effectiveChaos, charIdx])
 
+  const toggleSpeakLabels = () => {
+    setSpeakLabels((prev) => {
+      const next = !prev
+      try {
+        localStorage.setItem(SPEAK_PREF_KEY, next ? 'on' : 'off')
+      } catch {
+        // ignore
+      }
+      if (!next) stopSpeech()
+      return next
+    })
+  }
+
+  // Keep screen awake on web/PWA/WebView while watching
+  useEffect(() => {
+    let disposed = false
+    let lock: { release: () => Promise<void> } | null = null
+    const nav = navigator as Navigator & {
+      wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> }
+    }
+    nav.wakeLock
+      ?.request('screen')
+      .then((l) => {
+        if (disposed) void l.release()
+        else lock = l
+      })
+      .catch(() => {})
+    return () => {
+      disposed = true
+      void lock?.release()
+    }
+  }, [])
+
   // Start procedural Cubes Band music engine matching the series style
   useEffect(() => {
     const synth = new CubeBandSynth()
@@ -91,22 +136,61 @@ export function CubeRainStage({
 
   useEffect(() => {
     synthRef.current?.setMuted(muted)
+    if (muted) stopSpeech()
   }, [muted])
 
-  // Speak the character's number cleanly on each cut when unmuted
+  // Speak the full number AND hold auto-advance until BOTH cut pacing AND speech complete,
+  // so spoken numbers are NEVER truncated into a different number!
   useEffect(() => {
-    if (muted || !currentChar) return
-    speakNumber(currentChar.value, 0.85)
-  }, [charIdx, currentChar, muted])
-
-  // Auto-advance cuts on the musical pace (~3.6s calm -> ~2.3s rapid storm cuts)
-  useEffect(() => {
+    if (!currentChar || characters.length <= 1) return
+    let cancelled = false
     const cutMs = Math.round(3700 - effectiveChaos * 1450)
-    const id = window.setTimeout(() => {
+    const shouldSpeak = speakLabels && !muted
+    const places = currentChar.decimalPlaces ?? 4
+    const clipCount = shouldSpeak ? numberToClips(currentChar.value, places).length : 0
+
+    let timerDone = false
+    let speechDone = !shouldSpeak || clipCount === 0
+    let postSpeechTimer: number | null = null
+
+    const tryAdvance = () => {
+      if (cancelled || !timerDone || !speechDone) return
       setCharIdx((i) => (i + 1) % Math.max(1, characters.length))
+    }
+
+    const cutTimer = window.setTimeout(() => {
+      timerDone = true
+      tryAdvance()
     }, cutMs)
-    return () => window.clearTimeout(id)
-  }, [charIdx, effectiveChaos, characters.length])
+
+    // Upper safety cap in case a WebView audio clip stalls without firing onended
+    const maxSpeechGuard = shouldSpeak
+      ? window.setTimeout(() => {
+          speechDone = true
+          tryAdvance()
+        }, Math.max(cutMs + 1500, clipCount * 1100 + 1800))
+      : null
+
+    if (shouldSpeak && clipCount > 0) {
+      speakNumber(currentChar.value, 0.9, places, () => {
+        if (cancelled) return
+        // Brief 260ms breathing gap after the last word finishes
+        postSpeechTimer = window.setTimeout(() => {
+          speechDone = true
+          tryAdvance()
+        }, 260)
+      })
+    } else {
+      stopSpeech()
+    }
+
+    return () => {
+      cancelled = true
+      window.clearTimeout(cutTimer)
+      if (maxSpeechGuard !== null) window.clearTimeout(maxSpeechGuard)
+      if (postSpeechTimer !== null) window.clearTimeout(postSpeechTimer)
+    }
+  }, [charIdx, currentChar, characters.length, effectiveChaos, speakLabels, muted])
 
   // Optional 30-second reward countdown when launched from a QT pass
   useEffect(() => {
@@ -156,13 +240,18 @@ export function CubeRainStage({
         const cur = stateRef.current.characters[stateRef.current.charIdx] ?? stateRef.current.characters[0]
         const theme = stateRef.current.stageTheme
 
-        // Trigger lightning & thunder at high storm intensity (> 0.66)
         if (chaos > 0.66 && theme !== 'studio-squares' && now >= nextLightningAt) {
           lightning = 1.0
           synth?.triggerThunder()
           nextLightningAt = now + (4.5 - chaos * 2.7) + Math.random() * 2.0
         }
         lightning = Math.max(0, lightning - 0.055)
+
+        const badgeText = cur
+          ? cur.notation !== cur.label
+            ? `${cur.notation} = ${cur.label}`
+            : cur.label
+          : undefined
 
         drawRainBackdrop(ctx, {
           width: w,
@@ -172,12 +261,12 @@ export function CubeRainStage({
           beatPulse: beat.pulse,
           lightningFlash: lightning,
           theme,
-          notationBadge: cur?.notation,
+          notationBadge: badgeText && badgeText.length <= 16 ? badgeText : cur?.notation,
         })
 
         if (cur) {
-          const maxBox = Math.min(w * 0.68, h * 0.56)
-          const centerY = h * 0.54
+          const maxBox = Math.min(w * 0.68, h * 0.54)
+          const centerY = h * 0.56
           drawDancingCharacter(ctx, cur, w * 0.5, centerY, maxBox, t, chaos, beat.pulse, designerColors)
         }
 
@@ -190,6 +279,12 @@ export function CubeRainStage({
     return () => cancelAnimationFrame(raf)
   }, [designerColors])
 
+  const hudNumberLabel = currentChar
+    ? currentChar.notation !== currentChar.label
+      ? `${currentChar.notation} = ${currentChar.label}`
+      : currentChar.label
+    : '1'
+
   return (
     <div
       className="fixed inset-0 z-50 h-dvh w-full overflow-hidden select-none bg-slate-950"
@@ -200,16 +295,16 @@ export function CubeRainStage({
 
       {/* Top HUD */}
       <div className="absolute top-3 inset-x-3 flex items-center justify-between gap-2 pointer-events-none">
-        <div className="flex items-center gap-2 pointer-events-auto">
+        <div className="flex items-center gap-2 pointer-events-auto min-w-0">
           <button
             type="button"
             onClick={onBack}
             aria-label="Back"
-            className="h-12 px-4 rounded-full bg-white/90 hover:bg-white shadow-lg text-lg font-black text-slate-800 active:scale-95 transition-transform"
+            className="shrink-0 h-12 px-4 rounded-full bg-white/90 hover:bg-white shadow-lg text-lg font-black text-slate-800 active:scale-95 transition-transform"
           >
             {rewardDurationSec ? '✓ Done' : '←'}
           </button>
-          <div className="rounded-full bg-slate-900/75 backdrop-blur-xs border border-white/15 px-3.5 py-2 text-white shadow">
+          <div className="truncate rounded-full bg-slate-900/75 backdrop-blur-xs border border-white/15 px-3.5 py-2 text-white shadow">
             <span className="text-sm sm:text-base font-black">{title}</span>
             <span className="ml-2 text-xs font-bold text-sky-300 tabular-nums">
               {charIdx + 1}/{characters.length}
@@ -217,7 +312,7 @@ export function CubeRainStage({
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 pointer-events-auto">
+        <div className="flex items-center gap-1.5 pointer-events-auto shrink-0">
           {rewardDurationSec && onNextCheck && (
             <button
               type="button"
@@ -229,7 +324,10 @@ export function CubeRainStage({
           )}
           <button
             type="button"
-            onClick={() => setCharIdx((i) => (i - 1 + characters.length) % characters.length)}
+            onClick={() => {
+              stopSpeech()
+              setCharIdx((i) => (i - 1 + characters.length) % characters.length)
+            }}
             aria-label="Previous block"
             className="h-11 w-11 rounded-full bg-white/90 hover:bg-white shadow-lg text-lg font-black text-slate-800 active:scale-95"
           >
@@ -237,7 +335,10 @@ export function CubeRainStage({
           </button>
           <button
             type="button"
-            onClick={() => setCharIdx((i) => (i + 1) % characters.length)}
+            onClick={() => {
+              stopSpeech()
+              setCharIdx((i) => (i + 1) % characters.length)
+            }}
             aria-label="Next block"
             className="h-11 w-11 rounded-full bg-white/90 hover:bg-white shadow-lg text-lg font-black text-slate-800 active:scale-95"
           >
@@ -245,8 +346,23 @@ export function CubeRainStage({
           </button>
           <button
             type="button"
+            onClick={toggleSpeakLabels}
+            aria-label={speakLabels ? 'Turn spoken numbers off' : 'Turn spoken numbers on'}
+            title={speakLabels ? 'Voice labels: ON' : 'Voice labels: OFF'}
+            data-cuberain-voice-toggle
+            className={`h-11 px-3 rounded-full shadow-lg text-xs sm:text-sm font-black active:scale-95 flex items-center gap-1 ${
+              speakLabels && !muted
+                ? 'bg-amber-300 text-slate-950 ring-2 ring-white'
+                : 'bg-slate-800/90 text-slate-300'
+            }`}
+          >
+            <span>{speakLabels && !muted ? '🗣️' : '🤫'}</span>
+            <span className="hidden sm:inline">{speakLabels ? 'Voice' : 'Silent'}</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setMuted((m) => !m)}
-            aria-label={muted ? 'Unmute' : 'Mute'}
+            aria-label={muted ? 'Unmute music' : 'Mute music'}
             className={`h-11 w-11 rounded-full shadow-lg text-lg font-black active:scale-95 ${
               muted ? 'bg-slate-800 text-slate-400' : 'bg-white/90 text-slate-800'
             }`}
@@ -276,7 +392,7 @@ export function CubeRainStage({
       <ChaosSlider
         value={effectiveChaos}
         mode={curveMode}
-        currentLabel={currentChar ? `${currentChar.notation} (${currentChar.label})` : '1'}
+        currentLabel={hudNumberLabel}
         onChange={(v) => {
           setCurveMode('manual')
           setManualChaos(v)
@@ -290,12 +406,6 @@ export function CubeRainStage({
   )
 }
 
-/**
- * Bottom Rain & Chaos Curve Slider modeled on Sneeze²'s `SizeSlider`:
- *  - Big touch-friendly − / + buttons
- *  - Draggable horizontal track with visual Sunny -> Rain -> Storm gradient
- *  - Quick preset pills floating right above the track (Chill, Rain, Storm, Auto Curve)
- */
 function ChaosSlider({
   value,
   mode,

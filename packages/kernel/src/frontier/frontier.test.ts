@@ -16,7 +16,7 @@ import {
   type VqCadenceState,
 } from './vq'
 import { SUBJECTS } from './taxonomy'
-import { RAIN_SERIES, buildRewardPlaylist, characterForNumber } from '../cuberain/series'
+import { RAIN_SERIES, RAIN_SETS, buildCustomRange, buildRewardPlaylist, characterForNumber } from '../cuberain/series'
 
 const emptyReader: StorageReader = { getKey: () => null }
 const DAY = 86_400_000
@@ -194,5 +194,34 @@ describe('Spoken QTs & Cube Raining Series / Reward Playlists', () => {
     expect(reward.characters[0].value).toBe(27)
     expect(reward.stageTheme).toBeTruthy()
     expect(reward.musicStyle).toBeTruthy()
+  })
+
+  it('covers all 7 Cube Raining sets with Core, Bigger, Tiny/Decimal, and custom ranges showing both notation and number', () => {
+    expect(RAIN_SETS.length).toBe(7)
+    for (const set of RAIN_SETS) {
+      expect(set.ranges.length).toBeGreaterThanOrEqual(3)
+      for (const r of set.ranges) {
+        expect(r.characters.length).toBeGreaterThanOrEqual(4)
+        for (const ch of r.characters) {
+          expect(ch.notation.length).toBeGreaterThan(0)
+          expect(ch.label.length).toBeGreaterThan(0)
+          expect(ch.value).toBeGreaterThan(0)
+        }
+      }
+      const custom = buildCustomRange(set.id, set.customBounds.min, Math.min(set.customBounds.max, set.customBounds.min + 5), 10)
+      expect(custom).not.toBeNull()
+      expect(custom!.characters.length).toBeGreaterThanOrEqual(2)
+    }
+
+    // Verify 10,000³ = 1,000,000,000,000 and 0.1³ = 0.001 are present with both notation & number
+    const cubesBig = RAIN_SETS.find((s) => s.id === 'cubes')!.ranges.find((r) => r.id === 'cubes:1000-10000')!
+    const trillion = cubesBig.characters[cubesBig.characters.length - 1]
+    expect(trillion.notation).toBe('10,000³')
+    expect(trillion.label).toBe('1,000,000,000,000')
+
+    const cubesTiny = RAIN_SETS.find((s) => s.id === 'cubes')!.ranges.find((r) => r.id === 'cubes:tiny-tenths')!
+    const tinyLast = cubesTiny.characters[cubesTiny.characters.length - 1]
+    expect(tinyLast.notation).toBe('0.1³')
+    expect(tinyLast.label).toBe('0.001')
   })
 })

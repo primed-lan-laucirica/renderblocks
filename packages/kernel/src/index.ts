@@ -82,14 +82,23 @@ export { VqPopup } from './frontier/VqPopup'
 
 // Shared Cube Raining engine (used by both the standalone Cube Raining tile and QT reward clips)
 export {
+  RAIN_SETS,
+  RAIN_SET_BY_ID,
   RAIN_SERIES,
   RAIN_SERIES_BY_ID,
   NB_COLORS,
   colorForNumber,
   characterForNumber,
+  buildCustomRange,
   buildRewardPlaylist,
+  fmtVal,
+  toSup,
 } from './cuberain/series'
 export type {
+  RainSetId,
+  RainRangeTier,
+  RainRange,
+  RainSet,
   RainSeriesId,
   StageThemeId,
   MusicStyleId,

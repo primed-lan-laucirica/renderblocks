@@ -650,10 +650,13 @@ export function drawDancingCharacter(
     ctx.stroke()
   }
 
-  // 3. Front cube grid
+  // 3. Front cube grid (or staircase silhouette for Step Triangles!)
   const strokeW = Math.max(1, Math.min(2.6, unit * 0.06))
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
+  const isStairs = char.shapeKind === 'stairs'
+  for (let c = 0; c < cols; c++) {
+    const colHeight = isStairs ? Math.max(1, rows - c) : rows
+    for (let rFromBottom = 0; rFromBottom < colHeight; rFromBottom++) {
+      const r = rows - 1 - rFromBottom
       const cxCell = x0 + c * unit
       const cyCell = y0 + r * unit
       const { fill, stroke } = cellFillColor(char, c, r, cols, rows, designerColors)
@@ -665,10 +668,12 @@ export function drawDancingCharacter(
     }
   }
 
-  // Crisp outer silhouette border
-  ctx.strokeStyle = 'rgba(15,23,42,0.72)'
-  ctx.lineWidth = Math.max(2, strokeW * 1.4)
-  ctx.strokeRect(x0, y0, bodyW, bodyH)
+  // Crisp outer silhouette border (only rectangular outline for non-stairs)
+  if (!isStairs) {
+    ctx.strokeStyle = 'rgba(15,23,42,0.72)'
+    ctx.lineWidth = Math.max(2, strokeW * 1.4)
+    ctx.strokeRect(x0, y0, bodyW, bodyH)
+  }
 
   // Signature rainbow spiky crown on 343 / 49!
   if (char.faceStyle === 'rainbow343') {
@@ -688,13 +693,16 @@ export function drawDancingCharacter(
   // 4. Expressive Numberblocks Face!
   const isOneEye = char.faceStyle === 'one' || char.faceStyle === 'crimson1000'
   const worried = !options.compact && chaos >= 0.62 && char.naturalChaos >= 0.55
+  const faceCx = isStairs && cols >= 3 ? -bodyW * 0.17 : 0
   const faceCy =
-    char.faceStyle === 'octo512'
-      ? y0 + bodyH * 0.3
-      : char.faceStyle === 'cube216'
-        ? y0 + bodyH * 0.34
-        : y0 + bodyH * 0.42
-  const faceScale = Math.min(bodyW, bodyH)
+    isStairs && rows >= 3
+      ? y0 + bodyH * 0.64
+      : char.faceStyle === 'octo512'
+        ? y0 + bodyH * 0.3
+        : char.faceStyle === 'cube216'
+          ? y0 + bodyH * 0.34
+          : y0 + bodyH * 0.42
+  const faceScale = Math.min(bodyW, bodyH) * (isStairs && cols >= 3 ? 0.72 : 1)
   const eyeW = Math.max(5.5, faceScale * (isOneEye ? 0.145 : 0.088))
   const eyeH = eyeW * (isOneEye ? 1.05 : 1.32)
   const eyeGap = faceScale * 0.12
@@ -708,7 +716,7 @@ export function drawDancingCharacter(
     const mw = eyeGap * 2.7
     const mh = eyeH * 1.45
     ctx.beginPath()
-    ctx.roundRect(-mw / 2, faceCy - mh / 2, mw, mh, 6)
+    ctx.roundRect(faceCx - mw / 2, faceCy - mh / 2, mw, mh, 6)
     ctx.fill()
     ctx.restore()
   }
@@ -734,10 +742,10 @@ export function drawDancingCharacter(
   }
 
   if (isOneEye) {
-    drawEye(0, faceCy)
+    drawEye(faceCx, faceCy)
   } else {
-    drawEye(-eyeGap, faceCy)
-    drawEye(eyeGap, faceCy)
+    drawEye(faceCx - eyeGap, faceCy)
+    drawEye(faceCx + eyeGap, faceCy)
   }
 
   // Worried eyebrows in heavy storm (authentic Cubes Band 7³–10³ emotion!)
@@ -745,10 +753,10 @@ export function drawDancingCharacter(
     ctx.strokeStyle = '#0F172A'
     ctx.lineWidth = Math.max(2, eyeW * 0.26)
     ctx.beginPath()
-    ctx.moveTo(-eyeGap - eyeW, faceCy - eyeH * 1.15)
-    ctx.lineTo(-eyeGap + eyeW * 0.6, faceCy - eyeH * 1.48)
-    ctx.moveTo(eyeGap + eyeW, faceCy - eyeH * 1.15)
-    ctx.lineTo(eyeGap - eyeW * 0.6, faceCy - eyeH * 1.48)
+    ctx.moveTo(faceCx - eyeGap - eyeW, faceCy - eyeH * 1.15)
+    ctx.lineTo(faceCx - eyeGap + eyeW * 0.6, faceCy - eyeH * 1.48)
+    ctx.moveTo(faceCx + eyeGap + eyeW, faceCy - eyeH * 1.15)
+    ctx.lineTo(faceCx + eyeGap - eyeW * 0.6, faceCy - eyeH * 1.48)
     ctx.stroke()
   }
 
@@ -760,39 +768,60 @@ export function drawDancingCharacter(
   ctx.lineWidth = Math.max(1.8, faceScale * 0.02)
 
   if (worried) {
-    // Classic 1000 / 729 / 343 dramatic curved worried mouth!
     ctx.beginPath()
-    ctx.arc(0, mouthY + mouthR * 0.55, mouthR * 0.9, Math.PI * 1.15, Math.PI * 1.85)
-    ctx.lineTo(mouthR * 0.72, mouthY + mouthR * 0.42)
+    ctx.arc(faceCx, mouthY + mouthR * 0.55, mouthR * 0.9, Math.PI * 1.15, Math.PI * 1.85)
+    ctx.lineTo(faceCx + mouthR * 0.72, mouthY + mouthR * 0.42)
     ctx.closePath()
     ctx.fill()
     ctx.strokeStyle = '#FFFFFF'
     ctx.lineWidth = Math.max(1.5, mouthR * 0.16)
     ctx.beginPath()
-    ctx.arc(0, mouthY + mouthR * 0.52, mouthR * 0.62, Math.PI * 1.22, Math.PI * 1.78)
+    ctx.arc(faceCx, mouthY + mouthR * 0.52, mouthR * 0.62, Math.PI * 1.22, Math.PI * 1.78)
     ctx.stroke()
   } else {
     const mouthOpen = 0.35 + beatPulse * 0.55
     ctx.beginPath()
-    ctx.arc(0, mouthY - mouthR * 0.15, mouthR * (0.75 + mouthOpen * 0.22), 0.08 * Math.PI, 0.92 * Math.PI)
+    ctx.arc(faceCx, mouthY - mouthR * 0.15, mouthR * (0.75 + mouthOpen * 0.22), 0.08 * Math.PI, 0.92 * Math.PI)
     ctx.closePath()
     ctx.fill()
     ctx.stroke()
   }
 
-  // 5. Crisp floating exponent/numberling above the head (e.g. "10³", "7³", "4² = 16")
+  // 5. Crisp floating label above the shape showing BOTH notation AND the full number!
   if (!options.compact) {
-    const labelText = char.notation || char.label
-    const fontSize = Math.max(18, Math.min(34, 18 + bodyW * 0.06))
-    const labelY = y0 - (char.faceStyle === 'rainbow343' ? Math.max(18, unit * 0.6) : 14)
-    ctx.font = `900 ${Math.round(fontSize)}px system-ui, -apple-system, sans-serif`
+    const hasNotation = Boolean(char.notation && char.notation !== char.label)
+    const labelY = y0 - (char.faceStyle === 'rainbow343' ? Math.max(20, unit * 0.62) : 14)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'bottom'
-    ctx.lineWidth = 5
-    ctx.strokeStyle = 'rgba(15,23,42,0.88)'
-    ctx.strokeText(labelText, 0, labelY)
-    ctx.fillStyle = '#FFFFFF'
-    ctx.fillText(labelText, 0, labelY)
+
+    const combined = hasNotation ? `${char.notation} = ${char.label}` : char.label
+    const singleLine = combined.length <= 15
+
+    if (singleLine) {
+      const fontSize = Math.round(Math.max(20, Math.min(34, 22 + bodyW * 0.045)))
+      ctx.font = `900 ${fontSize}px system-ui, -apple-system, sans-serif`
+      ctx.lineWidth = 6
+      ctx.strokeStyle = 'rgba(15,23,42,0.92)'
+      ctx.strokeText(combined, 0, labelY)
+      ctx.fillStyle = '#FFFFFF'
+      ctx.fillText(combined, 0, labelY)
+    } else {
+      // Stacked two-line label so huge numbers (e.g. 10,000³ / = 1,000,000,000,000) stay crisp & legible
+      const numSize = Math.round(Math.max(16, Math.min(28, 360 / Math.max(12, char.label.length))))
+      const notSize = Math.round(Math.max(17, Math.min(26, numSize + 2)))
+      ctx.lineWidth = 5
+      ctx.strokeStyle = 'rgba(15,23,42,0.92)'
+
+      ctx.font = `900 ${numSize}px system-ui, -apple-system, sans-serif`
+      ctx.strokeText(char.label, 0, labelY)
+      ctx.fillStyle = '#FFFFFF'
+      ctx.fillText(char.label, 0, labelY)
+
+      ctx.font = `900 ${notSize}px system-ui, -apple-system, sans-serif`
+      ctx.strokeText(char.notation, 0, labelY - numSize - 3)
+      ctx.fillStyle = '#FDE047'
+      ctx.fillText(char.notation, 0, labelY - numSize - 3)
+    }
   }
 
   ctx.restore()

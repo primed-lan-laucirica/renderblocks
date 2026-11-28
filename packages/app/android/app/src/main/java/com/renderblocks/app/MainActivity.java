@@ -18,6 +18,7 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
 
         Window window = getWindow();
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         // Ensure content does not draw behind system bars (honoured before Android 15)
         WindowCompat.setDecorFitsSystemWindows(window, true);
