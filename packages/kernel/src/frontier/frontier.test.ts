@@ -15,6 +15,8 @@ import {
   recordVqCompletion,
   type VqCadenceState,
 } from './vq'
+import { SUBJECTS } from './taxonomy'
+import { RAIN_SERIES, buildRewardPlaylist, characterForNumber } from '../cuberain/series'
 
 const emptyReader: StorageReader = { getKey: () => null }
 const DAY = 86_400_000
@@ -147,5 +149,50 @@ describe('App-wide Validation Quizlet Transition Cadence', () => {
     expect(blocked.trigger).toBe(false)
     const unblocked = evaluateTransitionVqTrigger(skipped, 'add', 45_000, T0 + 1_001_000 + SKIP_BACKOFF_MS + 1000)
     expect(unblocked.trigger).toBe(true)
+
+    // Exiting Cube Raining never triggers an automatic VQ
+    const rainExit = evaluateTransitionVqTrigger(base, 'cuberain', 120_000, T0)
+    expect(rainExit.trigger).toBe(false)
+  })
+})
+
+describe('Spoken QTs & Cube Raining Series / Reward Playlists', () => {
+  it('assigns valid spoken audio metadata to every VQ picked across all 6 subjects', () => {
+    const f = computeFrontier([], {}, emptyReader)
+    for (const subj of SUBJECTS) {
+      const q = pickNextVq(f, { focusSubject: subj.id, now: T0, seed: subj.id.length * 17 })
+      expect(q).not.toBeNull()
+      expect(q!.speech).toBeDefined()
+      if (q!.speech.kind === 'clip') {
+        expect(q!.speech.slug.length).toBeGreaterThan(2)
+      } else {
+        expect(q!.speech.a).toBeGreaterThan(0)
+        expect(q!.speech.b).toBeGreaterThan(0)
+      }
+    }
+  })
+
+  it('provides 6 complete Cube Raining series with escalating scales and builds QT reward playlists starring the answer', () => {
+    expect(RAIN_SERIES.length).toBe(6)
+    for (const s of RAIN_SERIES) {
+      expect(s.characters.length).toBeGreaterThanOrEqual(8)
+      // First character starts smaller than the finale character
+      expect(s.characters[0].scale).toBeLessThan(s.characters[s.characters.length - 1].scale)
+      for (const ch of s.characters) {
+        expect(ch.cols).toBeGreaterThanOrEqual(1)
+        expect(ch.rows).toBeGreaterThanOrEqual(1)
+        expect(ch.notation.length).toBeGreaterThan(0)
+      }
+    }
+
+    const c42 = characterForNumber(42)
+    expect(c42.value).toBe(42)
+    expect(c42.label).toBe('42')
+
+    const reward = buildRewardPlaylist(27, 100)
+    expect(reward.characters.length).toBeGreaterThanOrEqual(5)
+    expect(reward.characters[0].value).toBe(27)
+    expect(reward.stageTheme).toBeTruthy()
+    expect(reward.musicStyle).toBeTruthy()
   })
 })

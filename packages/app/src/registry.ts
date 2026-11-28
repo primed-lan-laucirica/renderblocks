@@ -24,6 +24,7 @@ import { windyModule } from '@renderblocks/windy/module'
 import { sneezeModule } from '@renderblocks/sneeze/module'
 import { paintModule } from '@renderblocks/paint/module'
 import { scribbleModule } from '@renderblocks/scribble/module'
+import { cuberainModule } from '@renderblocks/cuberain/module'
 import { proximalModule } from '@renderblocks/proximal/module'
 import type { GameModule, UpcomingGame } from '@renderblocks/kernel'
 
@@ -52,6 +53,7 @@ export const games: GameModule[] = [
   designerModule,
   windyModule,
   sneezeModule,
+  cuberainModule,
   paintModule,
   proximalModule,
   progressModule,

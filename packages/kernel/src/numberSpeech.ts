@@ -159,8 +159,27 @@ const OP_SLUG: Record<string, string> = {
 }
 
 const equationCache = new Map<string, HTMLAudioElement>()
+const clipUrlCache = new Map<string, HTMLAudioElement>()
 /** The prompt currently reading, so answering can cut it off mid-sentence. */
 let speakingEquation: HTMLAudioElement | null = null
+
+/**
+ * Play a single pre-generated speech clip by URL (e.g. `/games/shared/vq/how-many-dots.mp3`),
+ * canceling any in-flight speech first.
+ */
+export function speakClip(url: string, volume = 1): void {
+  let audio = clipUrlCache.get(url)
+  if (!audio) {
+    audio = new Audio(url)
+    audio.preload = 'auto'
+    clipUrlCache.set(url, audio)
+  }
+  stopSpeech()
+  audio.volume = volume
+  audio.currentTime = 0
+  speakingEquation = audio
+  void audio.play().catch(() => {})
+}
 
 /**
  * Speak the PROBLEM as one pre-generated utterance ending on "equals" —
@@ -184,6 +203,25 @@ export function speakEquationPrompt(a: number, op: string, b: number, volume = 1
   speakingEquation = audio
   void audio.play().catch(() => {})
   return true
+}
+
+/**
+ * Speak any arithmetic question ("seven plus five equals", "three times four equals").
+ * Uses pre-generated single-utterance equation files for × / ÷ (1..12) and seamlessly
+ * stitches number/operator clips for + / − or out-of-range operands.
+ */
+export function speakMathQuestion(a: number, op: string, b: number, volume = 1): void {
+  const isPrebakedMul = (op === '×' || op === '*') && a >= 1 && a <= 12 && b >= 1 && b <= 12
+  const isPrebakedDiv =
+    (op === '÷' || op === '/') && b >= 1 && b <= 12 && a % b === 0 && a / b >= 1 && a / b <= 12
+  if (isPrebakedMul || isPrebakedDiv) {
+    speakEquationPrompt(a, op, b, volume)
+    return
+  }
+  const opClip = OPERATOR_CLIP[op]
+  if (!opClip) return
+  stopSpeech()
+  playClips([...numberToClips(a), opClip, ...numberToClips(b), 'equals'], volume)
 }
 
 /** e.g. speakEquation(3, '×', 4, 12) -> "three times four equals twelve" */

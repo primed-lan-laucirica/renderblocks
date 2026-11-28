@@ -18,6 +18,8 @@ export {
   speakNumber,
   speakEquation,
   speakEquationPrompt,
+  speakMathQuestion,
+  speakClip,
   stopSpeech,
   OPERATOR_CLIP,
 } from './numberSpeech'
@@ -75,5 +77,30 @@ export {
   recordVqCompletion,
   pickNextVq,
 } from './frontier/vq'
-export type { ValidationQuizlet, VqCadenceState, VqVisual } from './frontier/vq'
+export type { ValidationQuizlet, VqCadenceState, VqSpeech, VqVisual } from './frontier/vq'
 export { VqPopup } from './frontier/VqPopup'
+
+// Shared Cube Raining engine (used by both the standalone Cube Raining tile and QT reward clips)
+export {
+  RAIN_SERIES,
+  RAIN_SERIES_BY_ID,
+  NB_COLORS,
+  colorForNumber,
+  characterForNumber,
+  buildRewardPlaylist,
+} from './cuberain/series'
+export type {
+  RainSeriesId,
+  StageThemeId,
+  MusicStyleId,
+  BlockFaceStyle,
+  RainCharacter,
+  RainSeries,
+} from './cuberain/series'
+export {
+  drawRainBackdrop,
+  drawRainOverlay,
+  drawDancingCharacter,
+  readDesignerColors,
+} from './cuberain/draw'
+export { CubeRainStage } from './cuberain/CubeRainStage'
