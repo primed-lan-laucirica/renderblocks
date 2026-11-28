@@ -1,8 +1,124 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { numberToClips, speakNumber, stopSpeech } from '../numberSpeech'
-import { drawDancingCharacter, drawRainBackdrop, drawRainOverlay, readDesignerColors } from './draw'
+import {
+  drawDancingCharacter,
+  drawRainBackdrop,
+  drawRainOverlay,
+  drawStormVignette,
+  readDesignerColors,
+} from './draw'
 import { CubeBandSynth } from './music'
 import type { MusicStyleId, RainCharacter, StageThemeId } from './series'
+
+type CameraShot = 'punch-in' | 'dolly-in' | 'dolly-out' | 'whip-pan' | 'dutch-sway' | 'looming-tilt'
+
+const CAMERA_SHOTS: CameraShot[] = [
+  'dolly-in',
+  'punch-in',
+  'whip-pan',
+  'dolly-out',
+  'dutch-sway',
+  'looming-tilt',
+]
+
+function easeInOut(t: number): number {
+  const c = Math.max(0, Math.min(1, t))
+  return c < 0.5 ? 2 * c * c : 1 - Math.pow(-2 * c + 2, 2) / 2
+}
+
+interface CameraTransform {
+  zoom: number
+  panX: number
+  panY: number
+  roll: number
+}
+
+function computeCameraTransform(
+  shot: CameraShot,
+  shotAge: number,
+  cutDurSec: number,
+  time: number,
+  chaos: number,
+  beatPulse: number,
+  shake: number,
+  charScale: number,
+  whipDir: number,
+  w: number,
+  h: number,
+): CameraTransform {
+  const p = easeInOut(shotAge / Math.max(1.2, cutDurSec))
+  const intensity = 0.55 + chaos * 0.75
+
+  // Keep towering 10³ blocks from clipping past the top/bottom HUD during big zooms
+  const maxZoomCap = charScale > 0.78 ? 1.18 : charScale > 0.62 ? 1.26 : 1.38
+
+  let zoom = 1.02
+  let panX = 0
+  let panY = 0
+  let roll = 0
+
+  switch (shot) {
+    case 'punch-in': {
+      // Snappy cut punch-in that springs back, plus rhythmic push-ins
+      const kick = Math.exp(-shotAge * 4.4) * (0.3 + chaos * 0.14)
+      zoom = 1.02 + kick + Math.sin(shotAge * 2.2) * 0.04 * intensity
+      roll = whipDir * Math.exp(-shotAge * 5.2) * (0.04 + chaos * 0.05)
+      break
+    }
+    case 'dolly-in': {
+      // Steady creeping zoom closer into the character
+      zoom = 0.92 + p * (0.26 + chaos * 0.1)
+      panY = -p * h * 0.025
+      roll = Math.sin(time * 0.9) * (0.015 + chaos * 0.03)
+      break
+    }
+    case 'dolly-out': {
+      // Dramatic pullback revealing the full block & stormy sky
+      zoom = 1.24 + chaos * 0.08 - p * (0.32 + chaos * 0.08)
+      panY = (1 - p) * h * 0.03
+      roll = whipDir * (1 - p) * (0.03 + chaos * 0.04)
+      break
+    }
+    case 'whip-pan': {
+      // Fast horizontal whip into frame + gentle follow pan & slight dolly
+      const whip = Math.exp(-shotAge * 6.2)
+      panX = whipDir * whip * w * 0.2 + Math.sin(time * 1.4) * w * 0.025 * intensity
+      zoom = 0.98 + p * 0.14 + whip * 0.12
+      roll = -whipDir * whip * (0.06 + chaos * 0.05)
+      break
+    }
+    case 'dutch-sway': {
+      // Ominous tilted camera rolling against the wind while breathing in/out
+      const maxRoll = 0.045 + chaos * 0.105
+      roll = Math.sin(time * (1.25 + chaos * 0.95) + whipDir) * maxRoll
+      zoom = 1.06 + Math.sin(time * (1.7 + chaos * 0.8)) * (0.08 + chaos * 0.05)
+      panX = Math.cos(time * 1.1) * w * 0.03 * intensity
+      break
+    }
+    case 'looming-tilt': {
+      // Low-angle crane sweep rising into an ominous close-up
+      zoom = 0.95 + p * (0.28 + chaos * 0.09)
+      panY = (0.045 - p * 0.07) * h
+      roll = whipDir * (0.02 + p * (0.03 + chaos * 0.06))
+      break
+    }
+  }
+
+  // Audio-reactive beat micro punch-in (gives every kick/organ hit physical camera weight)
+  zoom += beatPulse * (0.045 + chaos * 0.075)
+
+  // Decaying thunder / heavy cut camera shake
+  if (shake > 0.005) {
+    const amp = shake * shake * (9 + chaos * 16)
+    panX += Math.sin(time * 57.3) * amp
+    panY += Math.cos(time * 49.1) * amp * 0.85
+    roll += Math.sin(time * 41.7) * shake * (0.03 + chaos * 0.045)
+    zoom += shake * 0.055
+  }
+
+  zoom = Math.max(0.86, Math.min(maxZoomCap, zoom))
+  return { zoom, panX, panY, roll }
+}
 
 const SPEAK_PREF_KEY = 'rb:cuberain:speakLabels'
 
@@ -82,11 +198,44 @@ export function CubeRainStage({
     return Number((0.08 + prog * 0.9).toFixed(2))
   }, [curveMode, manualChaos, currentChar, charIdx, characters.length])
 
+  const cameraRef = useRef<{
+    cutAt: number
+    cutCount: number
+    shot: CameraShot
+    whipDir: number
+    cutDurSec: number
+    shake: number
+  }>({
+    cutAt: 0,
+    cutCount: 0,
+    shot: 'dolly-in',
+    whipDir: 1,
+    cutDurSec: 3.4,
+    shake: 0,
+  })
+
   const chaosRef = useRef(effectiveChaos)
+  const prevCharIdxRef = useRef(charIdx)
   useEffect(() => {
     chaosRef.current = effectiveChaos
     synthRef.current?.setChaos(effectiveChaos)
     synthRef.current?.setCharacterIndex(charIdx)
+    if (prevCharIdxRef.current !== charIdx) {
+      prevCharIdxRef.current = charIdx
+      const cam = cameraRef.current
+      cam.cutCount += 1
+      cam.cutAt = performance.now() / 1000
+      cam.cutDurSec = (3700 - effectiveChaos * 1450) / 1000
+      cam.whipDir = cam.cutCount % 2 === 0 ? 1 : -1
+      // Pick varied cinematic shot; bias toward punch-in / dutch-sway / looming-tilt at high chaos
+      const pool: CameraShot[] =
+        effectiveChaos > 0.72
+          ? ['punch-in', 'dutch-sway', 'looming-tilt', 'whip-pan', 'dolly-in', 'dolly-out']
+          : CAMERA_SHOTS
+      cam.shot = pool[cam.cutCount % pool.length]
+      // Snappy cut thud impulse (stronger during storm/dread)
+      cam.shake = Math.max(cam.shake, 0.28 + effectiveChaos * 0.52)
+    }
   }, [effectiveChaos, charIdx])
 
   const toggleSpeakLabels = () => {
@@ -239,13 +388,41 @@ export function CubeRainStage({
         const beat = synth ? synth.getBeatState() : { pulse: 0.4, step: 0, bpm: 144 }
         const cur = stateRef.current.characters[stateRef.current.charIdx] ?? stateRef.current.characters[0]
         const theme = stateRef.current.stageTheme
+        const camState = cameraRef.current
 
         if (chaos > 0.66 && theme !== 'studio-squares' && now >= nextLightningAt) {
           lightning = 1.0
+          camState.shake = 1.0
           synth?.triggerThunder()
           nextLightningAt = now + (4.5 - chaos * 2.7) + Math.random() * 2.0
         }
         lightning = Math.max(0, lightning - 0.055)
+        camState.shake = Math.max(0, camState.shake - 0.042)
+
+        // If watching a single character (or held on a very long spoken number), rotate camera shots smoothly
+        if (camState.cutAt === 0) camState.cutAt = now
+        let shotAge = now - camState.cutAt
+        if (shotAge > Math.max(5.5, camState.cutDurSec + 2.4)) {
+          camState.cutCount += 1
+          camState.cutAt = now
+          camState.whipDir = camState.cutCount % 2 === 0 ? 1 : -1
+          camState.shot = CAMERA_SHOTS[camState.cutCount % CAMERA_SHOTS.length]
+          shotAge = 0
+        }
+
+        const cam = computeCameraTransform(
+          camState.shot,
+          shotAge,
+          camState.cutDurSec,
+          t,
+          chaos,
+          beat.pulse,
+          camState.shake,
+          cur?.scale ?? 0.5,
+          camState.whipDir,
+          w,
+          h,
+        )
 
         const badgeText = cur
           ? cur.notation !== cur.label
@@ -253,6 +430,23 @@ export function CubeRainStage({
             : cur.label
           : undefined
 
+        // 1. Backdrop with parallax camera depth + overscan zoom floor so rotated/panned edges never show black gaps
+        const bgRoll = cam.roll * 0.68
+        const bgPanX = cam.panX * 0.45
+        const bgPanY = cam.panY * 0.45
+        const aspect = Math.max(w, h) / Math.max(1, Math.min(w, h))
+        const safeBgZoom =
+          1.02 +
+          Math.abs(Math.sin(bgRoll)) * aspect * 0.72 +
+          (Math.abs(bgPanX) * 2) / w +
+          (Math.abs(bgPanY) * 2) / h
+        const bgZoom = Math.max(safeBgZoom, 1 + (cam.zoom - 1) * 0.72)
+
+        ctx.save()
+        ctx.translate(w * 0.5 + bgPanX, h * 0.5 + bgPanY)
+        ctx.rotate(bgRoll)
+        ctx.scale(bgZoom, bgZoom)
+        ctx.translate(-w * 0.5, -h * 0.5)
         drawRainBackdrop(ctx, {
           width: w,
           height: h,
@@ -263,14 +457,24 @@ export function CubeRainStage({
           theme,
           notationBadge: badgeText && badgeText.length <= 16 ? badgeText : cur?.notation,
         })
+        ctx.restore()
 
+        // 2. Foreground dancing character with full dolly / punch-in / whip-pan / Dutch-angle camera transform
         if (cur) {
+          ctx.save()
+          ctx.translate(w * 0.5 + cam.panX, h * 0.5 + cam.panY)
+          ctx.rotate(cam.roll)
+          ctx.scale(cam.zoom, cam.zoom)
+          ctx.translate(-w * 0.5, -h * 0.5)
           const maxBox = Math.min(w * 0.68, h * 0.54)
           const centerY = h * 0.56
           drawDancingCharacter(ctx, cur, w * 0.5, centerY, maxBox, t, chaos, beat.pulse, designerColors)
+          ctx.restore()
         }
 
+        // 3. Rain overlay & dramatic closing-in storm vignette
         drawRainOverlay(ctx, w, h, t, chaos, lightning, theme)
+        drawStormVignette(ctx, w, h, chaos, lightning)
       }
       raf = requestAnimationFrame(frame)
     }

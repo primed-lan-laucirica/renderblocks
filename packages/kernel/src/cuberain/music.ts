@@ -1,156 +1,96 @@
 /**
- * CubeBandSynth — Multi-Style Procedural WebAudio Engine for Cube Raining
+ * CubeBandSynth — Multi-Stem Crossfading + Live Chaos DSP Audio Engine
  *
- * Tuned directly from audio forensics across 10 YouTube "Cubes band numberblocks"
- * videos:
- *  - `cubes-classic`: ~144 BPM F-Major (1³–5³ sunny bounce) → D-Minor storm turn (6³–10³)
- *  - `cubes-rain2`:   ~144 BPM shimmering rainy D-minor/C# bells + crisp 16th hats + rain hiss
- *  - `cubes-epic3`:   ~144 BPM energetic A-minor (Am → G → F → E) driving octave bass & brass lead
- *  - `squares-funk`:  ~104 BPM warm F-major bouncy marimba/square groove
- *  - `synthwave`:     ~132 BPM retro C-minor glowing saw pad + pulsing 8th bass + neon arps
+ * Crossfades 5 pre-generated, seamlessly looped ElevenLabs musical stems
+ * (`/games/cuberain/music/*.mp3`) driven in real time by the Chaos/Rain curve:
+ *   0.00–0.32  sunny-bounce.mp3  (quirky bouncy cartoon oom-pah tuba + accordion/xylo)
+ *   0.25–0.62  eerie-shift.mp3   (off-kilter dark cartoon circus polka + creeping bass)
+ *   0.52–0.85  storm-chaos.mp3   (ominous gothic pipe organ + frantic tritone brass/timpani)
+ *              (or synth-chaos.mp3 on synthwave stages)
+ *   0.76–1.00  mega-dread.mp3    (apocalyptic cathedral organ + booming war drums + dread)
  *
- * Reacts smoothly in real time to `chaos` (0..1) and `characterIndex`.
+ * Layered with real-time rain hiss, real thunder cracks (`thunder-crack.mp3`),
+ * character-cut contrasting stinger hits, high-chaos pitch-warble/tempo push,
+ * and live AnalyserNode transient detection for beat-synced camera punch-ins!
  */
 import type { MusicStyleId } from './series'
 
-function midiToFreq(m: number): number {
-  return 440 * Math.pow(2, (m - 69) / 12)
+type StemName = 'sunny-bounce' | 'eerie-shift' | 'storm-chaos' | 'mega-dread' | 'synth-chaos'
+
+const LOOP_STEMS: StemName[] = [
+  'sunny-bounce',
+  'eerie-shift',
+  'storm-chaos',
+  'mega-dread',
+  'synth-chaos',
+]
+
+const bufferCache = new Map<string, AudioBuffer>()
+const pendingLoads = new Map<string, Promise<AudioBuffer | null>>()
+
+async function loadAudioBuffer(ctx: AudioContext, url: string): Promise<AudioBuffer | null> {
+  const cached = bufferCache.get(url)
+  if (cached) return cached
+  const inflight = pendingLoads.get(url)
+  if (inflight) return inflight
+
+  const p = fetch(url)
+    .then((r) => (r.ok ? r.arrayBuffer() : null))
+    .then((ab) => (ab ? ctx.decodeAudioData(ab.slice(0)) : null))
+    .then((buf) => {
+      if (buf) bufferCache.set(url, buf)
+      pendingLoads.delete(url)
+      return buf
+    })
+    .catch(() => {
+      pendingLoads.delete(url)
+      return null
+    })
+  pendingLoads.set(url, p)
+  return p
 }
 
-interface GrooveSpec {
-  baseBpm: number
-  maxBpmBoost: number
-  /** Bass roots per bar (4 bars, MIDI) for calm half vs storm half. */
-  calmBass: readonly number[]
-  stormBass: readonly number[]
-  /** 16-step catchy lead patterns (MIDI or 0 for rest). */
-  calmLead: readonly number[]
-  stormLead: readonly number[]
-  /** 4-note arp chords per bar (MIDI). */
-  chords: readonly (readonly number[])[]
-  leadWave: OscillatorType
-  bassWave: OscillatorType
-  /** Extra constant rainfall shimmer level (0..1). */
-  rainFloor: number
+function triWeight(x: number, center: number, halfWidth: number): number {
+  const d = Math.abs(x - center)
+  if (d >= halfWidth) return 0
+  // Equal-power cosine curve for buttery crossfades
+  return Math.cos((d / halfWidth) * (Math.PI / 2))
 }
 
-const GROOVES: Record<MusicStyleId, GrooveSpec> = {
-  // Cubes Band 1: F Major sunny bounce -> D Minor dramatic storm (~144 BPM)
-  'cubes-classic': {
-    baseBpm: 136,
-    maxBpmBoost: 24,
-    calmBass: [41, 48, 50, 46], // F2, C3, D3, Bb2
-    stormBass: [38, 46, 43, 45], // D2, Bb2, G2, A2
-    calmLead: [65, 0, 69, 72, 74, 0, 72, 69, 67, 0, 72, 74, 77, 74, 72, 69],
-    stormLead: [62, 0, 65, 69, 70, 69, 65, 64, 62, 69, 74, 0, 73, 70, 69, 65],
-    chords: [
-      [53, 57, 60, 65], // F
-      [48, 52, 55, 60], // C
-      [50, 53, 57, 62], // Dm
-      [45, 49, 52, 57], // A7
-    ],
-    leadWave: 'square',
-    bassWave: 'sawtooth',
-    rainFloor: 0.08,
-  },
-  // Cubes Band 2 (11³–20³): Rainy teal shimmer (~144 BPM, 22% HF rain + bells)
-  'cubes-rain2': {
-    baseBpm: 140,
-    maxBpmBoost: 20,
-    calmBass: [38, 41, 45, 43], // D2, F2, A2, G2
-    stormBass: [38, 37, 41, 45], // D2, C#2, F2, A2
-    calmLead: [74, 69, 65, 69, 73, 69, 64, 69, 74, 77, 76, 74, 73, 0, 69, 0],
-    stormLead: [74, 77, 81, 77, 73, 76, 79, 76, 74, 70, 69, 65, 64, 69, 73, 74],
-    chords: [
-      [50, 53, 57, 62], // Dm
-      [49, 52, 57, 61], // A/C#
-      [46, 50, 53, 58], // Bb
-      [45, 49, 52, 57], // A
-    ],
-    leadWave: 'triangle',
-    bassWave: 'sawtooth',
-    rainFloor: 0.34,
-  },
-  // Cubes Band 3 / Factorials: Epic A-minor descent Am -> G -> F -> E (~144 BPM)
-  'cubes-epic3': {
-    baseBpm: 140,
-    maxBpmBoost: 24,
-    calmBass: [45, 43, 41, 40], // A2, G2, F2, E2
-    stormBass: [33, 31, 29, 28], // A1, G1, F1, E1
-    calmLead: [69, 0, 72, 76, 74, 0, 71, 67, 65, 0, 69, 72, 71, 0, 68, 64],
-    stormLead: [81, 76, 72, 76, 79, 74, 71, 74, 77, 72, 69, 72, 76, 71, 68, 71],
-    chords: [
-      [57, 60, 64, 69], // Am
-      [55, 59, 62, 67], // G
-      [53, 57, 60, 65], // F
-      [52, 56, 59, 64], // E
-    ],
-    leadWave: 'sawtooth',
-    bassWave: 'sawtooth',
-    rainFloor: 0.22,
-  },
-  // Squares Band (Mint Mango style): Warm ~104 BPM F-Major bouncy groove
-  'squares-funk': {
-    baseBpm: 100,
-    maxBpmBoost: 26,
-    calmBass: [41, 41, 46, 48], // F2, F2, Bb2, C3
-    stormBass: [41, 45, 46, 48], // F2, A2, Bb2, C3
-    calmLead: [65, 69, 0, 72, 74, 0, 72, 69, 70, 0, 69, 65, 67, 0, 72, 0],
-    stormLead: [77, 74, 72, 69, 70, 72, 74, 77, 79, 77, 74, 72, 74, 0, 77, 0],
-    chords: [
-      [53, 57, 60, 65], // F
-      [53, 57, 60, 67], // Fadd9
-      [46, 50, 53, 58], // Bb
-      [48, 52, 55, 60], // C
-    ],
-    leadWave: 'triangle',
-    bassWave: 'triangle',
-    rainFloor: 0.0,
-  },
-  // Neon Powers / Rain Collab: Retro ~132 BPM C-Minor synthwave
-  synthwave: {
-    baseBpm: 126,
-    maxBpmBoost: 24,
-    calmBass: [36, 44, 46, 43], // C2, Ab2, Bb2, G2
-    stormBass: [36, 41, 44, 43], // C2, F2, Ab2, G2
-    calmLead: [72, 0, 75, 79, 77, 0, 75, 72, 70, 0, 74, 77, 75, 0, 74, 70],
-    stormLead: [72, 75, 79, 84, 82, 79, 77, 75, 74, 77, 79, 82, 79, 77, 75, 74],
-    chords: [
-      [48, 51, 55, 60], // Cm
-      [44, 48, 51, 56], // Ab
-      [46, 50, 53, 58], // Bb
-      [43, 47, 50, 55], // G
-    ],
-    leadWave: 'sawtooth',
-    bassWave: 'sawtooth',
-    rainFloor: 0.25,
-  },
+interface ActiveStem {
+  source: AudioBufferSourceNode
+  gain: GainNode
 }
 
 export class CubeBandSynth {
   private ctx: AudioContext | null = null
   private masterGain: GainNode | null = null
+  private analyser: AnalyserNode | null = null
+  private timeDomainData: Uint8Array<ArrayBuffer> | null = null
+
   private rainGain: GainNode | null = null
   private rainFilter: BiquadFilterNode | null = null
   private rainSource: AudioBufferSourceNode | null = null
   private noiseBuf: AudioBuffer | null = null
 
-  private timerId: number | null = null
-  private nextStepTime = 0
-  private stepIndex = 0
+  private stems = new Map<StemName, ActiveStem>()
+  private thunderBuf: AudioBuffer | null = null
+
   private running = false
   private muted = false
   private chaos = 0.2
   private characterIndex = 0
   private style: MusicStyleId = 'cubes-classic'
 
-  private lastBeatTime = 0
-  private currentStepInBar = 0
+  private prevEnergy = 0
+  private smoothedPulse = 0
+  private warpTimer: number | null = null
 
   start(initialChaos = 0.2, style: MusicStyleId = 'cubes-classic'): void {
     this.chaos = Math.max(0, Math.min(1, initialChaos))
     this.style = style
     if (this.running) return
+
     const Ctx =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
@@ -163,16 +103,21 @@ export class CubeBandSynth {
       }
 
       this.masterGain = this.ctx.createGain()
-      this.masterGain.gain.value = this.muted ? 0 : 0.28
-      this.masterGain.connect(this.ctx.destination)
+      this.masterGain.gain.value = this.muted ? 0 : 0.72
 
-      // 2-second white noise buffer shared by snare, hi-hat, rain bed, thunder
+      this.analyser = this.ctx.createAnalyser()
+      this.analyser.fftSize = 256
+      this.timeDomainData = new Uint8Array(new ArrayBuffer(this.analyser.fftSize))
+
+      this.masterGain.connect(this.analyser)
+      this.analyser.connect(this.ctx.destination)
+
+      // 2-second white noise buffer for continuous storm rain bed & fallback thunder
       const len = this.ctx.sampleRate * 2
       this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate)
       const data = this.noiseBuf.getChannelData(0)
       for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1
 
-      // Continuous rain bed scaled live by chaos + style rainFloor
       this.rainSource = this.ctx.createBufferSource()
       this.rainSource.buffer = this.noiseBuf
       this.rainSource.loop = true
@@ -180,30 +125,68 @@ export class CubeBandSynth {
       this.rainFilter = this.ctx.createBiquadFilter()
       this.rainFilter.type = 'bandpass'
       this.rainFilter.frequency.value = 1800
-      this.rainFilter.Q.value = 0.7
+      this.rainFilter.Q.value = 0.65
 
       this.rainGain = this.ctx.createGain()
       this.rainGain.gain.value = 0.001
 
       this.rainSource.connect(this.rainFilter).connect(this.rainGain).connect(this.masterGain)
       this.rainSource.start()
-      this.updateRainBed()
 
       this.running = true
-      this.stepIndex = 0
-      this.nextStepTime = this.ctx.currentTime + 0.04
-      this.timerId = window.setInterval(() => this.scheduler(), 25)
+      this.updateRainBed()
+      void this.bootStems()
+
+      // Subtle chaotic pitch-wobble & tempo push updater (15 Hz)
+      this.warpTimer = window.setInterval(() => this.updatePlaybackWarp(), 65)
     } catch {
       this.stop()
     }
   }
 
+  private async bootStems(): Promise<void> {
+    const ctx = this.ctx
+    if (!ctx) return
+
+    // Preload thunder crack alongside music stems
+    void loadAudioBuffer(ctx, '/games/cuberain/music/thunder-crack.mp3').then((b) => {
+      if (this.running && b) this.thunderBuf = b
+    })
+
+    const results = await Promise.all(
+      LOOP_STEMS.map(async (name) => [name, await loadAudioBuffer(ctx, `/games/cuberain/music/${name}.mp3`)] as const),
+    )
+    if (!this.running || !this.ctx || !this.masterGain) return
+
+    const t0 = this.ctx.currentTime + 0.04
+    for (const [name, buf] of results) {
+      if (!buf) continue
+      const src = this.ctx.createBufferSource()
+      src.buffer = buf
+      src.loop = true
+      const gain = this.ctx.createGain()
+      gain.gain.value = 0.0001
+      src.connect(gain).connect(this.masterGain)
+      src.start(t0)
+      this.stems.set(name, { source: src, gain })
+    }
+    this.updateStemMix()
+  }
+
   stop(): void {
     this.running = false
-    if (this.timerId !== null) {
-      window.clearInterval(this.timerId)
-      this.timerId = null
+    if (this.warpTimer !== null) {
+      window.clearInterval(this.warpTimer)
+      this.warpTimer = null
     }
+    for (const { source } of this.stems.values()) {
+      try {
+        source.stop()
+      } catch {
+        // ignore
+      }
+    }
+    this.stems.clear()
     try {
       this.rainSource?.stop()
     } catch {
@@ -215,6 +198,7 @@ export class CubeBandSynth {
       this.ctx = null
     }
     this.masterGain = null
+    this.analyser = null
     this.rainGain = null
     this.rainFilter = null
   }
@@ -227,214 +211,197 @@ export class CubeBandSynth {
 
   setStyle(style: MusicStyleId): void {
     this.style = style
+    this.updateStemMix()
     this.updateRainBed()
   }
 
   setChaos(value: number): void {
     this.chaos = Math.max(0, Math.min(1, value))
+    this.updateStemMix()
     this.updateRainBed()
   }
 
   setCharacterIndex(idx: number): void {
+    const changed = idx !== this.characterIndex
     this.characterIndex = idx
+    if (changed && this.running && !this.muted) {
+      this.playCutStinger()
+    }
   }
 
   setMuted(muted: boolean): void {
     this.muted = muted
     if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setTargetAtTime(muted ? 0 : 0.28, this.ctx.currentTime, 0.03)
+      this.masterGain.gain.setTargetAtTime(muted ? 0 : 0.72, this.ctx.currentTime, 0.04)
     }
   }
 
   getBpm(): number {
-    const g = GROOVES[this.style]
-    return Math.round(g.baseBpm + this.chaos * g.maxBpmBoost)
+    const base = this.style === 'squares-funk' ? 124 : this.style === 'synthwave' ? 136 : 144
+    return Math.round(base * (0.96 + this.chaos * 0.16))
   }
 
+  /**
+   * Returns live audio-reactive pulse (0..1) extracted directly from the real
+   * crossfading stems via AnalyserNode, so blocks & camera punch-ins bounce on real beats!
+   */
   getBeatState(): { pulse: number; step: number; bpm: number } {
     const bpm = this.getBpm()
-    if (!this.ctx || !this.running) return { pulse: 0, step: 0, bpm }
-    const beatDur = 60 / bpm
-    const dt = Math.max(0, this.ctx.currentTime - this.lastBeatTime)
-    const pulse = Math.max(0, 1 - dt / (beatDur * 0.6))
-    return { pulse, step: this.currentStepInBar, bpm }
+    if (!this.analyser || !this.timeDomainData || !this.running) {
+      return { pulse: 0, step: 0, bpm }
+    }
+    this.analyser.getByteTimeDomainData(this.timeDomainData)
+    let sumSq = 0
+    for (let i = 0; i < this.timeDomainData.length; i++) {
+      const v = (this.timeDomainData[i] - 128) / 128
+      sumSq += v * v
+    }
+    const rms = Math.sqrt(sumSq / this.timeDomainData.length)
+    // Detect upward transient attacks (kick/timpani/brass hits) + baseline bounce energy
+    const transient = Math.max(0, rms - this.prevEnergy) * 7.5
+    this.prevEnergy = this.prevEnergy * 0.78 + rms * 0.22
+    const target = Math.min(1, rms * 2.4 + transient)
+    this.smoothedPulse = Math.max(target, this.smoothedPulse * 0.86)
+    const step = Math.floor(((this.ctx?.currentTime ?? 0) * bpm) / 15) % 16
+    return { pulse: this.smoothedPulse, step, bpm }
   }
 
+  /** Dramatic lightning crack + sub-rumble boom (plays real ElevenLabs thunder-crack.mp3). */
   triggerThunder(): void {
-    if (!this.ctx || !this.masterGain || !this.noiseBuf || this.muted) return
+    if (!this.ctx || !this.masterGain || this.muted) return
     const t = this.ctx.currentTime
+    if (this.thunderBuf) {
+      const src = this.ctx.createBufferSource()
+      src.buffer = this.thunderBuf
+      src.playbackRate.value = 0.88 + Math.random() * 0.24
+      const g = this.ctx.createGain()
+      g.gain.setValueAtTime(0.75, t)
+      src.connect(g).connect(this.masterGain)
+      src.start(t)
+      return
+    }
+    // Synthesized fallback while thunder buffer decodes
+    if (!this.noiseBuf) return
     const src = this.ctx.createBufferSource()
     src.buffer = this.noiseBuf
     const lp = this.ctx.createBiquadFilter()
     lp.type = 'lowpass'
-    lp.frequency.setValueAtTime(340, t)
-    lp.frequency.exponentialRampToValueAtTime(60, t + 1.05)
+    lp.frequency.setValueAtTime(420, t)
+    lp.frequency.exponentialRampToValueAtTime(55, t + 1.2)
     const g = this.ctx.createGain()
     g.gain.setValueAtTime(0.001, t)
-    g.gain.linearRampToValueAtTime(0.32, t + 0.04)
-    g.gain.exponentialRampToValueAtTime(0.001, t + 1.15)
+    g.gain.linearRampToValueAtTime(0.45, t + 0.03)
+    g.gain.exponentialRampToValueAtTime(0.001, t + 1.3)
     src.connect(lp).connect(g).connect(this.masterGain)
     src.start(t)
-    src.stop(t + 1.2)
+    src.stop(t + 1.35)
+  }
+
+  /**
+   * Subtle contrasting musical accent on each new block cut:
+   *  - Sunny: playful cartoon springy boing-pop
+   *  - Eerie / Storm / Dread: ominous low brass/organ tritone impact thud
+   */
+  private playCutStinger(): void {
+    if (!this.ctx || !this.masterGain) return
+    const t = this.ctx.currentTime
+    const c = this.chaos
+
+    if (c < 0.36) {
+      // Playful cartoon bounce pop
+      const osc = this.ctx.createOscillator()
+      const g = this.ctx.createGain()
+      osc.type = 'triangle'
+      osc.frequency.setValueAtTime(190, t)
+      osc.frequency.exponentialRampToValueAtTime(460, t + 0.09)
+      osc.frequency.exponentialRampToValueAtTime(280, t + 0.16)
+      g.gain.setValueAtTime(0.001, t)
+      g.gain.linearRampToValueAtTime(0.14, t + 0.015)
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.18)
+      osc.connect(g).connect(this.masterGain)
+      osc.start(t)
+      osc.stop(t + 0.19)
+    } else {
+      // Ominous low sub-impact + dissonant tritone bell hit
+      const sub = this.ctx.createOscillator()
+      const sg = this.ctx.createGain()
+      sub.type = 'sawtooth'
+      sub.frequency.setValueAtTime(92, t)
+      sub.frequency.exponentialRampToValueAtTime(38, t + 0.34)
+      const lp = this.ctx.createBiquadFilter()
+      lp.type = 'lowpass'
+      lp.frequency.value = 260
+      sg.gain.setValueAtTime(0.001, t)
+      sg.gain.linearRampToValueAtTime(0.22 + c * 0.16, t + 0.02)
+      sg.gain.exponentialRampToValueAtTime(0.001, t + 0.38)
+      sub.connect(lp).connect(sg).connect(this.masterGain)
+      sub.start(t)
+      sub.stop(t + 0.4)
+
+      // Eerie tritone chime stab (D4 + Ab4) at storm/dread
+      if (c > 0.62) {
+        for (const freq of [293.66, 415.3]) {
+          const chime = this.ctx.createOscillator()
+          const cg = this.ctx.createGain()
+          chime.type = 'triangle'
+          chime.frequency.setValueAtTime(freq * (1 + (Math.random() - 0.5) * 0.015), t)
+          cg.gain.setValueAtTime(0.001, t)
+          cg.gain.linearRampToValueAtTime(0.065, t + 0.012)
+          cg.gain.exponentialRampToValueAtTime(0.001, t + 0.42)
+          chime.connect(cg).connect(this.masterGain)
+          chime.start(t)
+          chime.stop(t + 0.45)
+        }
+      }
+    }
+  }
+
+  /** Smooth 4-stage crossfade between real stems based on `chaos` and `style`. */
+  private updateStemMix(): void {
+    if (!this.ctx) return
+    const now = this.ctx.currentTime
+    const c = this.chaos
+    const isSynth = this.style === 'synthwave'
+
+    const weights: Record<StemName, number> = {
+      'sunny-bounce': isSynth ? triWeight(c, 0.0, 0.34) : triWeight(c, 0.0, 0.42),
+      'eerie-shift': isSynth ? triWeight(c, 0.28, 0.35) : triWeight(c, 0.38, 0.34),
+      'storm-chaos': isSynth ? 0 : triWeight(c, 0.68, 0.32),
+      'synth-chaos': isSynth ? Math.max(triWeight(c, 0.58, 0.45), c > 0.45 ? 0.65 : 0) : 0,
+      'mega-dread': c <= 0.68 ? 0 : Math.sin(((c - 0.68) / 0.32) * (Math.PI / 2)) * (isSynth ? 0.72 : 1.05),
+    }
+
+    // Ensure total energy never dips during transitions
+    const sum = Object.values(weights).reduce((a, b) => a + b, 0) || 1
+    const norm = sum < 0.85 ? 0.85 / sum : 1
+
+    for (const [name, stem] of this.stems.entries()) {
+      const targetGain = Math.max(0.0001, weights[name] * norm * 0.85)
+      stem.gain.gain.setTargetAtTime(targetGain, now, 0.14)
+    }
+  }
+
+  /** Subtle tempo escalation + chaotic eerie pitch wobble at high storm/dread. */
+  private updatePlaybackWarp(): void {
+    if (!this.ctx || !this.running) return
+    const c = this.chaos
+    const t = this.ctx.currentTime
+    const speedBase = this.style === 'squares-funk' ? 0.94 + c * 0.14 : 0.97 + c * 0.13
+    // Unsettling subtle detune warble once storm hits (>0.65)
+    const wobble = c > 0.65 ? Math.sin(t * (2.6 + c * 4.5)) * (c - 0.65) * 0.065 : 0
+    const rate = Math.max(0.85, Math.min(1.22, speedBase + wobble))
+    for (const { source } of this.stems.values()) {
+      source.playbackRate.setTargetAtTime(rate, t, 0.08)
+    }
   }
 
   private updateRainBed(): void {
     if (!this.rainGain || !this.rainFilter || !this.ctx) return
-    const g = GROOVES[this.style]
-    const effective = Math.max(g.rainFloor, this.chaos)
-    const level = effective < 0.12 ? 0.001 : 0.015 + effective * 0.14
-    const freq = 1400 + effective * 1800
-    this.rainGain.gain.setTargetAtTime(level, this.ctx.currentTime, 0.1)
-    this.rainFilter.frequency.setTargetAtTime(freq, this.ctx.currentTime, 0.1)
-  }
-
-  private scheduler(): void {
-    if (!this.ctx || !this.running) return
-    const stepDur = 60 / this.getBpm() / 4
-    while (this.nextStepTime < this.ctx.currentTime + 0.1) {
-      this.scheduleStep(this.stepIndex, this.nextStepTime, stepDur)
-      this.nextStepTime += stepDur
-      this.stepIndex++
-    }
-  }
-
-  private scheduleStep(step: number, t: number, stepDur: number): void {
-    if (!this.ctx || !this.masterGain) return
-    const g = GROOVES[this.style]
-    const bar = Math.floor(step / 16) % 4
-    const s = step % 16
-    this.currentStepInBar = s
-    const isStormy = this.chaos >= 0.48
-    const c = this.chaos
-
-    // 1. Kick drum
-    const kickHit = s === 0 || s === 8 || (c > 0.3 && (s === 4 || s === 12)) || (c > 0.78 && s === 14)
-    if (kickHit) {
-      this.lastBeatTime = t
-      this.playKick(t, 0.34 + c * 0.16)
-    }
-
-    // 2. Snare / Clap
-    if (s === 4 || s === 12 || (c > 0.72 && s === 15)) {
-      this.playSnare(t, 0.14 + c * 0.12)
-    }
-
-    // 3. Hi-hats
-    if (s % 2 === 0 || c > 0.32) {
-      this.playHat(t, s % 4 === 2 ? 0.075 : 0.036 + c * 0.035)
-    }
-
-    // 4. Driving Bass (major bounce when sunny, dramatic minor when stormy)
-    const rootMidi = (isStormy ? g.stormBass : g.calmBass)[bar]
-    const transpose = this.characterIndex % 4 === 3 ? 2 : 0
-    if (s % 2 === 0) {
-      const octShift = c > 0.5 && s % 4 === 2 ? 12 : 0
-      this.playBass(t, midiToFreq(rootMidi + octShift + transpose), stepDur * 1.7, g.bassWave, 0.22 + c * 0.07)
-    }
-
-    // 5. Catchy Lead Melody (shifts character slightly per block so it feels alive!)
-    const pattern = isStormy ? g.stormLead : g.calmLead
-    const note = pattern[(s + (this.characterIndex % 2 === 1 ? 0 : 0)) % 16]
-    if (note > 0) {
-      const oct = c > 0.8 && s % 4 === 0 ? 12 : 0
-      this.playLead(t, midiToFreq(note + oct + transpose), stepDur * 1.65, g.leadWave, 0.11 + c * 0.04)
-    }
-
-    // 6. Shimmering Arpeggio (kicks in as rain/energy builds — signature Cubes Band 2 & Synthwave feel)
-    if (c > 0.24 || this.style === 'cubes-rain2' || this.style === 'synthwave') {
-      const chord = g.chords[bar]
-      const arpNote = chord[(s + this.characterIndex) % chord.length] + 12 + transpose
-      this.playArp(t, midiToFreq(arpNote), stepDur * 0.85, 0.04 + c * 0.045)
-    }
-  }
-
-  private playKick(t: number, vol: number): void {
-    if (!this.ctx || !this.masterGain) return
-    const osc = this.ctx.createOscillator()
-    const g = this.ctx.createGain()
-    osc.type = 'sine'
-    osc.frequency.setValueAtTime(145, t)
-    osc.frequency.exponentialRampToValueAtTime(42, t + 0.11)
-    g.gain.setValueAtTime(vol, t)
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.14)
-    osc.connect(g).connect(this.masterGain)
-    osc.start(t)
-    osc.stop(t + 0.15)
-  }
-
-  private playSnare(t: number, vol: number): void {
-    if (!this.ctx || !this.masterGain || !this.noiseBuf) return
-    const src = this.ctx.createBufferSource()
-    src.buffer = this.noiseBuf
-    const hp = this.ctx.createBiquadFilter()
-    hp.type = 'highpass'
-    hp.frequency.value = 1200
-    const g = this.ctx.createGain()
-    g.gain.setValueAtTime(vol, t)
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.1)
-    src.connect(hp).connect(g).connect(this.masterGain)
-    src.start(t)
-    src.stop(t + 0.11)
-  }
-
-  private playHat(t: number, vol: number): void {
-    if (!this.ctx || !this.masterGain || !this.noiseBuf) return
-    const src = this.ctx.createBufferSource()
-    src.buffer = this.noiseBuf
-    const hp = this.ctx.createBiquadFilter()
-    hp.type = 'highpass'
-    hp.frequency.value = 6500
-    const g = this.ctx.createGain()
-    g.gain.setValueAtTime(vol, t)
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.036)
-    src.connect(hp).connect(g).connect(this.masterGain)
-    src.start(t)
-    src.stop(t + 0.045)
-  }
-
-  private playBass(t: number, freq: number, dur: number, wave: OscillatorType, vol: number): void {
-    if (!this.ctx || !this.masterGain) return
-    const osc = this.ctx.createOscillator()
-    const lp = this.ctx.createBiquadFilter()
-    const g = this.ctx.createGain()
-    osc.type = wave
-    osc.frequency.setValueAtTime(freq, t)
-    lp.type = 'lowpass'
-    lp.frequency.setValueAtTime(wave === 'triangle' ? 750 : 620 + this.chaos * 420, t)
-    g.gain.setValueAtTime(vol, t)
-    g.gain.exponentialRampToValueAtTime(0.001, t + dur)
-    osc.connect(lp).connect(g).connect(this.masterGain)
-    osc.start(t)
-    osc.stop(t + dur + 0.02)
-  }
-
-  private playLead(t: number, freq: number, dur: number, wave: OscillatorType, vol: number): void {
-    if (!this.ctx || !this.masterGain) return
-    const osc = this.ctx.createOscillator()
-    const lp = this.ctx.createBiquadFilter()
-    const g = this.ctx.createGain()
-    osc.type = wave
-    osc.frequency.setValueAtTime(freq, t)
-    lp.type = 'lowpass'
-    lp.frequency.setValueAtTime(wave === 'triangle' ? 2600 : 1900 + this.chaos * 1200, t)
-    g.gain.setValueAtTime(0.001, t)
-    g.gain.linearRampToValueAtTime(vol, t + 0.012)
-    g.gain.exponentialRampToValueAtTime(0.001, t + dur)
-    osc.connect(lp).connect(g).connect(this.masterGain)
-    osc.start(t)
-    osc.stop(t + dur + 0.02)
-  }
-
-  private playArp(t: number, freq: number, dur: number, vol: number): void {
-    if (!this.ctx || !this.masterGain) return
-    const osc = this.ctx.createOscillator()
-    const g = this.ctx.createGain()
-    osc.type = 'triangle'
-    osc.frequency.setValueAtTime(freq, t)
-    g.gain.setValueAtTime(vol, t)
-    g.gain.exponentialRampToValueAtTime(0.001, t + dur)
-    osc.connect(g).connect(this.masterGain)
-    osc.start(t)
-    osc.stop(t + dur + 0.02)
+    const floor = this.style === 'cubes-rain2' ? 0.3 : this.style === 'synthwave' ? 0.2 : 0.05
+    const eff = Math.max(floor, this.chaos)
+    const level = eff < 0.15 ? 0.001 : 0.02 + eff * 0.16
+    const freq = 1350 + eff * 1900
+    this.rainGain.gain.setTargetAtTime(level, this.ctx.currentTime, 0.12)
+    this.rainFilter.frequency.setTargetAtTime(freq, this.ctx.currentTime, 0.12)
   }
 }

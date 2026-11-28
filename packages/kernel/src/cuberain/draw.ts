@@ -552,40 +552,68 @@ export function drawDancingCharacter(
   const dx = unit * Math.min(1.4, Math.max(0.26, cols * depthScale * 0.34))
   const dy = -dx * 0.56
 
-  // Beat-synced choreography
-  const energy = 0.25 + chaos * 0.95
-  const bounce = Math.abs(Math.sin(time * (4.2 + chaos * 4.5))) * (10 + chaos * 24) * (options.compact ? 0.35 : 1)
-  let tilt = Math.sin(time * (3.1 + chaos * 5)) * 0.08 * energy
-  let squashX = 1 + beatPulse * 0.07 * energy
-  let squashY = 1 - beatPulse * 0.06 * energy
+  // Beat-synced contrasting "bouncing around" choreography:
+  //  - Sunny (<0.4): wide, joyful cartoon hops leaping left-and-right with springy landing squash
+  //  - Eerie (0.4-0.7): asymmetrical off-kilter double-bounces & dramatic tilts
+  //  - Storm/Dread (>0.7): heavy booming stomps, looming leans & frantic audio-reactive jolts
+  const energy = 0.35 + chaos * 0.95
+  const hopRate = 3.8 + chaos * 3.6
+  const hopPhase = Math.sin(time * hopRate)
+  const bounceCurve = Math.abs(hopPhase)
+  const landingSquash = Math.pow(1 - bounceCurve, 3)
+
+  // Horizontal bouncing travel (scaled down for towering 10³ blocks so they stay nicely framed)
+  const roomFactor = Math.max(0.28, 1.15 - char.scale)
+  const roamX = options.compact
+    ? 0
+    : Math.sin(time * (1.8 + chaos * 1.4)) * maxBox * (0.28 + chaos * 0.16) * roomFactor +
+      (chaos > 0.65 ? Math.sin(time * 19.3) * beatPulse * 10 * (chaos - 0.6) : 0)
+
+  const bounce = bounceCurve * (18 + chaos * 30) * (options.compact ? 0.3 : 1)
+  let tilt = Math.sin(time * (3.2 + chaos * 4.8)) * (0.11 + chaos * 0.14)
+  let squashX = 1 + landingSquash * 0.14 + beatPulse * 0.09 * energy
+  let squashY = 1 - landingSquash * 0.12 - beatPulse * 0.07 * energy
   let hopY = -bounce
 
   if (char.danceStyle === 'spin') {
-    tilt = Math.sin(time * (2.6 + chaos * 3.8)) * (0.28 + chaos * 0.34)
+    tilt = Math.sin(time * (2.8 + chaos * 3.8)) * (0.32 + chaos * 0.34)
+    hopY = -bounce * 1.15
   } else if (char.danceStyle === 'wobble') {
-    tilt = Math.sin(time * (5.2 + chaos * 5)) * (0.14 + chaos * 0.16)
+    // Off-kilter bouncing polka wobble
+    tilt = Math.sin(time * (5.6 + chaos * 5.2)) * (0.18 + chaos * 0.18)
   } else if (char.danceStyle === 'stomp') {
-    hopY = -Math.pow(Math.max(0, Math.sin(time * (3.8 + chaos * 3.8))), 2) * (14 + chaos * 26) * (options.compact ? 0.3 : 1)
-    squashX = 1 + beatPulse * 0.11 * energy
-    squashY = 1 - beatPulse * 0.09 * energy
+    const stompLift = Math.pow(Math.max(0, Math.sin(time * (3.6 + chaos * 3.8))), 1.7)
+    hopY = -stompLift * (20 + chaos * 32) * (options.compact ? 0.3 : 1)
+    squashX = 1 + (1 - stompLift) * 0.12 + beatPulse * 0.13 * energy
+    squashY = 1 - (1 - stompLift) * 0.1 - beatPulse * 0.1 * energy
   } else if (char.danceStyle === 'fly') {
-    hopY = -12 - Math.sin(time * 4.2) * (10 + chaos * 14) * (options.compact ? 0.3 : 1)
-    tilt = Math.cos(time * 3.4) * 0.14
+    hopY = -16 - Math.sin(time * 4.4) * (16 + chaos * 18) * (options.compact ? 0.3 : 1)
+    tilt = Math.cos(time * 3.6) * (0.18 + chaos * 0.12)
   } else if (char.danceStyle === 'march') {
-    tilt = Math.sin(time * 6) * 0.1
+    tilt = Math.sin(time * 6.4) * (0.13 + chaos * 0.1)
   }
 
-  // Ground shadow
+  const drawCx = cx + roamX
+
+  // Ground shadow tracks horizontal bounce and shrinks as block leaps higher
   const shadowY = cy + bodyH * 0.5 + 14
   ctx.save()
-  ctx.fillStyle = 'rgba(15,23,42,0.28)'
+  ctx.fillStyle = 'rgba(15,23,42,0.32)'
   ctx.beginPath()
-  ctx.ellipse(cx, shadowY, Math.max(14, bodyW * 0.44 * (1 - bounce / 180)), Math.max(5, bodyW * 0.08), 0, 0, Math.PI * 2)
+  ctx.ellipse(
+    drawCx,
+    shadowY,
+    Math.max(14, bodyW * 0.44 * Math.max(0.55, 1 - bounce / 160)),
+    Math.max(5, bodyW * 0.085),
+    0,
+    0,
+    Math.PI * 2,
+  )
   ctx.fill()
   ctx.restore()
 
   ctx.save()
-  ctx.translate(cx, cy + hopY)
+  ctx.translate(drawCx, cy + hopY)
   ctx.rotate(tilt)
   ctx.scale(squashX, squashY)
 
@@ -862,4 +890,26 @@ export function drawDancingCharacter(
   }
 
   ctx.restore()
+}
+
+/**
+ * Dramatic cinematic vignette that tightens around the frame edges as chaos climbs into storm/dread.
+ */
+export function drawStormVignette(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  chaos: number,
+  lightningFlash: number,
+): void {
+  const intensity = Math.max(0, Math.min(0.72, (chaos - 0.18) * 0.85 - lightningFlash * 0.45))
+  if (intensity <= 0.02) return
+  const rInner = Math.min(w, h) * (0.34 - chaos * 0.08)
+  const rOuter = Math.hypot(w * 0.56, h * 0.56)
+  const grad = ctx.createRadialGradient(w * 0.5, h * 0.48, Math.max(20, rInner), w * 0.5, h * 0.5, rOuter)
+  grad.addColorStop(0, 'rgba(0,0,0,0)')
+  grad.addColorStop(0.65, `rgba(4,4,14,${(intensity * 0.38).toFixed(3)})`)
+  grad.addColorStop(1, `rgba(2,2,10,${intensity.toFixed(3)})`)
+  ctx.fillStyle = grad
+  ctx.fillRect(0, 0, w, h)
 }

@@ -602,6 +602,42 @@
       }
     },
     {
+      "dir": "cuberain/music",
+      "normalize": true,
+      "items": {
+        "sunny-bounce": {
+          "prompt": "quirky bouncy cartoon band music, playful oom-pah tuba bass jumping wide octaves with lively staccato accordion, marimba and xylophone leaping playfully up and down, cheerful whimsical 144 BPM polka bounce, crisp clean recording",
+          "seconds": 16,
+          "influence": 0.55
+        },
+        "eerie-shift": {
+          "prompt": "unsettling off-kilter dark cartoon circus polka music at 144 BPM, mischievous bouncing low bassoon and detuned accordion leaping minor and chromatic intervals, creepy music box bells, sudden dramatic pauses and quirky bouncing rhythm, tense uneasy atmosphere",
+          "seconds": 16,
+          "influence": 0.55
+        },
+        "storm-chaos": {
+          "prompt": "ominous chaotic gothic boss band music at 144 BPM, dramatic pipe organ chords with frantic bouncing staccato brass and pizzicato strings jumping wide tritone intervals, heavy pounding timpani drums, dark minor key urgency, intense cinematic storm music",
+          "seconds": 16,
+          "influence": 0.55
+        },
+        "mega-dread": {
+          "prompt": "apocalyptic ominous towering boss battle music at 144 BPM, massive roaring dark cathedral pipe organ and ominous low brass horn blasts, chaotic frantic dissonant bells leaping wildly against booming sub-bass and thunderous war drums, intense overwhelming dark dread",
+          "seconds": 16,
+          "influence": 0.55
+        },
+        "synth-chaos": {
+          "prompt": "dark ominous chaotic retro synthwave boss music at 136 BPM, heavy distorted pulsing bass jumping wild octaves, manic screeching neon arpeggios, dramatic thunderous gated drums, urgent dark sci-fi storm energy",
+          "seconds": 16,
+          "influence": 0.55
+        },
+        "thunder-crack": {
+          "prompt": "dramatic close sharp lightning crack followed by deep rumbling ominous storm thunder boom, cinematic punch, clean",
+          "seconds": 3.5,
+          "influence": 0.65
+        }
+      }
+    },
+    {
       "dir": "sneeze/sfx",
       "normalize": true,
       "items": {
