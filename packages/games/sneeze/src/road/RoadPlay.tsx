@@ -25,7 +25,8 @@ type Pending = { kind: 'sneeze'; p: RPiece; res: Sneezed } | { kind: 'join'; res
 /**
  * The slider, as in Sneeze²: what the shape whose turn it is will pop out.
  * The stops are evenly spaced whatever their values; ‹ and › step one at a
- * time; the thumb rests on what a tap would do now.
+ * time; a tap on a shown number picks it (Lan, Dec 3); the thumb rests on
+ * what a tap would do now.
  */
 function RoadSlider({ slider, pick, onPick, onSliding }: { slider: Slider; pick: number | null; onPick: (v: number) => void; onSliding: (on: boolean) => void }) {
   const track = useRef<HTMLDivElement>(null)
@@ -73,9 +74,9 @@ function RoadSlider({ slider, pick, onPick, onSliding }: { slider: Slider; pick:
         </div>
         {values.map((v, i) =>
           i === on || (i % every === 0 && (on < 0 || Math.abs(i - on) >= every)) ? (
-            <span key={v} className={`absolute top-12 -translate-x-1/2 text-sm sm:text-base font-black tabular-nums whitespace-nowrap ${i === on ? 'text-orange-600' : 'text-slate-500'}`} style={{ left: left(i) }}>
+            <button type="button" key={v} onClick={() => onPick(v)} className={`absolute top-9 -translate-x-1/2 min-w-11 h-11 px-2 flex items-center justify-center touch-manipulation text-sm sm:text-base font-black tabular-nums whitespace-nowrap active:scale-95 ${i === on ? 'text-orange-600' : 'text-slate-500'}`} style={{ left: left(i) }} data-label={v}>
               {labels[i]}
-            </span>
+            </button>
           ) : null,
         )}
       </div>

@@ -238,7 +238,8 @@ function RulePicker({ rule, onRule, small }: { rule: Rule; onRule: (r: Rule) => 
  * The slider: every square the waiting one can sneeze out, the largest (the
  * ring sneeze) at the left end, the smallest at the right (Lan, Oct 30). The thumb snaps to round sides (the
  * outs he knows: 100, 400, 2,500 …), with Ring and Big marked on the track;
- * − and + step one size at a time, to every one. Sliding previews the hole on
+ * − and + step one size at a time, to every one; a tap on a shown number
+ * picks that size (Lan, Dec 3). Sliding previews the hole on
  * the square; a tap on the square sneezes it. Numbers hide while he's guessing.
  */
 /** Room a slider label needs (px): its text at the label size, and a gap. */
@@ -339,9 +340,9 @@ function SizeSlider({ side, k, choice, guess, onChoice, onSliding }: { side: big
         </div>
         {!guess &&
           labels.map((v) => (
-            <span key={String(v)} className={`absolute top-12 -translate-x-1/2 text-xs sm:text-sm font-black tabular-nums whitespace-nowrap ${v === b ? 'text-orange-600' : 'text-slate-500'}`} style={{ left: xOf(v) }}>
+            <button type="button" key={String(v)} onClick={() => onChoice(as(v))} className={`absolute top-9 -translate-x-1/2 min-w-11 h-11 px-2 flex items-center justify-center touch-manipulation text-xs sm:text-sm font-black tabular-nums whitespace-nowrap active:scale-95 ${v === b ? 'text-orange-600' : 'text-slate-500'}`} style={{ left: xOf(v) }} data-label={String(v)}>
               {show(v * v, z.K)}
-            </span>
+            </button>
           ))}
       </div>
       <button type="button" onClick={() => nudge(-1n)} disabled={b <= z.min} className="shrink-0 w-12 h-12 rounded-full bg-white/90 shadow text-2xl font-black text-slate-600 disabled:opacity-30" aria-label="A smaller one">
