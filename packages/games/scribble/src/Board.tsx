@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Page } from './Page'
-import { boxAt, clearBox, cueAt, DONE_PAUSE_MS, isFull, lineAt, nextEmpty, promptAt, showsExample, undo, type Advance, type Layout, type PromptMode, type Stroke } from './model'
+import { boxAt, clearBox, cueAt, DONE_PAUSE_MS, isFull, lineAt, nextEmpty, spokenOf, promptAt, showsExample, undo, type Advance, type Layout, type PromptMode, type Stroke } from './model'
 import { say, sayLine, sayWord } from './speak'
 
 interface Props {
@@ -31,7 +31,7 @@ interface Props {
  * to the next empty box a moment after he stops writing (or with Next), and
  * a stroke begun in any other box makes it that box's turn: nothing is locked.
  * A gap's box says its whole line (cat; three plus what equals seven); a tap
- * on the picture says its word, and a tap on a line's written parts says it.
+ * on the picture says its word, one on a heading what it means, and a tap on a line's written parts says it.
  */
 export function Board({ lay, ink, onInk, prompt, advance, answers, finished, onFinished, onNext, onAgain, stars, label, left, right }: Props) {
   const count = lay.boxes.length
@@ -51,7 +51,8 @@ export function Board({ lay, ink, onInk, prompt, advance, answers, finished, onF
   const sayBox = (i: number) => {
     const b = lay.boxes[i]
     if (!b) return
-    if (b.gap) sayLine(lay.items[b.item])
+    // (A sum that is all boxes is dictated: three plus eight equals what, not what plus what equals what.)
+    if (b.gap) sayLine(spokenOf(lay.items[b.item]))
     else say(b.ch)
   }
 
@@ -90,9 +91,9 @@ export function Board({ lay, ink, onInk, prompt, advance, answers, finished, onF
     // A tap on an example says it; on the picture, its word; on a line's written parts, the line.
     const ex = shown ? promptAt(lay, p.x, p.y) : -1
     if (ex >= 0 && showsExample(lay.boxes[ex], answers)) return sayBox(ex)
-    if (cueAt(lay, p.x, p.y)) return lay.cue?.say ? sayWord(lay.cue.say) : sayBox(state.current.current)
+    if (cueAt(lay, p.x, p.y)) return lay.cue?.say ? sayWord(lay.cue.say) : lay.cue?.reads ? sayLine(lay.cue.reads) : sayBox(state.current.current)
     const ln = lineAt(lay, p.x, p.y)
-    if (ln >= 0) return sayLine(lay.items[ln])
+    if (ln >= 0) return sayLine(spokenOf(lay.items[ln]))
     if (finished) return
     if (e.pointerType === 'pen') pen.current = true
     else if (pen.current && e.pointerType === 'touch') return

@@ -38,10 +38,10 @@ export interface Settings {
   advance: Advance
   /** The answer written above a gap's box too (off: he works it out). */
   answers: boolean
-  /** Which path `level` counts along (2: with the gap pages at the start, v1.116.0 on). */
+  /** Which path `level` counts along (2: with the gap pages at the start, v1.116.0; 3: one sum to a page, v1.117.0 on). */
   pathV: number
 }
-export const PATH_V = 2
+export const PATH_V = 3
 export const DEFAULT_SETTINGS: Settings = { mode: 'path', level: 0, custom: '', prompt: 'both', advance: 'pause', answers: false, pathV: PATH_V }
 
 /** What tells him what a page is about: a picture (and the word it says when tapped), or a heading such as 40³. */
@@ -49,6 +49,8 @@ export interface Cue {
   picture?: string
   say?: string
   heading?: string
+  /** What a heading means, to be said: 20×20×20 for 20³. */
+  reads?: string
 }
 
 /** One page: what to write, as items (a number, a word, a sum, or a line with gaps), at most how many boxes to a row, and its cue. */
@@ -63,25 +65,31 @@ const upTo = (n: number, f: (i: number) => string) => Array.from({ length: n }, 
 const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 const page = (stage: string, items: string[], perRow = 8, cue?: Cue): PageDef => (cue ? { stage, items, perRow, cue } : { stage, items, perRow })
 const pic = (picture: string, say: string): Cue => ({ picture, say })
+/** A power as a heading (20³), read as what it means (20×20×20). */
+const SUP = ['', '', '²', '³']
+const power = (base: number, n: 2 | 3): Cue => ({ heading: `${base}${SUP[n]}`, reads: Array(n).fill(base).join('×') })
 
 /**
  * The gaps, at the start of the path (Lan, Dec 4: "introductory levels to
  * incentivize single character/entry"): one missing letter in a word he can
  * see and hear, then one missing number, one missing word, and last the
- * ladders of the 40³ chalkboard, with more boxes on each. Every word has a
- * voice clip (the Words tile's), "what" included.
+ * powers of the 40³ chalkboard. Each power is its own page (Lan, Dec 4: the
+ * board had three examples, one after another, 40³ only the last): the power
+ * as the heading and its one sum below, first with only the answer a box,
+ * then every number. A sum with every number a box (Lan, Dec 4, a third
+ * board: [3] + [8] = [11]) is dictated: three plus eight equals what. Every
+ * word has a voice clip (the Words tile's), "what" included.
  */
 export function gapPages(): PageDef[] {
   return [
     page('Missing letters', ['c[a]t'], 8, pic('🐱', 'cat')),
     page('Missing letters', ['[c]at'], 8, pic('🐱', 'cat')),
     page('Missing letters', ['ca[t]'], 8, pic('🐱', 'cat')),
-    page('Missing letters', ['h[a]t'], 8, pic('🎩', 'hat')),
+    page('Missing letters', ['[h]at'], 8, pic('🎩', 'hat')),
     page('Missing letters', ['ca[r]'], 8, pic('🚗', 'car')),
     page('Missing letters', ['[d]og'], 8, pic('🐶', 'dog')),
     page('Missing letters', ['p[i]g'], 8, pic('🐷', 'pig')),
     page('Missing letters', ['s[u]n'], 8, pic('☀️', 'sun')),
-    page('Missing letters', ['c[a]t', '[c]at', 'ca[t]'], 8, pic('🐱', 'cat')),
     page('Missing numbers', ['1 2 [3] 4 5']),
     page('Missing numbers', ['1+1=[2]']),
     page('Missing numbers', ['2+[2]=4']),
@@ -90,16 +98,34 @@ export function gapPages(): PageDef[] {
     page('Missing numbers', ['2×[3]=6']),
     page('Missing numbers', ['10 20 [30] 40 50']),
     page('Missing numbers', ['[8]÷2=4']),
+    page('Missing numbers', ['[1]+[1]=[2]']),
+    page('Missing numbers', ['[2]+[3]=[5]']),
+    page('Missing numbers', ['[3]+[8]=[11]']),
     page('Missing words', ['I see a [cat]'], 8, pic('🐱', 'cat')),
     page('Missing words', ['I see a [dog]'], 8, pic('🐶', 'dog')),
     page('Missing words', ['a big [pig]'], 8, pic('🐷', 'pig')),
-    page('Ladders', ['2×2=[4]', '3×3=[9]', '4×4=[16]'], 8, { heading: '4²' }),
-    page('Ladders', ['20×20×20=[8,000]', '30×30×30=[27,000]', '40×40×40=[64,000]'], 8, { heading: '40³' }),
-    page('Ladders', ['[20]×[20]×[20]=[8,000]', '[30]×[30]×[30]=[27,000]', '[40]×[40]×[40]=[64,000]'], 8, { heading: '40³' }),
+    page('Powers', ['2×2=[4]'], 8, power(2, 2)),
+    page('Powers', ['3×3=[9]'], 8, power(3, 2)),
+    page('Powers', ['[4]×[4]=[16]'], 8, power(4, 2)),
+    page('Powers', ['2×2×2=[8]'], 8, power(2, 3)),
+    page('Powers', ['20×20×20=[8,000]'], 8, power(20, 3)),
+    page('Powers', ['[20]×[20]×[20]=[8,000]'], 8, power(20, 3)),
+    page('Powers', ['[30]×[30]×[30]=[27,000]'], 8, power(30, 3)),
+    page('Powers', ['[40]×[40]×[40]=[64,000]'], 8, power(40, 3)),
   ]
 }
 /** How many pages the gaps put before the rest of the path. */
 export const GAP_PAGES = gapPages().length
+
+/**
+ * A page of v1.116.0's path on this one (it had 23 gap pages: a page of three
+ * cat lines, and three "ladder" pages of three sums each, all gone); null: gone.
+ */
+const firstOf = (stage: string) => gapPages().findIndex((p) => p.stage === stage)
+export const fromV2 = (i: number): number | null => (i >= 23 ? i + GAP_PAGES - 23 : i >= 20 ? null : i >= 17 ? i - 17 + firstOf('Missing words') : i >= 9 ? i - 1 : i === 8 ? null : i)
+/** Where he is, from v1.116.0: his page, or the nearest that is left. */
+export const levelFromV2 = (i: number) => fromV2(i) ?? (i >= 20 ? firstOf('Powers') : 7)
+export const doneFromV2 = (done: Record<number, number>) => Object.fromEntries(Object.entries(done).flatMap(([k, v]) => (fromV2(Number(k)) === null ? [] : [[fromV2(Number(k))!, v]]))) as Record<number, number>
 
 /** Stars kept by page number from before the gap pages: each moves on by as many pages as came in front of it. */
 export const shiftDone = (done: Record<number, number>, by: number) => Object.fromEntries(Object.entries(done).map(([k, v]) => [Number(k) + by, v]))
@@ -411,6 +437,19 @@ export function lineClips(item: string, numberWords: (n: number) => string[]): C
       return SIGNS[t] ? [{ kind: 'number', name: SIGNS[t] }] : []
     })
   })
+}
+
+/** Whether a line is all gaps and signs, with nothing written in to say (□ × □ × □ = □). */
+export const allGaps = (item: string) => !!piecesOf(item)?.every((p) => p.box || !/[\da-z]/i.test(p.text))
+/**
+ * A line as it is said. A sum that is all boxes is dictated, as a grown-up at
+ * the chalkboard would: its numbers up to the equals sign are said, and only
+ * the answer is "what" ([3]+[8]=[11]: three plus eight equals what).
+ */
+export function spokenOf(item: string): string {
+  if (!allGaps(item) || !item.includes('=')) return item
+  const at = item.indexOf('=')
+  return item.slice(0, at).replace(/[[\]]/g, '') + item.slice(at)
 }
 
 /** A finished page in the gallery. `v` 2: a box a string (v1.106.0 on). */

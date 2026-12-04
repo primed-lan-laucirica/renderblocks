@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { boxAt, boxClips, boxWidth, charClips, clearBox, cueAt, customPage, dateItems, DEFAULT_SETTINGS, filled, GAP_PAGES, gapPages, isFull, itemClips, layoutOf, lineAt, lineClips, nextEmpty, pageOf, pathOf, pathPages, PATH_LENGTH, piecesOf, plainOf, PROMPT, promptAt, savedPage, shiftDone, showsExample, undo, type Settings, type Stroke } from './model'
+import { boxAt, boxClips, boxWidth, charClips, allGaps, clearBox, cueAt, customPage, dateItems, DEFAULT_SETTINGS, doneFromV2, filled, fromV2, GAP_PAGES, levelFromV2, gapPages, isFull, itemClips, layoutOf, lineAt, lineClips, spokenOf, nextEmpty, pageOf, pathOf, pathPages, PATH_LENGTH, piecesOf, plainOf, PROMPT, promptAt, savedPage, shiftDone, showsExample, undo, type Settings, type Stroke } from './model'
 
 const at = (box: number): Stroke => ({ box, pts: [0, 0, 1, 1] })
 const level = (n: number): Settings => ({ ...DEFAULT_SETTINGS, level: n })
@@ -27,7 +27,7 @@ describe('the path', () => {
 
   it('goes on to bigger numbers, words, sums and other things, in that order', () => {
     const stages = [...new Set(pages.map((p) => p.stage))]
-    expect(stages).toEqual(['Missing letters', 'Missing numbers', 'Missing words', 'Ladders', 'Numbers', 'Letters', 'Small letters', 'Bigger numbers', 'Words', 'Sums', 'Other things'])
+    expect(stages).toEqual(['Missing letters', 'Missing numbers', 'Missing words', 'Powers', 'Numbers', 'Letters', 'Small letters', 'Bigger numbers', 'Words', 'Sums', 'Other things'])
     expect(pages.some((p) => p.items.includes('cat'))).toBe(true)
     expect(pages.some((p) => p.items.includes('2×3=6'))).toBe(true)
     expect(PATH_LENGTH).toBe(pages.length)
@@ -149,15 +149,62 @@ describe('what is said and drawn', () => {
   })
 })
 
-describe('gaps (Lan, Dec 4: c [a] t, 3 + [ ] = 7, the 40³ ladders)', () => {
+describe('gaps (Lan, Dec 4: c [a] t, 3 + [ ] = 7, 40³ over [40] × [40] × [40] = [64,000])', () => {
   const gaps = gapPages()
   it('come first on the path, one box to a page at the start, more boxes by the end', () => {
     expect(pathPages().slice(0, GAP_PAGES).map((p) => p.items)).toEqual(gaps.map((p) => p.items))
     const counts = gaps.map((p) => layoutOf(p.items, p.perRow, p.cue).boxes.length)
     expect(counts.slice(0, 8)).toEqual([1, 1, 1, 1, 1, 1, 1, 1])
-    expect(counts[counts.length - 1]).toBe(12)
+    expect(counts[counts.length - 1]).toBe(4)
     expect(gaps[0].items).toEqual(['c[a]t'])
-    expect(gaps.some((p) => p.items.join() === 'c[a]t,[c]at,ca[t]')).toBe(true)
+  })
+
+  it('every gap page is one example: one line, and a power\'s heading is that line\'s own power', () => {
+    for (const p of gaps) expect(p.items).toHaveLength(1)
+    const powers = gaps.filter((p) => p.stage === 'Powers')
+    expect(powers.map((p) => p.cue!.heading)).toEqual(['2²', '3²', '4²', '2³', '20³', '20³', '30³', '40³'])
+    for (const p of powers) {
+      const nums = p.items[0].replace(/[[\],]/g, '').split(/[×=]/).map(Number)
+      const answer = nums.pop()!
+      expect(nums.reduce((a, b) => a * b, 1)).toBe(answer)
+      expect(p.cue!.reads).toBe(nums.join('×'))
+      expect(new Set(nums).size).toBe(1)
+    }
+    expect(gaps[gaps.length - 1]).toMatchObject({ items: ['[40]×[40]×[40]=[64,000]'], cue: { heading: '40³', reads: '40×40×40' } })
+  })
+
+  it('has the third board\'s sum, every number a box, after the one-gap sums and before the powers', () => {
+    const i = gaps.findIndex((p) => p.items[0] === '[3]+[8]=[11]')
+    expect(gaps[i].stage).toBe('Missing numbers')
+    expect(gaps[i + 1].stage).toBe('Missing words')
+    expect(layoutOf(gaps[i].items, 8).boxes.map((b) => b.ch)).toEqual(['3', '8', '11'])
+    expect(layoutOf(gaps[i].items, 8).texts.map((t) => t.s)).toEqual(['+', '='])
+  })
+
+  it('a sum that is all boxes is dictated: its numbers are said, and only the answer is "what"', () => {
+    const names = (s: string) => lineClips(spokenOf(s), words).map((c) => (c.kind === 'number' ? c.name : c.kind === 'letter' ? c.letter : c.word))
+    expect(names('[3]+[8]=[11]')).toEqual(['3', 'plus', '8', 'equals', 'what'])
+    expect(names('[40]×[40]×[40]=[64,000]')).toEqual(['40', 'times', '40', 'times', '40', 'equals', 'what'])
+    expect(names('2+[2]=4')).toEqual(['2', 'plus', 'what', 'equals', '4'])
+    expect(spokenOf('c[a]t')).toBe('c[a]t')
+    expect(allGaps('[40]×[40]×[40]=[64,000]')).toBe(true)
+    expect(allGaps('20×20×20=[8,000]')).toBe(false)
+    expect(allGaps('c[a]t')).toBe(false)
+    expect(allGaps('cat')).toBe(false)
+  })
+
+  it('places and stars from v1.116.0 move to the same pages here', () => {
+    expect(fromV2(0)).toBe(0)
+    expect(fromV2(8)).toBeNull()
+    expect(fromV2(9)).toBe(8)
+    expect(fromV2(21)).toBeNull()
+    expect(pathPages()[fromV2(17)!].items).toEqual(['I see a [cat]'])
+    expect(pathPages()[fromV2(16)!].items).toEqual(['[8]÷2=4'])
+    expect(fromV2(23)).toBe(GAP_PAGES)
+    expect(pathPages()[fromV2(23)!].items).toEqual(['1'])
+    expect(pathPages()[fromV2(9)!].items).toEqual(['1 2 [3] 4 5'])
+    expect(pathPages()[levelFromV2(22)].stage).toBe('Powers')
+    expect(doneFromV2({ 0: 1, 8: 2, 21: 1, 30: 3 })).toEqual({ 0: 1, [30 + GAP_PAGES - 23]: 3 })
   })
 
   it('a line is written-in parts and boxes; an item with no brackets is one box', () => {

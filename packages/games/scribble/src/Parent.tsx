@@ -44,7 +44,7 @@ export function Parent({ settings, onSettings, onNewPage, onBack }: { settings: 
                   {here.stage}: {here.cue?.heading ?? here.cue?.picture ?? ''} {here.items.map(plainOf).join(' ')}
                 </span>
               </div>
-              <p className={note}>First {GAP_PAGES} pages with gaps: a word or a sum written out, with a box where a letter, a number or a word is missing (c □ t under a cat; 3 + □ = 7; the 40³ ladders). Then one box, then more, up to 1–10 and A–H as on the chalkboard; then bigger numbers, words, sums, and other things (the date, a sentence, a time). A box holds a whole string: 10, cat and 2+3=5 are one box each. He can also pick any page on the path.</p>
+              <p className={note}>First {GAP_PAGES} pages with gaps: a word or a sum written out, with a box where a letter, a number or a word is missing (c □ t under a cat; 3 + □ = 7; 40³ over □ × □ × □ = □). Then one box, then more, up to 1–10 and A–H as on the chalkboard; then bigger numbers, words, sums, and other things (the date, a sentence, a time). A box holds a whole string: 10, cat and 2+3=5 are one box each. He can also pick any page on the path.</p>
             </>
           )}
           {settings.mode === 'custom' && (

@@ -8,7 +8,7 @@ const STAGE_COLOURS: Record<string, string> = {
   'Missing letters': '#14b8a6',
   'Missing numbers': '#ec4899',
   'Missing words': '#65a30d',
-  Ladders: '#b45309',
+  Powers: '#b45309',
   Numbers: '#f97316',
   Letters: '#0ea5e9',
   'Small letters': '#6366f1',

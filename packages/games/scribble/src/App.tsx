@@ -4,7 +4,7 @@ import { Board } from './Board'
 import { Gallery } from './Gallery'
 import { Parent } from './Parent'
 import { Path } from './Path'
-import { customPage, DEFAULT_SETTINGS, GAP_PAGES, GALLERY_MAX, layoutOf, pageOf, PATH_V, pathPages, PATH_LENGTH, shiftDone, type Saved, type Settings, type Stroke } from './model'
+import { customPage, DEFAULT_SETTINGS, doneFromV2, GAP_PAGES, levelFromV2, GALLERY_MAX, layoutOf, pageOf, PATH_V, pathPages, PATH_LENGTH, shiftDone, type Saved, type Settings, type Stroke } from './model'
 import { effect } from './speak'
 
 function read<T>(storage: NamespacedStorage, key: string, fallback: T): T {
@@ -48,6 +48,8 @@ function App({ services }: GameProps) {
     } catch {
       pathV = PATH_V
     }
+    // (v1.116.0's own path, 2, had other gap pages: its places move to the same pages on this one.)
+    if (pathV === 2) return { settings: { ...s, level: levelFromV2(s.level), pathV: PATH_V }, done: doneFromV2(done) }
     return pathV < PATH_V ? { settings: { ...s, level: s.level + GAP_PAGES, pathV: PATH_V }, done: shiftDone(done, GAP_PAGES) } : { settings: s, done }
   })
   const [settings, setSettings] = useState<Settings>(boot.settings)
