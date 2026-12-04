@@ -1,4 +1,4 @@
-import { customPage, MOST_CUSTOM, pageOf, PATH_LENGTH, type Settings } from './model'
+import { customPage, GAP_PAGES, MOST_CUSTOM, pageOf, PATH_LENGTH, plainOf, type Settings } from './model'
 
 /** For grown-ups: where he is on the path (or your own page), how the examples come, and how the turn passes. Kept between sessions. */
 export function Parent({ settings, onSettings, onNewPage, onBack }: { settings: Settings; onSettings: (s: Settings) => void; onNewPage: () => void; onBack: () => void }) {
@@ -41,10 +41,10 @@ export function Parent({ settings, onSettings, onNewPage, onBack }: { settings: 
                   +
                 </button>
                 <span className="font-black text-slate-500" data-preview>
-                  {here.stage}: {here.items.join(' ')}
+                  {here.stage}: {here.cue?.heading ?? here.cue?.picture ?? ''} {here.items.map(plainOf).join(' ')}
                 </span>
               </div>
-              <p className={note}>One box first, then more, up to 1–10 and A–H as on the chalkboard; then bigger numbers, words, sums, and other things (the date, a sentence, a time). A box holds a whole string: 10, cat and 2+3=5 are one box each. He can also pick any page on the path.</p>
+              <p className={note}>First {GAP_PAGES} pages with gaps: a word or a sum written out, with a box where a letter, a number or a word is missing (c □ t under a cat; 3 + □ = 7; the 40³ ladders). Then one box, then more, up to 1–10 and A–H as on the chalkboard; then bigger numbers, words, sums, and other things (the date, a sentence, a time). A box holds a whole string: 10, cat and 2+3=5 are one box each. He can also pick any page on the path.</p>
             </>
           )}
           {settings.mode === 'custom' && (
@@ -60,7 +60,7 @@ export function Parent({ settings, onSettings, onNewPage, onBack }: { settings: 
                 className="h-14 px-4 rounded-2xl bg-white shadow text-2xl font-black text-slate-700 outline-none focus:ring-4 ring-slate-300"
               />
               <p className={note}>
-                Each word, number or sum is one box (spaces between them), up to {MOST_CUSTOM} boxes ({customPage(settings.custom).items.length} now). It appears as the last window on the path.
+                Each word, number or sum is one box (spaces between them), up to {MOST_CUSTOM} ({customPage(settings.custom).items.length} now). Put part of one in [brackets] to leave a gap for it: c[a]t, 3+[4]=7. It appears as the last window on the path.
               </p>
             </>
           )}
@@ -73,6 +73,14 @@ export function Parent({ settings, onSettings, onNewPage, onBack }: { settings: 
             {chip(settings.prompt === 'spoken', 'Spoken', () => set({ prompt: 'spoken' }), 'spoken')}
           </div>
           <p className={note}>Shown directly above its box, never inside it. Numbers, letters, sums and words are said whole; a word with no voice clip is only shown.</p>
+        </section>
+        <section className="flex flex-col gap-2">
+          <h2 className={head}>In a gap (c □ t, 3 + □ = 7), the answer is…</h2>
+          <div className={row}>
+            {chip(!settings.answers, 'Left out', () => set({ answers: false }), 'answers-off')}
+            {chip(settings.answers, 'Shown above the box', () => set({ answers: true }), 'answers-on')}
+          </div>
+          <p className={note}>Left out, he works it out from the picture, the voice or the sum: a word is said whole (cat), and a sum with "what" for the gap (three plus what equals seven).</p>
         </section>
         <section className="flex flex-col gap-2">
           <h2 className={head}>The next box lights up…</h2>

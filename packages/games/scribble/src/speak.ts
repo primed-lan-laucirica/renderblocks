@@ -1,7 +1,8 @@
 import { numberToClips } from '@renderblocks/kernel'
-import { boxClips, type Clip } from './model'
+import { boxClips, lineClips, type Clip } from './model'
 
 const urlOf = (c: Clip) => (c.kind === 'number' ? `/games/shared/number/${c.name}.mp3` : c.kind === 'letter' ? `/games/shapes/audio/${c.letter}.mp3` : `/games/words/audio/${c.word}.mp3`)
+const words = (n: number) => numberToClips(n, 0)
 
 const cache = new Map<string, HTMLAudioElement>()
 const audio = (url: string) => {
@@ -37,7 +38,17 @@ function playAll(urls: string[]) {
  * the Shapes and Words tiles' clips (a word with no clip is not said).
  */
 export function say(s: string) {
-  playAll(boxClips(s, (n) => numberToClips(n, 0)).map(urlOf))
+  playAll(boxClips(s, words).map(urlOf))
+}
+
+/** Say a line with gaps: a word whole (cat), a sum with "what" for its gap (three plus what equals seven). */
+export function sayLine(item: string) {
+  playAll(lineClips(item, words).map(urlOf))
+}
+
+/** Say one word from the Words tile's clips (the word a page's picture shows). */
+export function sayWord(word: string) {
+  playAll([urlOf({ kind: 'word', word })])
 }
 
 export function effect(name: 'celebrate' | 'pop', volume = 0.5) {

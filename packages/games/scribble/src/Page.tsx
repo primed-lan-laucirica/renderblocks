@@ -1,23 +1,39 @@
 import type { Ref } from 'react'
-import { PROMPT, pathOf, type Layout, type Stroke } from './model'
+import { PROMPT, TEXT, pathOf, showsExample, type Layout, type Stroke } from './model'
 
 const CHALK = '#F8FAFC'
 /** How thick his chalk is, in box sides. */
 export const NIB = 0.06
+const FONT = 'Nunito, system-ui, sans-serif'
 
 /**
  * The page: empty boxes drawn in chalk, the example of each written directly
  * above it, and his writing. Nothing but his writing is ever drawn in a box;
  * the box whose turn it is has a brighter edge, and its example is yellow.
+ * A line with gaps has its written-in parts in chalk beside the boxes, with
+ * nothing above a gap unless `answers`; a picture or heading sits at the top.
  */
-export function Page({ lay, ink, live, current, examples = true, svgRef, className, ...rest }: { lay: Layout; ink: Stroke[]; live?: number[] | null; current?: number; examples?: boolean; svgRef?: Ref<SVGSVGElement>; className?: string } & React.SVGProps<SVGSVGElement>) {
+export function Page({ lay, ink, live, current, examples = true, answers = false, svgRef, className, ...rest }: { lay: Layout; ink: Stroke[]; live?: number[] | null; current?: number; examples?: boolean; answers?: boolean; svgRef?: Ref<SVGSVGElement>; className?: string } & React.SVGProps<SVGSVGElement>) {
+  const line = current !== undefined ? lay.boxes[current]?.item : undefined
   // (The baseline sits far enough above the box that a tail, as on p or j, stays out of it.)
   return (
     <svg ref={svgRef} viewBox={`0 0 ${lay.w} ${lay.h}`} className={className} {...rest}>
+      {lay.cue && (
+        <text data-cue x={lay.cue.x} y={lay.cue.y} dominantBaseline="central" textAnchor="middle" fontFamily={FONT} fontWeight={800} fontSize={lay.cue.heading ? 0.9 : 1} fill={CHALK}>
+          {lay.cue.heading ?? lay.cue.picture}
+        </text>
+      )}
+      <g fontFamily={FONT} fontWeight={800} textAnchor="middle" dominantBaseline="central" fontSize={TEXT}>
+        {lay.texts.map((t, i) => (
+          <text key={i} data-text={t.item} x={t.x} y={t.y} fill={CHALK} fillOpacity={t.item === line ? 1 : 0.85}>
+            {t.s}
+          </text>
+        ))}
+      </g>
       {examples && (
-        <g fontFamily="Nunito, system-ui, sans-serif" fontWeight={800} textAnchor="middle">
+        <g fontFamily={FONT} fontWeight={800} textAnchor="middle">
           {lay.boxes.map((b, i) =>
-            b.ch.trim() ? (
+            showsExample(b, answers) ? (
               <text key={i} data-example={i} x={b.x + b.w / 2} y={b.y - 0.17} fontSize={PROMPT * 0.78} fill={i === current ? '#FDE047' : CHALK} fillOpacity={i === current ? 1 : 0.8}>
                 {b.ch}
               </text>

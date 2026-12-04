@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { Page } from './Page'
-import { layoutOf, savedPage, type Saved } from './model'
+import { layoutOf, plainOf, savedPage, type Saved } from './model'
 
 const day = (at: number) => new Date(at).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
 
 function Sheet({ s, className }: { s: Saved; className?: string }) {
-  return <Page lay={layoutOf(s.items, s.perRow)} ink={s.ink} className={className} />
+  return <Page lay={layoutOf(s.items, s.perRow, s.cue)} ink={s.ink} className={className} />
 }
 
 /** His finished pages, newest first, kept as the chalkboard keeps the day's work: the examples and his writing. To look at, not to write on again. */
@@ -20,7 +20,7 @@ export function Gallery({ pages: raw, stars, onDelete, onBack }: { pages: Saved[
             ←
           </button>
           <div className="flex-1 text-center text-xl font-black text-slate-500 truncate">
-            ⭐ {day(open.at)} · {open.items.join(' ')}
+            ⭐ {day(open.at)} · {open.items.map(plainOf).join(' ')}
           </div>
           <button
             type="button"

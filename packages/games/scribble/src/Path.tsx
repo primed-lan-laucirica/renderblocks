@@ -1,10 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { usePan } from '@renderblocks/scene/usePan'
 import { Page } from './Page'
-import { layoutOf, type PageDef } from './model'
+import { layoutOf, plainOf, type PageDef } from './model'
 
 /** Each stretch of the path in its own colour, from its first page on. */
 const STAGE_COLOURS: Record<string, string> = {
+  'Missing letters': '#14b8a6',
+  'Missing numbers': '#ec4899',
+  'Missing words': '#65a30d',
+  Ladders: '#b45309',
   Numbers: '#f97316',
   Letters: '#0ea5e9',
   'Small letters': '#6366f1',
@@ -18,7 +22,7 @@ const colourOf = (stage: string) => STAGE_COLOURS[stage] ?? '#64748b'
 
 /** One window: its page's boxes with their examples, on a little chalkboard. */
 function Thumb({ def }: { def: PageDef }) {
-  const lay = useMemo(() => layoutOf(def.items, def.perRow), [def])
+  const lay = useMemo(() => layoutOf(def.items, def.perRow, def.cue), [def])
   return <Page lay={lay} ink={[]} className="w-full h-full" />
 }
 
@@ -57,8 +61,8 @@ function layout(defs: PageDef[], vw: number, vh: number) {
 
 /**
  * Scribble's path (Lan, Nov 13: a path explorer, as in the other recent apps):
- * every page a window on one road, in order, one box first; each stretch
- * (Numbers, Letters … Other things) is its own colour. A tap on a window
+ * every page a window on one road, in order, the gaps first; each stretch
+ * (Missing letters … Numbers, Letters … Other things) is its own colour. A tap on a window
  * opens that page. Every page is open from the start; a star marks the ones
  * he has finished, and the one he is on glows.
  */
@@ -140,7 +144,7 @@ export function Path({ defs, done, at, onOpen, onExit, right }: { defs: PageDef[
               <button
                 type="button"
                 data-window={p.i}
-                aria-label={`${p.i + 1}: ${p.def.items.join(' ')}${starred ? ', done' : ''}`}
+                aria-label={`${p.i + 1}: ${p.def.items.map(plainOf).join(' ')}${starred ? ', done' : ''}`}
                 className="absolute rounded-2xl bg-[#27323A] p-1.5"
                 style={{ left: p.x, top: p.y, width: p.w, height: p.h, border: `4px solid ${colour}`, boxShadow: glow ? undefined : '0 4px 14px rgba(15,23,42,0.25)', animation: glow ? 'scribble-glow 1.6s ease-in-out infinite' : undefined }}
               >

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Page } from './Page'
-import { boxAt, clearBox, DONE_PAUSE_MS, isFull, nextEmpty, promptAt, undo, type Advance, type Layout, type PromptMode, type Stroke } from './model'
-import { say } from './speak'
+import { boxAt, clearBox, cueAt, DONE_PAUSE_MS, isFull, lineAt, nextEmpty, promptAt, showsExample, undo, type Advance, type Layout, type PromptMode, type Stroke } from './model'
+import { say, sayLine, sayWord } from './speak'
 
 interface Props {
   lay: Layout
@@ -9,6 +9,8 @@ interface Props {
   onInk: (ink: Stroke[]) => void
   prompt: PromptMode
   advance: Advance
+  /** The answers are written above gaps' boxes too. */
+  answers: boolean
   /** The page is full and saved: no more writing on it. */
   finished: boolean
   /** Every box is written in and he has stopped: the page as it now is. */
@@ -28,8 +30,10 @@ interface Props {
  * spoken; he writes in the boxes with a finger or a stylus. The turn passes
  * to the next empty box a moment after he stops writing (or with Next), and
  * a stroke begun in any other box makes it that box's turn: nothing is locked.
+ * A gap's box says its whole line (cat; three plus what equals seven); a tap
+ * on the picture says its word, and a tap on a line's written parts says it.
  */
-export function Board({ lay, ink, onInk, prompt, advance, finished, onFinished, onNext, onAgain, stars, label, left, right }: Props) {
+export function Board({ lay, ink, onInk, prompt, advance, answers, finished, onFinished, onNext, onAgain, stars, label, left, right }: Props) {
   const count = lay.boxes.length
   const [current, setCurrent] = useState(() => (ink.length ? Math.max(0, nextEmpty(ink, count, count - 1)) : 0))
   const [live, setLive] = useState<number[] | null>(null)
@@ -46,7 +50,9 @@ export function Board({ lay, ink, onInk, prompt, advance, finished, onFinished, 
   const shown = prompt !== 'spoken'
   const sayBox = (i: number) => {
     const b = lay.boxes[i]
-    if (b) say(b.ch)
+    if (!b) return
+    if (b.gap) sayLine(lay.items[b.item])
+    else say(b.ch)
   }
 
   // Whose turn it is, said aloud: what goes in its box, whole.
@@ -81,9 +87,12 @@ export function Board({ lay, ink, onInk, prompt, advance, finished, onFinished, 
   const down = (e: React.PointerEvent) => {
     if (drawing.current) return
     const p = at(e)
-    // A tap on an example says it.
+    // A tap on an example says it; on the picture, its word; on a line's written parts, the line.
     const ex = shown ? promptAt(lay, p.x, p.y) : -1
-    if (ex >= 0) return sayBox(ex)
+    if (ex >= 0 && showsExample(lay.boxes[ex], answers)) return sayBox(ex)
+    if (cueAt(lay, p.x, p.y)) return lay.cue?.say ? sayWord(lay.cue.say) : sayBox(state.current.current)
+    const ln = lineAt(lay, p.x, p.y)
+    if (ln >= 0) return sayLine(lay.items[ln])
     if (finished) return
     if (e.pointerType === 'pen') pen.current = true
     else if (pen.current && e.pointerType === 'touch') return
@@ -146,7 +155,7 @@ export function Board({ lay, ink, onInk, prompt, advance, finished, onFinished, 
       </div>
       <div className="flex-1 min-h-0 flex items-stretch gap-2 px-2 pb-2">
         <div className="flex-1 min-w-0 rounded-3xl bg-[#27323A] shadow-inner border-[10px] border-[#D9B382] p-3 flex items-center justify-center">
-          <Page svgRef={svg} lay={lay} ink={ink} live={live} current={finished ? undefined : current} examples={shown} className="w-full h-full touch-none" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
+          <Page svgRef={svg} lay={lay} ink={ink} live={live} current={finished ? undefined : current} examples={shown} answers={answers} className="w-full h-full touch-none" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
         </div>
         <div className="flex flex-col items-center justify-end gap-2">
           <div className="flex-1 flex flex-col items-center pt-1 font-black text-slate-500 tabular-nums" aria-label={`${stars} stars`}>

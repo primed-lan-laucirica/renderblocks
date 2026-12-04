@@ -4,7 +4,7 @@ import { Board } from './Board'
 import { Gallery } from './Gallery'
 import { Parent } from './Parent'
 import { Path } from './Path'
-import { customPage, DEFAULT_SETTINGS, GALLERY_MAX, layoutOf, pageOf, pathPages, PATH_LENGTH, type Saved, type Settings, type Stroke } from './model'
+import { customPage, DEFAULT_SETTINGS, GAP_PAGES, GALLERY_MAX, layoutOf, pageOf, PATH_V, pathPages, PATH_LENGTH, shiftDone, type Saved, type Settings, type Stroke } from './model'
 import { effect } from './speak'
 
 function read<T>(storage: NamespacedStorage, key: string, fallback: T): T {
@@ -36,21 +36,31 @@ type Screen = 'path' | 'board' | 'gallery' | 'parent'
 function App({ services }: GameProps) {
   const { storage } = services
   const [screen, setScreen] = useState<Screen>('path')
-  // Settings saved by v1.104.0 (a set of 1–10 or A–H) start on the path from its beginning.
-  const [settings, setSettings] = useState<Settings>(() => {
+  // Where he was, from before: settings saved by v1.104.0 (a set of 1–10 or A–H) start on the path from its beginning;
+  // a place on the path saved before the gap pages came in front (v1.116.0) moves on past them, and so do its stars.
+  const [boot] = useState(() => {
     const s = read<Settings & { set?: string }>(storage, 'settings', DEFAULT_SETTINGS)
-    return s.set ? { ...DEFAULT_SETTINGS, prompt: s.prompt, advance: s.advance, custom: s.set === 'custom' ? s.custom : '', mode: s.set === 'custom' ? 'custom' : 'path' } : s
+    const done = read<Record<number, number>>(storage, 'done', {})
+    if (s.set) return { settings: { ...DEFAULT_SETTINGS, prompt: s.prompt, advance: s.advance, custom: s.set === 'custom' ? s.custom : '', mode: s.set === 'custom' ? ('custom' as const) : ('path' as const) }, done: shiftDone(done, GAP_PAGES) }
+    let pathV = 0
+    try {
+      pathV = storage.get('settings') ? (JSON.parse(storage.get('settings')!) as Partial<Settings>).pathV ?? 1 : PATH_V
+    } catch {
+      pathV = PATH_V
+    }
+    return pathV < PATH_V ? { settings: { ...s, level: s.level + GAP_PAGES, pathV: PATH_V }, done: shiftDone(done, GAP_PAGES) } : { settings: s, done }
   })
+  const [settings, setSettings] = useState<Settings>(boot.settings)
   const [pages, setPages] = useState<Saved[]>(() => read<Saved[]>(storage, 'gallery', []))
   const [stars, setStars] = useState(() => Number(storage.get('stars')) || 0)
-  const [done, setDone] = useState<Record<number, number>>(() => read<Record<number, number>>(storage, 'done', {}))
+  const [done, setDone] = useState<Record<number, number>>(boot.done)
   const def = useMemo(() => pageOf(settings), [settings])
   const key = `2:${settings.mode}:${def.perRow}:${def.items.join('\u0001')}`
   const [open, setOpen] = useState<Open>(() => read<Open>(storage, 'page', { key, ink: [], finished: false }))
   // How many pages he has begun here: a new one is a new board (its turn starts at the first box).
   const [n, setN] = useState(0)
   const page = useMemo<Open>(() => (open.key === key ? open : { key, ink: [], finished: false }), [open, key])
-  const lay = useMemo(() => layoutOf(def.items, def.perRow), [def])
+  const lay = useMemo(() => layoutOf(def.items, def.perRow, def.cue), [def])
   // The path's windows: every page, and a grown-up's own page at the end when there is one.
   const custom = customPage(settings.custom)
   const defs = useMemo(() => [...pathPages(), ...(custom.items.length ? [custom] : [])], [custom.items.length, settings.custom]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -81,7 +91,7 @@ function App({ services }: GameProps) {
   const finish = (ink: Stroke[]) => {
     const at = Date.now()
     setOpen({ key, ink, finished: true })
-    setPages((p) => [{ id: String(at), at, items: def.items, perRow: def.perRow, level: settings.mode === 'path' ? level : undefined, v: 2 as const, ink }, ...p].slice(0, GALLERY_MAX))
+    setPages((p) => [{ id: String(at), at, items: def.items, perRow: def.perRow, level: settings.mode === 'path' ? level : undefined, v: 2 as const, ...(def.cue ? { cue: def.cue } : {}), ink }, ...p].slice(0, GALLERY_MAX))
     if (settings.mode === 'path') setDone((d) => ({ ...d, [level]: (d[level] ?? 0) + 1 }))
     setStars((s) => s + 1)
     effect('celebrate')
@@ -139,6 +149,7 @@ function App({ services }: GameProps) {
         onInk={(ink) => setOpen({ key, ink, finished: false })}
         prompt={settings.prompt}
         advance={settings.advance}
+        answers={settings.answers}
         finished={page.finished}
         onFinished={finish}
         onAgain={fresh}
