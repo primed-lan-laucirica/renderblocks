@@ -1,14 +1,19 @@
-import { customPage, GAP_PAGES, MOST_CUSTOM, pageOf, PATH_LENGTH, plainOf, type Settings } from './model'
+import { customPage, MOST_CUSTOM, plainOf, type Settings } from './model'
+import { problemAt, type Tile } from './tiles'
 
-/** For grown-ups: where he is on the path (or your own page), how the examples come, and how the turn passes. Kept between sessions. */
-export function Parent({ settings, onSettings, onNewPage, onBack }: { settings: Settings; onSettings: (s: Settings) => void; onNewPage: () => void; onBack: () => void }) {
+/** For grown-ups: which tile he is on and which of its problems (or your own page), how the examples come, and how the turn passes. Kept between sessions. */
+export function Parent({ settings, onSettings, tiles, progress, onProgress, onNewPage, onBack }: { settings: Settings; onSettings: (s: Settings) => void; tiles: Tile[]; progress: Record<string, number>; onProgress: (p: Record<string, number>) => void; onNewPage: () => void; onBack: () => void }) {
   const set = (patch: Partial<Settings>) => onSettings({ ...settings, ...patch })
   const chip = (on: boolean, label: string, pick: () => void, name: string) => (
     <button type="button" data-chip={name} onClick={pick} className={`h-12 px-4 rounded-xl font-bold shadow ${on ? 'bg-slate-700 text-white' : 'bg-white text-slate-500'}`}>
       {label}
     </button>
   )
-  const here = pageOf({ ...settings, mode: 'path' })
+  const index = Math.max(0, tiles.findIndex((t) => t.id === settings.tile))
+  const tile = tiles[index]
+  const n = problemAt(tile, progress)
+  const here = tile.problems[n]
+  const step = 'w-12 h-12 rounded-xl bg-white shadow text-2xl font-black text-slate-600 disabled:opacity-30'
   const row = 'flex flex-wrap items-center gap-2'
   const head = 'font-black text-slate-600 text-lg'
   const note = 'text-sm font-bold text-slate-400'
@@ -31,20 +36,34 @@ export function Parent({ settings, onSettings, onNewPage, onBack }: { settings: 
           {settings.mode === 'path' && (
             <>
               <div className={row}>
-                <button type="button" data-less onClick={() => set({ level: Math.max(0, settings.level - 1) })} className="w-12 h-12 rounded-xl bg-white shadow text-2xl font-black text-slate-600" aria-label="One page back">
+                <button type="button" data-less onClick={() => set({ tile: tiles[Math.max(0, index - 1)].id })} disabled={index === 0} className={step} aria-label="One tile back">
                   −
                 </button>
-                <span data-level className="min-w-24 text-center text-2xl font-black tabular-nums text-slate-700">
-                  {Math.min(settings.level, PATH_LENGTH - 1) + 1} of {PATH_LENGTH}
+                <span data-level className="min-w-32 text-center text-2xl font-black tabular-nums text-slate-700">
+                  Tile {index + 1} of {tiles.length}
                 </span>
-                <button type="button" data-more onClick={() => set({ level: Math.min(PATH_LENGTH - 1, settings.level + 1) })} className="w-12 h-12 rounded-xl bg-white shadow text-2xl font-black text-slate-600" aria-label="One page on">
+                <button type="button" data-more onClick={() => set({ tile: tiles[Math.min(tiles.length - 1, index + 1)].id })} disabled={index === tiles.length - 1} className={step} aria-label="One tile on">
+                  +
+                </button>
+                <span className="font-black text-slate-500" data-tile>
+                  {tile.stage}: {tile.title}
+                </span>
+              </div>
+              <div className={row}>
+                <button type="button" data-problem-less onClick={() => onProgress({ ...progress, [tile.id]: Math.max(0, n - 1) })} disabled={n === 0} className={step} aria-label="One problem back">
+                  −
+                </button>
+                <span data-problem className="min-w-32 text-center text-2xl font-black tabular-nums text-slate-700">
+                  {n + 1} of {tile.problems.length}
+                </span>
+                <button type="button" data-problem-more onClick={() => onProgress({ ...progress, [tile.id]: Math.min(tile.problems.length - 1, n + 1) })} disabled={n === tile.problems.length - 1} className={step} aria-label="One problem on">
                   +
                 </button>
                 <span className="font-black text-slate-500" data-preview>
-                  {here.stage}: {here.cue?.heading ?? here.cue?.picture ?? ''} {here.items.map(plainOf).join(' ')}
+                  {here.cue?.heading ?? here.cue?.picture ?? ''} {here.items.map(plainOf).join(' ')}
                 </span>
               </div>
-              <p className={note}>First {GAP_PAGES} pages with gaps: a word or a sum written out, with a box where a letter, a number or a word is missing (c □ t under a cat; 3 + □ = 7; 40³ over □ × □ × □ = □). Then one box, then more, up to 1–10 and A–H as on the chalkboard; then bigger numbers, words, sums, and other things (the date, a sentence, a time). A box holds a whole string: 10, cat and 2+3=5 are one box each. He can also pick any page on the path.</p>
+              <p className={note}>Each tile is one kind of problem with a series of them ({tile.problems.length} in this one), one on the board at a time; the star comes with the last. First the gaps: a word or a sum written out, with a box where a letter, a number or a word is missing (c □ t under a cat; 3 + □ = 7; □ + □ = □; 4² over 4 × 4 = □). Then boxes with their examples above: numbers, letters, bigger numbers, words, sums, and other things (the date, a sentence, a time). A box holds a whole string: 10, cat and 2+3=5 are one box each. He can also pick any tile on the path.</p>
             </>
           )}
           {settings.mode === 'custom' && (

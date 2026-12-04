@@ -26,8 +26,19 @@ function Thumb({ def }: { def: PageDef }) {
   return <Page lay={lay} ink={[]} className="w-full h-full" />
 }
 
+/** A window on the road: a tile (its first problem and what kind it is), or a grown-up's own page. */
+export interface Hanging {
+  def: PageDef
+  title: string
+  /** Its whole series has been finished. */
+  done: boolean
+  /** How far along its series he is (4 / 18), or how many problems it has. */
+  chip?: string
+}
+
 interface Hung {
   i: number
+  win: Hanging
   def: PageDef
   ax: number
   ay: number
@@ -39,7 +50,7 @@ interface Hung {
 }
 
 /** The same road as Sneeze's, Symbols' and the Story of Numbers': windows hung in turn above and below a winding line. */
-function layout(defs: PageDef[], vw: number, vh: number) {
+function layout(wins: Hanging[], vw: number, vh: number) {
   const h = Math.round(Math.min(vh * 0.25, 200))
   const w = Math.round((h * 16) / 9)
   const step = w * 0.62
@@ -49,31 +60,33 @@ function layout(defs: PageDef[], vw: number, vh: number) {
   const roadY = (x: number) => mid + amp * Math.sin((x / period) * Math.PI * 2)
   const thread = Math.max(16, vh * 0.04)
   const start = Math.max(vw * 0.5, 400)
-  const hung: Hung[] = defs.map((def, i) => {
+  const hung: Hung[] = wins.map((win, i) => {
+    const def = win.def
     const ax = start + i * step
     const ay = roadY(ax)
     const above = i % 2 === 0
-    return { i, def, ax, ay, x: ax - w / 2, y: above ? ay - thread - h : ay + thread, w, h, above }
+    return { i, win, def, ax, ay, x: ax - w / 2, y: above ? ay - thread - h : ay + thread, w, h, above }
   })
-  const width = start + (defs.length - 1) * step + w + vw * 0.4
+  const width = start + (wins.length - 1) * step + w + vw * 0.4
   return { hung, width, roadY, titleW: Math.max(160, start - w / 2 - 64) }
 }
 
 /**
  * Scribble's path (Lan, Nov 13: a path explorer, as in the other recent apps):
- * every page a window on one road, in order, the gaps first; each stretch
- * (Missing letters … Numbers, Letters … Other things) is its own colour. A tap on a window
- * opens that page. Every page is open from the start; a star marks the ones
- * he has finished, and the one he is on glows.
+ * every tile a window on one road, in order, the gaps first; each stretch
+ * (Missing letters … Numbers, Letters … Other things) is its own colour. A
+ * window is one kind of problem and shows the first of its series; a tap
+ * opens it where he has got to. Every tile is open from the start; a star
+ * marks the ones whose series he has finished, and the one he is on glows.
  */
-export function Path({ defs, done, at, onOpen, onExit, right }: { defs: PageDef[]; /** How many times each page has been finished. */ done: Record<number, number>; at: number; onOpen: (i: number) => void; onExit: () => void; right: React.ReactNode }) {
+export function Path({ windows, at, onOpen, onExit, right }: { windows: Hanging[]; at: number; onOpen: (i: number) => void; onExit: () => void; right: React.ReactNode }) {
   const [size, setSize] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }))
   useEffect(() => {
     const on = () => setSize({ w: window.innerWidth, h: window.innerHeight })
     window.addEventListener('resize', on)
     return () => window.removeEventListener('resize', on)
   }, [])
-  const { hung, width, roadY, titleW } = useMemo(() => layout(defs, size.w, size.h), [defs, size])
+  const { hung, width, roadY, titleW } = useMemo(() => layout(windows, size.w, size.h), [windows, size])
   const { track, cam, seen, place, handlers } = usePan({
     width,
     viewW: size.w,
@@ -134,7 +147,7 @@ export function Path({ defs, done, at, onOpen, onExit, right }: { defs: PageDef[
         ))}
         {hung.map((p) => {
           const colour = colourOf(p.def.stage)
-          const starred = (done[p.i] ?? 0) > 0
+          const starred = p.win.done
           const glow = at === p.i
           // Only the windows near the screen draw their boxes (there are dozens).
           const near = p.x + p.w > seen.from - 200 && p.x < seen.to + 200
@@ -144,17 +157,26 @@ export function Path({ defs, done, at, onOpen, onExit, right }: { defs: PageDef[
               <button
                 type="button"
                 data-window={p.i}
-                aria-label={`${p.i + 1}: ${p.def.items.map(plainOf).join(' ')}${starred ? ', done' : ''}`}
+                aria-label={`${p.i + 1}: ${p.win.title}${starred ? ', done' : ''}`}
+                data-first={p.def.items.map(plainOf).join(' ')}
                 className="absolute rounded-2xl bg-[#27323A] p-1.5"
                 style={{ left: p.x, top: p.y, width: p.w, height: p.h, border: `4px solid ${colour}`, boxShadow: glow ? undefined : '0 4px 14px rgba(15,23,42,0.25)', animation: glow ? 'scribble-glow 1.6s ease-in-out infinite' : undefined }}
               >
                 <div className="w-full h-full pointer-events-none">{near && <Thumb def={p.def} />}</div>
                 {starred && <span className="absolute -top-4 -right-3 text-3xl pointer-events-none">⭐</span>}
               </button>
-              <div className="absolute text-center whitespace-nowrap pointer-events-none font-black text-lg text-slate-700" style={{ left: p.x - 30, width: p.w + 60, top: p.above ? p.y - 32 : p.y + p.h + 6 }}>
+              <div className="absolute text-center whitespace-nowrap pointer-events-none font-black text-lg text-slate-700" style={{ left: p.x - 40, width: p.w + 80, top: p.above ? p.y - 32 : p.y + p.h + 6 }}>
                 <span className="inline-flex items-center justify-center min-w-7 h-7 px-1 rounded-full text-white text-base tabular-nums" style={{ background: colour }}>
                   {p.i + 1}
                 </span>
+                <span className="ml-1.5 text-sm text-slate-600" data-title>
+                  {p.win.title}
+                </span>
+                {p.win.chip && (
+                  <span className="ml-1.5 text-xs text-slate-400 tabular-nums" data-chip>
+                    {p.win.chip}
+                  </span>
+                )}
               </div>
             </div>
           )

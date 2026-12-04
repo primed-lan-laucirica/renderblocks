@@ -11,6 +11,12 @@
  * more, then bigger numbers, words, sums and other things. A box holds a
  * string (Lan, Nov 13): 10, cat, 1000 and 2+3=5 are each one box.
  *
+ * Each window on the path is a kind of problem, and holds a series of them
+ * (Lan, Dec 4: "each tile on the progression … should be a series of problems
+ * of that particular type not a single problem … upwards of 15 to 20"); one
+ * problem is on the board at a time, and the star comes with the last. The
+ * tiles and their problems are in tiles.ts.
+ *
  * The path begins with gaps (Lan, Dec 4, from two chalkboards: c [a] t /
  * [c] a t / c a [t] under drawings of a cat, a hat and a car; and 40³ over
  * [20] × [20] × [20] = [8,000] …): a word or a sum written out with a box
@@ -30,19 +36,19 @@ export type Mode = 'path' | 'custom'
 export interface Settings {
   /** Along the path, or what a grown-up typed. */
   mode: Mode
-  /** Where he is on the path. */
-  level: number
+  /** The tile he is on (tiles.ts): a kind of problem, with a series of them. */
+  tile: string
   /** What a grown-up typed (a date, a word, a sum): words apart, one character a box. */
   custom: string
   prompt: PromptMode
   advance: Advance
   /** The answer written above a gap's box too (off: he works it out). */
   answers: boolean
-  /** Which path `level` counts along (2: with the gap pages at the start, v1.116.0; 3: one sum to a page, v1.117.0 on). */
+  /** Which path this is a place on (4: tiles, each a series of problems, v1.118.0 on; before, `level` counted pages). */
   pathV: number
 }
-export const PATH_V = 3
-export const DEFAULT_SETTINGS: Settings = { mode: 'path', level: 0, custom: '', prompt: 'both', advance: 'pause', answers: false, pathV: PATH_V }
+export const PATH_V = 4
+export const DEFAULT_SETTINGS: Settings = { mode: 'path', tile: '', custom: '', prompt: 'both', advance: 'pause', answers: false, pathV: PATH_V }
 
 /** What tells him what a page is about: a picture (and the word it says when tapped), or a heading such as 40³. */
 export interface Cue {
@@ -61,125 +67,10 @@ export interface PageDef {
   cue?: Cue
 }
 
-const upTo = (n: number, f: (i: number) => string) => Array.from({ length: n }, (_, i) => f(i))
-const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
-const page = (stage: string, items: string[], perRow = 8, cue?: Cue): PageDef => (cue ? { stage, items, perRow, cue } : { stage, items, perRow })
-const pic = (picture: string, say: string): Cue => ({ picture, say })
-/** A power as a heading (20³), read as what it means (20×20×20). */
-const SUP = ['', '', '²', '³']
-const power = (base: number, n: 2 | 3): Cue => ({ heading: `${base}${SUP[n]}`, reads: Array(n).fill(base).join('×') })
-
-/**
- * The gaps, at the start of the path (Lan, Dec 4: "introductory levels to
- * incentivize single character/entry"): one missing letter in a word he can
- * see and hear, then one missing number, one missing word, and last the
- * powers of the 40³ chalkboard. Each power is its own page (Lan, Dec 4: the
- * board had three examples, one after another, 40³ only the last): the power
- * as the heading and its one sum below, first with only the answer a box,
- * then every number. A sum with every number a box (Lan, Dec 4, a third
- * board: [3] + [8] = [11]) is dictated: three plus eight equals what. Every
- * word has a voice clip (the Words tile's), "what" included.
- */
-export function gapPages(): PageDef[] {
-  return [
-    page('Missing letters', ['c[a]t'], 8, pic('🐱', 'cat')),
-    page('Missing letters', ['[c]at'], 8, pic('🐱', 'cat')),
-    page('Missing letters', ['ca[t]'], 8, pic('🐱', 'cat')),
-    page('Missing letters', ['[h]at'], 8, pic('🎩', 'hat')),
-    page('Missing letters', ['ca[r]'], 8, pic('🚗', 'car')),
-    page('Missing letters', ['[d]og'], 8, pic('🐶', 'dog')),
-    page('Missing letters', ['p[i]g'], 8, pic('🐷', 'pig')),
-    page('Missing letters', ['s[u]n'], 8, pic('☀️', 'sun')),
-    page('Missing numbers', ['1 2 [3] 4 5']),
-    page('Missing numbers', ['1+1=[2]']),
-    page('Missing numbers', ['2+[2]=4']),
-    page('Missing numbers', ['[3]+4=7']),
-    page('Missing numbers', ['10−3=[7]']),
-    page('Missing numbers', ['2×[3]=6']),
-    page('Missing numbers', ['10 20 [30] 40 50']),
-    page('Missing numbers', ['[8]÷2=4']),
-    page('Missing numbers', ['[1]+[1]=[2]']),
-    page('Missing numbers', ['[2]+[3]=[5]']),
-    page('Missing numbers', ['[3]+[8]=[11]']),
-    page('Missing words', ['I see a [cat]'], 8, pic('🐱', 'cat')),
-    page('Missing words', ['I see a [dog]'], 8, pic('🐶', 'dog')),
-    page('Missing words', ['a big [pig]'], 8, pic('🐷', 'pig')),
-    page('Powers', ['2×2=[4]'], 8, power(2, 2)),
-    page('Powers', ['3×3=[9]'], 8, power(3, 2)),
-    page('Powers', ['[4]×[4]=[16]'], 8, power(4, 2)),
-    page('Powers', ['2×2×2=[8]'], 8, power(2, 3)),
-    page('Powers', ['20×20×20=[8,000]'], 8, power(20, 3)),
-    page('Powers', ['[20]×[20]×[20]=[8,000]'], 8, power(20, 3)),
-    page('Powers', ['[30]×[30]×[30]=[27,000]'], 8, power(30, 3)),
-    page('Powers', ['[40]×[40]×[40]=[64,000]'], 8, power(40, 3)),
-  ]
-}
-/** How many pages the gaps put before the rest of the path. */
-export const GAP_PAGES = gapPages().length
-
-/**
- * A page of v1.116.0's path on this one (it had 23 gap pages: a page of three
- * cat lines, and three "ladder" pages of three sums each, all gone); null: gone.
- */
-const firstOf = (stage: string) => gapPages().findIndex((p) => p.stage === stage)
-export const fromV2 = (i: number): number | null => (i >= 23 ? i + GAP_PAGES - 23 : i >= 20 ? null : i >= 17 ? i - 17 + firstOf('Missing words') : i >= 9 ? i - 1 : i === 8 ? null : i)
-/** Where he is, from v1.116.0: his page, or the nearest that is left. */
-export const levelFromV2 = (i: number) => fromV2(i) ?? (i >= 20 ? firstOf('Powers') : 7)
-export const doneFromV2 = (done: Record<number, number>) => Object.fromEntries(Object.entries(done).flatMap(([k, v]) => (fromV2(Number(k)) === null ? [] : [[fromV2(Number(k))!, v]]))) as Record<number, number>
-
-/** Stars kept by page number from before the gap pages: each moves on by as many pages as came in front of it. */
-export const shiftDone = (done: Record<number, number>, by: number) => Object.fromEntries(Object.entries(done).map(([k, v]) => [Number(k) + by, v]))
+/** One problem's page. */
+export const page = (stage: string, items: string[], perRow = 8, cue?: Cue): PageDef => (cue ? { stage, items, perRow, cue } : { stage, items, perRow })
 /** The date, as written at the top of the chalkboard: Fri 13 Nov 2026. */
 export const dateItems = (d: Date) => [d.toLocaleDateString('en-GB', { weekday: 'short' }).slice(0, 3), String(d.getDate()), d.toLocaleDateString('en-GB', { month: 'short' }).slice(0, 3), String(d.getFullYear())]
-
-/**
- * The path. The gaps first (gapPages); then one box, two, three … ten (two
- * rows of five, as on the chalkboard); letters the same way to A–H (two rows
- * of four); then numbers of more than one digit, words, sums, and other
- * things. Every word here has a voice clip (the Words tile's).
- */
-export function pathPages(now = new Date()): PageDef[] {
-  return [
-    ...gapPages(),
-    ...[1, 2, 3, 4, 5, 6, 8, 10].map((n) => page('Numbers', upTo(n, (i) => String(i + 1)), 5)),
-    ...[1, 2, 3, 4, 6, 8].map((n) => page('Letters', upTo(n, (i) => ABC[i]), 4)),
-    ...[4, 8].map((n) => page('Small letters', upTo(n, (i) => ABC[i].toLowerCase()), 4)),
-    page('Bigger numbers', ['10']),
-    page('Bigger numbers', ['11', '12']),
-    page('Bigger numbers', ['13', '14', '15']),
-    page('Bigger numbers', ['20', '30', '40', '50']),
-    page('Bigger numbers', ['100']),
-    page('Bigger numbers', ['100', '200', '300']),
-    page('Bigger numbers', ['1000']),
-    page('Words', ['go']),
-    page('Words', ['up']),
-    page('Words', ['cat']),
-    page('Words', ['dog']),
-    page('Words', ['cat', 'dog']),
-    page('Words', ['red', 'hat']),
-    page('Words', ['big', 'pig']),
-    page('Words', ['fish']),
-    page('Words', ['frog', 'duck']),
-    page('Words', ['run', 'hop', 'jump']),
-    page('Sums', ['1+1=2']),
-    page('Sums', ['2+2=4']),
-    page('Sums', ['3+4=7']),
-    page('Sums', ['1+2=3', '2+1=3']),
-    page('Sums', ['5−2=3']),
-    page('Sums', ['10−3=7']),
-    page('Sums', ['5+5=10']),
-    page('Sums', ['2×3=6']),
-    page('Sums', ['3×3=9']),
-    page('Sums', ['8÷2=4']),
-    page('Sums', ['12÷4=3']),
-    page('Other things', dateItems(now)),
-    page('Other things', ['I', 'can', 'run']),
-    page('Other things', ['I', 'see', 'a', 'cat']),
-    page('Other things', ['7:30']),
-    page('Other things', ['1,000,000']),
-  ]
-}
-export const PATH_LENGTH = pathPages().length
 
 /** How long after his last stroke a box counts as done (ms), when the turn passes by itself. */
 export const DONE_PAUSE_MS = 1600
@@ -194,13 +85,6 @@ export function customPage(text: string): PageDef {
     .slice(0, MOST_CUSTOM)
     .map((w) => (piecesOf(w) ? w.slice(0, 2 * LONGEST) : [...w].slice(0, LONGEST).join('')))
   return page('My own', items, items.every((w) => [...w].length === 1) ? 5 : 8)
-}
-
-/** The page for these settings (the path's last page goes on being the last). */
-export function pageOf(s: Settings, now = new Date()): PageDef {
-  if (s.mode === 'custom') return customPage(s.custom)
-  const all = pathPages(now)
-  return all[Math.max(0, Math.min(all.length - 1, s.level))]
 }
 
 /** Layout, in units of one box's height. */
@@ -409,6 +293,9 @@ export function itemClips(item: string, numberWords: (n: number) => string[]): C
   if ([...item].length < 2) return null
   const plain = item.replace(/,/g, '')
   if (/^\d+$/.test(plain)) return numberWords(Number(plain)).map((name) => ({ kind: 'number', name }))
+  // A time: its hour, then its minutes (seven thirty; three for 3:00).
+  const time = /^(\d{1,2}):(\d{2})$/.exec(item)
+  if (time) return [time[1], ...(time[2] === '00' ? [] : [time[2]])].flatMap((t) => numberWords(Number(t)).map((name) => ({ kind: 'number' as const, name })))
   if (/^[a-z]+$/i.test(item)) return [{ kind: 'word', word: item === 'I' ? 'I' : item.toLowerCase() }]
   const parts = item.match(/\d+|[^\d]/g) ?? []
   if (!parts.every((p) => /^\d+$/.test(p) || SIGNS[p])) return null
@@ -461,12 +348,14 @@ export interface Saved {
   perRow: number
   /** Which page of the path it was (none for a grown-up's own). */
   level?: number
+  /** Which tile it was a problem of (v1.118.0 on). */
+  tile?: string
   v?: 2
   /** The page's picture or heading (gap pages, v1.116.0 on). */
   cue?: Cue
   ink: Stroke[]
 }
-export const GALLERY_MAX = 60
+export const GALLERY_MAX = 120
 
 /** A page saved before v1.106.0, when every character had its own box: read as one item a character, so his writing stays in its boxes. */
 export function savedPage(s: Saved & { tokens?: string[]; whole?: boolean }): Saved {

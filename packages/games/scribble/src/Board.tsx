@@ -15,12 +15,16 @@ interface Props {
   finished: boolean
   /** Every box is written in and he has stopped: the page as it now is. */
   onFinished: (ink: Stroke[]) => void
-  /** On along the path (none when a grown-up's own page is up). */
+  /** On to the tile's next problem, or the next tile (none when a grown-up's own page is up). */
   onNext?: () => void
   onAgain: () => void
   stars: number
-  /** Where he is: the stage and the page's number on the path. */
+  /** The kind of problem this is. */
   label: string
+  /** Which problem of the tile's series this is (none for a grown-up's own page). */
+  series?: { at: number; of: number }
+  /** The star comes with this page: the last of its series. */
+  last: boolean
   left: React.ReactNode
   right: React.ReactNode
 }
@@ -30,10 +34,12 @@ interface Props {
  * spoken; he writes in the boxes with a finger or a stylus. The turn passes
  * to the next empty box a moment after he stops writing (or with Next), and
  * a stroke begun in any other box makes it that box's turn: nothing is locked.
+ * The page is one problem of its tile's series: ➜ brings the next, and the
+ * star comes with the last.
  * A gap's box says its whole line (cat; three plus what equals seven); a tap
  * on the picture says its word, one on a heading what it means, and a tap on a line's written parts says it.
  */
-export function Board({ lay, ink, onInk, prompt, advance, answers, finished, onFinished, onNext, onAgain, stars, label, left, right }: Props) {
+export function Board({ lay, ink, onInk, prompt, advance, answers, finished, onFinished, onNext, onAgain, stars, label, series, last, left, right }: Props) {
   const count = lay.boxes.length
   const [current, setCurrent] = useState(() => (ink.length ? Math.max(0, nextEmpty(ink, count, count - 1)) : 0))
   const [live, setLive] = useState<number[] | null>(null)
@@ -138,15 +144,23 @@ export function Board({ lay, ink, onInk, prompt, advance, answers, finished, onF
       <div className="flex items-center gap-2 p-2">
         {left}
         <div className="flex-1 flex items-center justify-center gap-3">
-          <span className="text-lg font-black text-slate-400" data-label>
-            {label}
-          </span>
+          <div className="flex flex-col items-center gap-1 min-w-0">
+            <span className="text-lg font-black text-slate-400 truncate max-w-full" data-label>
+              {label}
+              {series ? ` · ${series.at + 1} of ${series.of}` : ''}
+            </span>
+            {series && (
+              <div className="w-40 sm:w-56 h-1.5 rounded-full bg-slate-300 overflow-hidden" data-series={`${series.at + (finished ? 1 : 0)}/${series.of}`}>
+                <div className="h-full rounded-full bg-amber-400 transition-all" style={{ width: `${((series.at + (finished ? 1 : 0)) / series.of) * 100}%` }} />
+              </div>
+            )}
+          </div>
           {!shown && !finished && (
             <button type="button" onClick={() => sayBox(current)} className="w-12 h-12 rounded-full bg-white shadow text-2xl" aria-label="Say it again">
               🔊
             </button>
           )}
-          {finished && (
+          {finished && last && (
             <span className="text-4xl leading-none" data-star>
               ⭐
             </span>
@@ -169,7 +183,7 @@ export function Board({ lay, ink, onInk, prompt, advance, answers, finished, onF
                 ↻
               </button>
               {onNext && (
-                <button type="button" onClick={onNext} className={`${tool} bg-amber-400 text-white animate-pulse`} aria-label="Next page">
+                <button type="button" onClick={onNext} className={`${tool} bg-amber-400 text-white animate-pulse`} aria-label={last ? 'Next tile' : 'Next problem'}>
                   ➜
                 </button>
               )}
