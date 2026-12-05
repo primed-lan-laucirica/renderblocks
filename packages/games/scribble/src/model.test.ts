@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { allGaps, boxAt, boxClips, boxWidth, charClips, clearBox, cueAt, customPage, dateItems, filled, isFull, itemClips, layoutOf, lineAt, lineClips, nextEmpty, pathOf, piecesOf, plainOf, PROMPT, promptAt, savedPage, showsExample, spokenOf, undo, type PageDef, type Stroke } from './model'
+import { allGaps, boxAt, boxClips, boxWidth, charClips, clearBox, cueAt, customPage, dateItems, filled, isFull, itemClips, layoutOf, lineAt, lineClips, nextEmpty, pathOf, piecesOf, plainOf, PROMPT, promptAt, rub, RUBBER, savedPage, showsExample, spokenOf, undo, type PageDef, type Stroke } from './model'
 import { pathTiles, problemAt, tileFromOld } from './tiles'
 
 const at = (box: number): Stroke => ({ box, pts: [0, 0, 1, 1] })
@@ -70,6 +70,25 @@ describe('whose turn it is', () => {
     expect(nextEmpty([at(0)], 3, 0)).toBe(1)
     expect(nextEmpty([at(2), at(1)], 3, 2)).toBe(0)
     expect(nextEmpty([at(0), at(1), at(2)], 3, 2)).toBe(-1)
+  })
+
+  it('the eraser takes off the chalk under it: a stroke rubbed in the middle is left as its two ends', () => {
+    const line: Stroke = { box: 0, pts: Array.from({ length: 21 }, (_, i) => [i * 0.05, 0.5]).flat() }
+    const other: Stroke = { box: 1, pts: [2, 2, 2.1, 2.1] }
+    const ink = [line, other]
+    expect(rub(ink, 0.5, 2)).toBe(ink)
+    const cut = rub(ink, 0.5, 0.5)
+    expect(cut).toHaveLength(3)
+    expect(cut.filter((k) => k.box === 0)).toHaveLength(2)
+    for (const k of cut.filter((k) => k.box === 0)) for (let i = 0; i < k.pts.length; i += 2) expect(Math.abs(k.pts[i] - 0.5)).toBeGreaterThan(RUBBER)
+    expect(cut[2]).toBe(other)
+    // Rubbed along its whole length, it is gone, and its box is empty again.
+    let all = ink
+    for (let x = 0; x <= 1; x += 0.05) all = rub(all, x, 0.5)
+    expect(all).toEqual([other])
+    expect(filled(all, 2)).toEqual([false, true])
+    // A long straight stroke of two points is cut where the eraser crosses it, though neither point is under it.
+    expect(rub([{ box: 0, pts: [0, 0, 1, 0, 2, 0] }], 0.5, 0.05)).toEqual([{ box: 0, pts: [1, 0, 2, 0] }])
   })
 
   it('undo takes off his last stroke and clear empties one box', () => {

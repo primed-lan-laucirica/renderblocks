@@ -118,6 +118,16 @@ function App({ services }: GameProps) {
     }
     setBoards((v) => v + 1)
   }
+  /** The arrows by the label: back a problem; on a problem, done or not (past a tile's last, on to the next tile, with no star unless it was done). */
+  const back = () => {
+    setProgress((p) => ({ ...p, [tile.id]: n - 1 }))
+    setBoards((v) => v + 1)
+  }
+  const forward = () => {
+    if (page.finished || n + 1 < tile.problems.length) return next()
+    setSettings((s) => ({ ...s, tile: tiles[index + 1].id }))
+    setBoards((v) => v + 1)
+  }
   /** A window is tapped: its tile opens where he had got to (past a problem he had already finished). */
   const openTile = (i: number) => {
     if (i >= tiles.length) setSettings((s) => ({ ...s, mode: 'custom' }))
@@ -195,6 +205,8 @@ function App({ services }: GameProps) {
         label={settings.mode === 'path' ? tile.title : def.stage}
         series={settings.mode === 'path' ? { at: n, of: tile.problems.length } : undefined}
         last={last}
+        onBack={settings.mode === 'path' && n > 0 ? back : undefined}
+        onForward={settings.mode === 'path' && (n + 1 < tile.problems.length || index + 1 < tiles.length) ? forward : undefined}
         left={
           <button type="button" onClick={() => setScreen('path')} className="w-12 h-12 rounded-full bg-white shadow text-2xl font-bold" aria-label="The path">
             ←

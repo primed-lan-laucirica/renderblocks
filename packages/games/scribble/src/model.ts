@@ -260,6 +260,49 @@ export const undo = (ink: Stroke[]) => ink.slice(0, -1)
 /** Clear: the writing in one box comes off. */
 export const clearBox = (ink: Stroke[], box: number) => ink.filter((k) => k.box !== box)
 
+/** How far the eraser reaches from the finger, in box sides. */
+export const RUBBER = 0.14
+const toSegment = (x: number, y: number, ax: number, ay: number, bx: number, by: number) => {
+  const [dx, dy] = [bx - ax, by - ay]
+  const t = dx || dy ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))) : 0
+  return Math.hypot(x - ax - t * dx, y - ay - t * dy)
+}
+/**
+ * The eraser, rubbed at x, y (Lan, Dec 4: "a simple eraser tool"): his chalk
+ * under it comes off, as on the chalkboard. A stroke rubbed through its
+ * middle is left as its two ends; a crumb of a single point is not left.
+ */
+export function rub(ink: Stroke[], x: number, y: number, r = RUBBER): Stroke[] {
+  let changed = false
+  const out: Stroke[] = []
+  for (const k of ink) {
+    const n = k.pts.length / 2
+    const runs: number[][] = []
+    let run: number[] = []
+    let hit = false
+    for (let i = 0; i < n; i++) {
+      const [px, py] = [k.pts[2 * i], k.pts[2 * i + 1]]
+      const off = Math.hypot(px - x, py - y) <= r
+      // (A long straight stretch between two points can pass under the eraser though neither point does.)
+      const cut = !off && run.length > 0 && toSegment(x, y, run[run.length - 2], run[run.length - 1], px, py) <= r
+      if (off || cut) {
+        hit = true
+        if (run.length) runs.push(run)
+        run = []
+      }
+      if (!off) run.push(px, py)
+    }
+    if (run.length) runs.push(run)
+    if (!hit) {
+      out.push(k)
+      continue
+    }
+    changed = true
+    for (const q of runs) if (q.length >= 4) out.push({ box: k.box, pts: q })
+  }
+  return changed ? out : ink
+}
+
 /** A stroke as an SVG path: through the middles of its points, so it is round, not cornered. */
 export function pathOf(pts: number[]): string {
   const n = pts.length / 2

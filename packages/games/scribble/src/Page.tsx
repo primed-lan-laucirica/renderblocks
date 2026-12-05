@@ -1,5 +1,5 @@
 import type { Ref } from 'react'
-import { PROMPT, TEXT, pathOf, showsExample, type Layout, type Stroke } from './model'
+import { PROMPT, RUBBER, TEXT, pathOf, showsExample, type Layout, type Stroke } from './model'
 
 const CHALK = '#F8FAFC'
 /** How thick his chalk is, in box sides. */
@@ -13,7 +13,7 @@ const FONT = 'Nunito, system-ui, sans-serif'
  * A line with gaps has its written-in parts in chalk beside the boxes, with
  * nothing above a gap unless `answers`; a picture or heading sits at the top.
  */
-export function Page({ lay, ink, live, current, examples = true, answers = false, svgRef, className, ...rest }: { lay: Layout; ink: Stroke[]; live?: number[] | null; current?: number; examples?: boolean; answers?: boolean; svgRef?: Ref<SVGSVGElement>; className?: string } & React.SVGProps<SVGSVGElement>) {
+export function Page({ lay, ink, live, current, examples = true, answers = false, eraser, svgRef, className, ...rest }: { lay: Layout; ink: Stroke[]; live?: number[] | null; current?: number; examples?: boolean; answers?: boolean; /** Where the eraser is being rubbed. */ eraser?: { x: number; y: number } | null; svgRef?: Ref<SVGSVGElement>; className?: string } & React.SVGProps<SVGSVGElement>) {
   const line = current !== undefined ? lay.boxes[current]?.item : undefined
   // (The baseline sits far enough above the box that a tail, as on p or j, stays out of it.)
   return (
@@ -50,6 +50,7 @@ export function Page({ lay, ink, live, current, examples = true, answers = false
         ))}
         {live && live.length >= 2 && <path d={pathOf(live)} />}
       </g>
+      {eraser && <circle data-eraser cx={eraser.x} cy={eraser.y} r={RUBBER} fill="rgba(248,250,252,0.18)" stroke={CHALK} strokeOpacity={0.7} strokeWidth={0.015} />}
     </svg>
   )
 }

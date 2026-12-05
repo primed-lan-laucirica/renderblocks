@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Page } from './Page'
-import { boxAt, clearBox, cueAt, DONE_PAUSE_MS, isFull, lineAt, nextEmpty, spokenOf, promptAt, showsExample, undo, type Advance, type Layout, type PromptMode, type Stroke } from './model'
+import { boxAt, clearBox, cueAt, DONE_PAUSE_MS, isFull, lineAt, nextEmpty, rub, RUBBER, spokenOf, promptAt, showsExample, undo, type Advance, type Layout, type PromptMode, type Stroke } from './model'
 import { say, sayLine, sayWord } from './speak'
 
 interface Props {
@@ -25,6 +25,9 @@ interface Props {
   series?: { at: number; of: number }
   /** The star comes with this page: the last of its series. */
   last: boolean
+  /** The arrows either side of the label (Lan, Dec 4): back to the problem before (none on a tile's first), and on to the next, done or not. */
+  onBack?: () => void
+  onForward?: () => void
   left: React.ReactNode
   right: React.ReactNode
 }
@@ -34,12 +37,13 @@ interface Props {
  * spoken; he writes in the boxes with a finger or a stylus. The turn passes
  * to the next empty box a moment after he stops writing (or with Next), and
  * a stroke begun in any other box makes it that box's turn: nothing is locked.
+ * The eraser rubs his chalk off under the finger (Lan, Dec 4).
  * The page is one problem of its tile's series: ➜ brings the next, and the
  * star comes with the last.
  * A gap's box says its whole line (cat; three plus what equals seven); a tap
  * on the picture says its word, one on a heading what it means, and a tap on a line's written parts says it.
  */
-export function Board({ lay, ink, onInk, prompt, advance, answers, finished, onFinished, onNext, onAgain, stars, label, series, last, left, right }: Props) {
+export function Board({ lay, ink, onInk, prompt, advance, answers, finished, onFinished, onNext, onAgain, stars, label, series, last, onBack, onForward, left, right }: Props) {
   const count = lay.boxes.length
   const [current, setCurrent] = useState(() => (ink.length ? Math.max(0, nextEmpty(ink, count, count - 1)) : 0))
   const [live, setLive] = useState<number[] | null>(null)
@@ -48,6 +52,11 @@ export function Board({ lay, ink, onInk, prompt, advance, answers, finished, onF
   // Once a stylus has written here, a palm or a finger makes no marks (until the board is opened again).
   const pen = useRef(false)
   const timer = useRef(0)
+  // The eraser: picked up with its button, it rubs his chalk off under the finger; it puts itself down a moment after the last rub.
+  const [erasing, setErasing] = useState(false)
+  const [rubAt, setRubAt] = useState<{ x: number; y: number } | null>(null)
+  const rubbing = useRef<{ id: number; x: number; y: number } | null>(null)
+  const putDown = useRef(0)
   const state = useRef({ ink, current, finished })
   useEffect(() => {
     state.current = { ink, current, finished }
@@ -67,7 +76,13 @@ export function Board({ lay, ink, onInk, prompt, advance, answers, finished, onF
     if (spoken && !finished) sayBox(current)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current, spoken, finished])
-  useEffect(() => () => window.clearTimeout(timer.current), [])
+  useEffect(
+    () => () => {
+      window.clearTimeout(timer.current)
+      window.clearTimeout(putDown.current)
+    },
+    [],
+  )
 
   /** This box is done: on to the next empty one, or the page is full. */
   const pass = () => {
@@ -103,6 +118,17 @@ export function Board({ lay, ink, onInk, prompt, advance, answers, finished, onF
     if (finished) return
     if (e.pointerType === 'pen') pen.current = true
     else if (pen.current && e.pointerType === 'touch') return
+    if (erasing) {
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId)
+      } catch {
+        // No such pointer any more: the rub still starts.
+      }
+      window.clearTimeout(timer.current)
+      window.clearTimeout(putDown.current)
+      rubbing.current = { id: e.pointerId, x: p.x, y: p.y }
+      return rubTo(p)
+    }
     const box = boxAt(lay, p.x, p.y)
     if (box < 0) return
     try {
@@ -115,7 +141,32 @@ export function Board({ lay, ink, onInk, prompt, advance, answers, finished, onF
     setLive([p.x, p.y])
     if (box !== current) setCurrent(box)
   }
+  /** Rub from where the eraser was to p, a little at a time so a fast rub misses nothing. */
+  const rubTo = (p: { x: number; y: number }) => {
+    const from = rubbing.current!
+    const steps = Math.max(1, Math.ceil(Math.hypot(p.x - from.x, p.y - from.y) / (RUBBER / 2)))
+    let next = state.current.ink
+    for (let i = 1; i <= steps; i++) next = rub(next, from.x + ((p.x - from.x) * i) / steps, from.y + ((p.y - from.y) * i) / steps)
+    rubbing.current = { ...from, x: p.x, y: p.y }
+    setRubAt(p)
+    if (next === state.current.ink) return
+    state.current = { ...state.current, ink: next }
+    onInk(next)
+  }
+  const pickUp = (on: boolean) => {
+    window.clearTimeout(putDown.current)
+    window.clearTimeout(timer.current)
+    setErasing(on)
+    // Put down: the turn goes on as if he had just stopped writing.
+    if (!on) rest()
+  }
   const move = (e: React.PointerEvent) => {
+    const r = rubbing.current
+    if (r && r.id === e.pointerId) {
+      const all = e.nativeEvent.getCoalescedEvents?.() ?? []
+      for (const ev of all.length ? all : [e.nativeEvent]) rubTo(at(ev))
+      return
+    }
     const d = drawing.current
     if (!d || d.id !== e.pointerId) return
     const all = e.nativeEvent.getCoalescedEvents?.() ?? []
@@ -127,6 +178,12 @@ export function Board({ lay, ink, onInk, prompt, advance, answers, finished, onF
     setLive([...d.pts])
   }
   const up = (e: React.PointerEvent) => {
+    if (rubbing.current?.id === e.pointerId) {
+      rubbing.current = null
+      setRubAt(null)
+      putDown.current = window.setTimeout(() => pickUp(false), 3000)
+      return
+    }
     const d = drawing.current
     if (!d || d.id !== e.pointerId) return
     drawing.current = null
@@ -138,12 +195,18 @@ export function Board({ lay, ink, onInk, prompt, advance, answers, finished, onF
   }
 
   const full = isFull(ink, count)
-  const tool = 'w-16 h-16 rounded-2xl bg-white/90 shadow text-3xl font-black text-slate-700 active:scale-95 transition-transform disabled:opacity-30'
+  const arrow = 'shrink-0 w-12 h-12 rounded-full bg-white shadow text-3xl leading-none font-black text-slate-600 active:scale-95 transition-transform disabled:opacity-30'
+  const tool = 'w-16 h-16 [@media(max-height:420px)]:w-12 [@media(max-height:420px)]:h-12 flex items-center justify-center rounded-2xl bg-white/90 shadow text-3xl font-black text-slate-700 active:scale-95 transition-transform disabled:opacity-30'
   return (
     <div className="h-full flex flex-col">
       <div className="flex items-center gap-2 p-2">
         {left}
-        <div className="flex-1 flex items-center justify-center gap-3">
+        <div className="flex-1 min-w-0 flex items-center justify-center gap-2 sm:gap-3">
+          {series && (
+            <button type="button" onClick={onBack} disabled={!onBack} className={arrow} aria-label="The problem before">
+              ‹
+            </button>
+          )}
           <div className="flex flex-col items-center gap-1 min-w-0">
             <span className="text-lg font-black text-slate-400 truncate max-w-full" data-label>
               {label}
@@ -160,6 +223,11 @@ export function Board({ lay, ink, onInk, prompt, advance, answers, finished, onF
               🔊
             </button>
           )}
+          {series && (
+            <button type="button" onClick={onForward} disabled={!onForward} className={arrow} aria-label="The problem after">
+              ›
+            </button>
+          )}
           {finished && last && (
             <span className="text-4xl leading-none" data-star>
               ⭐
@@ -170,7 +238,7 @@ export function Board({ lay, ink, onInk, prompt, advance, answers, finished, onF
       </div>
       <div className="flex-1 min-h-0 flex items-stretch gap-2 px-2 pb-2">
         <div className="flex-1 min-w-0 rounded-3xl bg-[#27323A] shadow-inner border-[10px] border-[#D9B382] p-3 flex items-center justify-center">
-          <Page svgRef={svg} lay={lay} ink={ink} live={live} current={finished ? undefined : current} examples={shown} answers={answers} className="w-full h-full touch-none" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
+          <Page svgRef={svg} lay={lay} ink={ink} live={live} current={finished ? undefined : current} examples={shown} answers={answers} eraser={rubAt} className="w-full h-full touch-none" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
         </div>
         <div className="flex flex-col items-center justify-end gap-2">
           <div className="flex-1 flex flex-col items-center pt-1 font-black text-slate-500 tabular-nums" aria-label={`${stars} stars`}>
@@ -209,6 +277,14 @@ export function Board({ lay, ink, onInk, prompt, advance, answers, finished, onF
                 aria-label="Undo"
               >
                 ↶
+              </button>
+              <button type="button" onClick={() => pickUp(!erasing)} disabled={!ink.length && !erasing} aria-pressed={erasing} className={`${tool} ${erasing ? '!bg-amber-300 ring-4 ring-amber-500' : ''}`} aria-label="Eraser">
+                <svg viewBox="0 0 48 48" className="w-9 h-9" aria-hidden="true">
+                  <g transform="rotate(-35 24 24)">
+                    <rect x="5" y="14" width="38" height="20" rx="4" fill="#F9A8D4" stroke="#334155" strokeWidth="2.5" />
+                    <rect x="5" y="14" width="14" height="20" rx="4" fill="#F8FAFC" stroke="#334155" strokeWidth="2.5" />
+                  </g>
+                </svg>
               </button>
               <button
                 type="button"
