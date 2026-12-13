@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { basesOf, bigStartsOf, divisors, MAX_SIDE, MOST_COPIES, nearStarts, startOf, typedStart, arrange, cellOf, CHAINS, choicesFor, count, cube, isCube, shell, factorsOf, hasStar, isRect, labelOf, MAX_K, optionsFor, rect, same, sidesOf, sliderOf, sneezeOf, spanOf, stairs, startsOf, sumOf, trailOf, unitOf, valueOf, written, type ChainId, type Shape } from './chains'
+import { fmt, basesOf, bigStartsOf, divisors, MAX_SIDE, MOST_COPIES, nearStarts, startOf, typedStart, arrange, cellOf, CHAINS, choicesFor, count, cube, isCube, shell, factorsOf, hasStar, isRect, labelOf, MAX_K, optionsFor, rect, same, sidesOf, sliderOf, sneezeOf, spanOf, stairs, startsOf, sumOf, trailOf, unitOf, valueOf, written, type ChainId, type Shape } from './chains'
 import { initPhysics } from '../sim'
 import { boxOf, RoadStage, STEP } from './stage'
 
@@ -31,6 +31,66 @@ function run(chain: ChainId, start: Shape, opts: { pick?: (s: Shape) => number |
 }
 
 describe('every chain', () => {
+  it('says every sentence in blocks: the amounts of the shapes on the stage, never a side length (Lan, Dec 13)', () => {
+    let seen = 0
+    for (const chain of CHAINS) {
+      const taking = chain !== 'factors' && chain !== 'powers'
+      for (const start of [...startsOf(chain), ...bigStartsOf(chain)].filter((st) => count(st.shape) <= 5000)) {
+        const picks = [undefined, ...(sliderOf(chain, start.shape)?.values ?? [])]
+        for (const first of picks) {
+          let [s, k, last]: [Shape, number, number | undefined] = [start.shape, 0, undefined]
+          for (let i = 0; i < 60; i++) {
+            const res = sneezeOf(chain, s, i === 0 ? first : undefined, k, last)
+            if (!res) break
+            const amount = (cells: number) => valueOf(cells, res.k)
+            const whole = amount(count(res.as ?? s))
+            const fly = res.parts.filter((p) => p.fly)
+            const flew = amount(fly.reduce((n, p) => n + count(p.shape), 0))
+            const stayed = amount(res.parts.filter((p) => !p.fly).reduce((n, p) => n + count(p.shape), 0))
+            const at = `${chain} ${start.title} step ${i}: ${written(res.says)}`
+            expect(fly, at).toHaveLength(1)
+            if (taking) {
+              // The whole shape, less what stays, is what pops out; and back again.
+              expect(res.says, at).toEqual([whole, '−', stayed, '=', flew])
+              expect(res.ask, at).toEqual([whole, '−', stayed, '=', '?'])
+              expect(res.answer, at).toBe(flew)
+              expect(res.back.says, at).toEqual([flew, '+', stayed, '=', whole])
+              expect(res.back.ask, at).toEqual([flew, '+', stayed, '=', '?'])
+              expect(res.back.answer, at).toBe(whole)
+            } else {
+              // The whole shape, shared into so many equal parts, is one part; and back again.
+              const parts = res.parts.length
+              for (const p of res.parts) expect(amount(count(p.shape)), at).toBe(flew)
+              expect(res.says, at).toEqual([whole, '÷', parts, '=', flew])
+              expect(res.ask, at).toEqual([whole, '÷', parts, '=', '?'])
+              expect(res.answer, at).toBe(flew)
+              expect(res.back.says, at).toEqual([parts, '×', flew, '=', whole])
+              expect(res.back.answer, at).toBe(whole)
+            }
+            // The label over each shape is its amount in blocks.
+            expect(labelOf(chain, fly[0].shape, res.k), at).toEqual([flew])
+            seen++
+            ;[s, k, last] = [fly[0].shape, res.k, res.factor]
+          }
+        }
+      }
+    }
+    expect(seen).toBeGreaterThan(1000)
+  }, 60000)
+
+  it('labels the slider in blocks: what would pop out (or, for a rectangle, the squares it would lose)', () => {
+    for (const chain of ['corner', 'steps', 'cubes', 'rect'] as const)
+      for (const start of startsOf(chain)) {
+        const slider = sliderOf(chain, start.shape)
+        if (!slider) continue
+        slider.values.forEach((v, i) => {
+          const res = sneezeOf(chain, start.shape, v)!
+          const amount = (fly: boolean) => valueOf(res.parts.filter((p) => p.fly === fly).reduce((n, p) => n + count(p.shape), 0), res.k)
+          expect(slider.labels[i], `${chain} ${start.title} pick ${v}`).toBe(chain === 'rect' ? `− ${fmt(amount(false))}` : fmt(amount(true)))
+        })
+      }
+  })
+
   it('loses no blocks, pops out exactly one piece, and the parts tile the shape they came from', () => {
     for (const chain of CHAINS)
       for (const start of startsOf(chain)) {
