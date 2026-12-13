@@ -204,6 +204,9 @@ export function RoadPlay({
   const [phase, setPhase] = useState<Phase>('ready')
   // The last sentence made (✓: guessed right first time).
   const [said, setSaid] = useState<{ says: Says; right: boolean } | null>(null)
+  // One sneeze is one operation, shown with blocks; a longer sum is a run of them (Lan, Dec 13). The steps so far, in order:
+  // each is the sentence of a sneeze that still stands (putting its piece back takes the step off again).
+  const [steps, setSteps] = useState<{ id: number; says: Says }[]>([])
   const [asking, setAsking] = useState<{ says: Says; options: number[] } | null>(null)
   const [ruledOut, setRuledOut] = useState<number[]>([])
   // What's on the stage, for the line that adds it all up.
@@ -218,7 +221,7 @@ export function RoadPlay({
   useEffect(() => {
     live.current = { guess, lookFor, onGuess, pick, sliding, seeAll }
   }, [guess, lookFor, onGuess, pick, sliding, seeAll])
-  const cmd = useRef<{ pick: (n: number) => void; form: (v: number) => void } | null>(null)
+  const cmd = useRef<{ pick: (n: number) => void; form: (v: number) => void; back: () => void; next: () => void } | null>(null)
   const start = startOf(stop, n)
 
   useEffect(() => {
@@ -295,6 +298,7 @@ export function RoadPlay({
       currentId = made[res.parts.findIndex((x) => x.fly)].id
       sneezed = { id: made[0].id, at: performance.now() / 1000 }
       setSaid({ says: res.says, right })
+      setSteps((all) => [...all, { id: p.id, says: res.says }])
       unpick()
       sync()
       setP('ready')
@@ -357,6 +361,18 @@ export function RoadPlay({
         stage.reform(p, to.as, to.k).settled = true
         pop(0.3)
         sync()
+      },
+      // The step buttons: on is a tap; back puts the last one out back where it came from, as carrying it there does.
+      next: () => tickle(),
+      back: () => {
+        if (!stage || ph !== 'ready') return
+        const out = stage.pieces.filter((q) => q.from && q.settled && stage!.homeOf(q)).sort((a, c) => c.id - a.id)[0]
+        if (!out?.from || !stage.grab(out)) return void thud(0.3, 0)
+        wake()
+        pending = { kind: 'join', res: out.from.back }
+        missed = false
+        if (live.current.guess) ask(out.from.back)
+        else doJoin()
       },
       pick: (x) => {
         if (ph !== 'guessing' || !pending) return
@@ -497,6 +513,11 @@ export function RoadPlay({
             currentId = whole.id
             sneezed = { id: whole.id, at: t }
             setSaid({ says: res.says, right })
+            // That step is undone: off the list (the whole it made again is the one that had sneezed).
+            setSteps((all) => {
+              const i = all.map((st) => st.id).lastIndexOf(whole.id)
+              return i < 0 ? all.slice(0, -1) : all.filter((_, j) => j !== i)
+            })
           } else stage.release()
           unpick()
           sync()
@@ -704,6 +725,8 @@ export function RoadPlay({
   const sliderShown = phase === 'ready' || phase === 'windup' || phase === 'choo'
   // While he slides, the sentence it would make.
   const preview = sliders && pick !== null && turn ? sneezeOf(stop, turn.shape, pick, turn.k, last) : null
+  const canStep = phase === 'ready' && !!turn && !!sneezeOf(stop, turn.shape, pick ?? undefined, turn.k, last)
+  const stepButton = 'pointer-events-auto w-12 h-12 rounded-full bg-white/90 shadow text-2xl font-black text-slate-600 active:scale-95 transition-transform disabled:opacity-30'
   return (
     <div className="h-dvh w-full relative overflow-hidden select-none bg-orange-50">
       <canvas ref={canvas} className="absolute inset-0 w-full h-full touch-none" />
@@ -764,6 +787,36 @@ export function RoadPlay({
             {written(sum)}
           </button>
         )}
+      </div>
+      {/* The steps (Lan, Dec 13: a sneeze shows one operation, and a run of them the steps of a longer one): a step back and a step on, and under them every step that stands, in order. A tap on one says it. */}
+      <div className="absolute right-3 top-[11.5rem] sm:top-[4.25rem] max-w-[45%] flex flex-col items-end gap-1.5 pointer-events-none">
+        <div className="flex gap-2">
+          <button type="button" onClick={() => cmd.current?.back()} disabled={!steps.length || phase !== 'ready'} className={stepButton} aria-label="Step back">
+            ↶
+          </button>
+          <button type="button" onClick={() => cmd.current?.next()} disabled={!canStep} className={stepButton} aria-label="Next step">
+            ➜
+          </button>
+        </div>
+        <ol className="flex flex-col items-end gap-1" aria-label="Steps">
+          {steps.map((st, i) =>
+            i < steps.length - 6 ? null : (
+              <li key={`${i}-${st.id}`} className={i < steps.length - 3 ? '[@media(max-height:480px)]:hidden' : ''}>
+                <button
+                  type="button"
+                  data-step={i + 1}
+                  onClick={() => {
+                    wake()
+                    playClips(clipsOf(st.says))
+                  }}
+                  className={`pointer-events-auto h-8 px-2 rounded-lg shadow-sm font-black tabular-nums text-sm whitespace-nowrap ${i === steps.length - 1 ? 'bg-white/90 text-slate-700' : 'bg-white/60 text-slate-500'}`}
+                >
+                  <span className="text-slate-400">{i + 1}.</span> {written(st.says)}
+                </button>
+              </li>
+            ),
+          )}
+        </ol>
       </div>
       {/* Guess first: only the right answer makes it happen; a wrong one buzzes and greys out. */}
       {phase === 'guessing' && asking ? (
