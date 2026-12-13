@@ -222,6 +222,11 @@ function tableSides(pick: number, rows: number, cols: number): [number, number] 
   return [j, i]
 }
 
+/**
+ * The most squares a rectangle keeps as squares of their own. More than that stay as one block (Lan, Dec 13: a column
+ * of 40 keeping 37 squares stood as 37 separate ones in a tower, which fell over and slowed the tablet to a crawl).
+ */
+export const MOST_SQUARES = 4
 /** The most squares a rectangle can keep and still pop something out. */
 const mostSquares = (short: number, long: number) => (long % short ? Math.floor(long / short) : long / short - 1)
 
@@ -327,7 +332,9 @@ export function sneezeOf(chain: ChainId, s: Shape, pick?: number, k = 0, last?: 
       const off = keep * short
       return {
         parts: [
-          ...Array.from({ length: keep }, (_, i) => ({ shape: rect(short, short), x: wide ? i * short : 0, y: wide ? 0 : i * short, fly: false })),
+          ...(keep <= MOST_SQUARES
+            ? Array.from({ length: keep }, (_, i) => ({ shape: rect(short, short), x: wide ? i * short : 0, y: wide ? 0 : i * short, fly: false }))
+            : [{ shape: wide ? rect(rows, off) : rect(off, cols), x: 0, y: 0, fly: false }]),
           { shape: wide ? rect(rows, cols - off) : rect(rows - off, cols), x: wide ? off : 0, y: wide ? 0 : off, fly: true },
         ],
         // Said in blocks, as every other chain is (Lan, Dec 13: "the total amounts of the rectangle subtracted, not the single dimension"):

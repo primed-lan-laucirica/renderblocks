@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { fmt, pairOf, slidersOf, tens, basesOf, bigStartsOf, divisors, MAX_SIDE, MOST_COPIES, nearStarts, startOf, typedStart, arrange, cellOf, CHAINS, choicesFor, count, cube, isCube, shell, factorsOf, hasStar, isRect, labelOf, MAX_K, optionsFor, rect, same, sidesOf, sliderOf, sneezeOf, spanOf, stairs, startsOf, sumOf, trailOf, unitOf, valueOf, written, type ChainId, type Shape } from './chains'
+import { fmt, MOST_SQUARES, pairOf, slidersOf, tens, basesOf, bigStartsOf, divisors, MAX_SIDE, MOST_COPIES, nearStarts, startOf, typedStart, arrange, cellOf, CHAINS, choicesFor, count, cube, isCube, shell, factorsOf, hasStar, isRect, labelOf, MAX_K, optionsFor, rect, same, sidesOf, sliderOf, sneezeOf, spanOf, stairs, startsOf, sumOf, trailOf, unitOf, valueOf, written, type ChainId, type Shape } from './chains'
 import { initPhysics } from '../sim'
 import { boxOf, RoadStage, STEP } from './stage'
 
@@ -390,6 +390,25 @@ describe('the biggest square', () => {
     // What flies is the rectangle that is said, and what stays is the square.
     expect(res.parts.filter((p) => p.fly).reduce((n, p) => n + count(p.shape), 0)).toBe(1870)
     expect(res.parts.filter((p) => !p.fly).reduce((n, p) => n + count(p.shape), 0)).toBe(3025)
+  })
+  it('a few kept squares are squares of their own; many stay as one block, never a tower of loose ones', () => {
+    // 5 × 12 keeping 2: two squares and the 5 × 2 that pops.
+    expect(sneezeOf('rect', rect(5, 12), 2)!.parts.map((p) => p.shape)).toEqual([rect(5, 5), rect(5, 5), rect(5, 2)])
+    // A column of 40 keeping 37 (Lan's tablet, Dec 13): one block of 37 stays, and the 3 pops out.
+    const tall = sneezeOf('rect', rect(40, 1), 37)!
+    expect(tall.parts).toEqual([
+      { shape: rect(37, 1), x: 0, y: 0, fly: false },
+      { shape: rect(3, 1), x: 0, y: 37, fly: true },
+    ])
+    expect(written(tall.says)).toBe('40 − 37 = 3')
+    // And lying down: a row of 100 keeping 99.
+    expect(sneezeOf('rect', rect(1, 100), 99)!.parts).toEqual([
+      { shape: rect(1, 99), x: 0, y: 0, fly: false },
+      { shape: rect(1, 1), x: 99, y: 0, fly: true },
+    ])
+    // Whatever is picked, on any start, a sneeze never makes more pieces than that.
+    for (const start of [...startsOf('rect'), ...bigStartsOf('rect'), { shape: rect(10000, 1) }, { shape: rect(2, 1001) }])
+      for (const pick of [undefined, 1, 2, MOST_SQUARES, MOST_SQUARES + 1, 50, 99999]) expect(sneezeOf('rect', start.shape, pick)!.parts.length).toBeLessThanOrEqual(MOST_SQUARES + 1)
   })
   it('is labelled by its sides', () => {
     expect(written(labelOf('rect', rect(5, 8)))).toBe('40')
