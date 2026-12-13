@@ -12,7 +12,7 @@
  *   powers   the same, with the number's own base (64 ÷ 2, 100 ÷ 10), down to 1
  *   rect     a rectangle keeps its biggest square and pops the rest (40 − 25 = 15, in blocks), down to a square
  *   sums     a number, in tens and ones, pops a smaller number (47 − 24 = 23, and back 23 + 24 = 47)
- *   table    a rectangle pops a smaller rectangle from its corner (7 × 8 = 56, and back 56 ÷ 7 = 8)
+ *   table    a rectangle pops a smaller rectangle from its corner (144 − 88 = 56; it is labelled 7 × 8)
  *
  * The last two are for the number facts (Lan, Dec 13: the chains "have proven
  * to be a powerful tool for memorizing math facts"; one progression for adding
@@ -362,13 +362,9 @@ export function sneezeOf(chain: ChainId, s: Shape, pick?: number, k = 0, last?: 
           { shape: stays, x: 0, y: 0, fly: false },
           { shape: rect(j, i), x: cols - i, y: rows - j, fly: true },
         ],
-        // What popped out is so many rows of so many: the times fact; putting it back says the same fact as a division.
-        says: [j, '×', i, '=', out],
-        ask: [j, '×', i, '=', '?'],
-        answer: out,
-        k: 0,
-        fact: table(j, i, `${j}×${i}`),
-        back: { says: [out, '÷', j, '=', i], ask: [out, '÷', j, '=', '?'], answer: i, k: 0, fact: table(j, i, `${out}÷${j}`) },
+        // The sentence is what the sneeze did, in blocks, as on every chain (Lan, Dec 13: "the operation that was just performed during
+        // the sneeze", not a description of the block that came out): 144 − 88 = 56. Its times fact is the label it wears: 7 × 8 over 56.
+        ...taking(rows * cols, rows * cols - out, 0),
       }
     }
   }

@@ -43,7 +43,7 @@ describe('every chain', () => {
   it('says every sentence in blocks: the amounts of the shapes on the stage, never a side length (Lan, Dec 13)', () => {
     let seen = 0
     for (const chain of CHAINS) {
-      const taking = chain !== 'factors' && chain !== 'powers' && chain !== 'table'
+      const taking = chain !== 'factors' && chain !== 'powers'
       for (const start of [...startsOf(chain), ...bigStartsOf(chain)].filter((st) => count(st.shape) <= 5000)) {
         for (const first of picksOf(chain, start.shape)) {
           let [s, k, last]: [Shape, number, number | undefined] = [start.shape, 0, undefined]
@@ -65,17 +65,6 @@ describe('every chain', () => {
               expect(res.back.says, at).toEqual([flew, '+', stayed, '=', whole])
               expect(res.back.ask, at).toEqual([flew, '+', stayed, '=', '?'])
               expect(res.back.answer, at).toBe(whole)
-            } else if (chain === 'table') {
-              // What pops out is so many rows of so many, a times fact in blocks; put back, the same fact as a division.
-              const [rows, cols] = [fly[0].shape[0], fly[0].shape.length]
-              expect(rows * cols, at).toBe(flew)
-              expect(res.says, at).toEqual([rows, '×', cols, '=', flew])
-              expect(res.ask, at).toEqual([rows, '×', cols, '=', '?'])
-              expect(res.answer, at).toBe(flew)
-              expect(res.back.says, at).toEqual([flew, '÷', rows, '=', cols])
-              expect(res.back.ask, at).toEqual([flew, '÷', rows, '=', '?'])
-              expect(res.back.answer, at).toBe(cols)
-              expect(stayed + flew, at).toBe(whole)
             } else {
               // The whole shape, shared into so many equal parts, is one part; and back again.
               const parts = res.parts.length
@@ -157,9 +146,7 @@ describe('every chain', () => {
             expect(o.ask[4]).toBe('?')
             expect(o.answer).toBe(o.says[4])
           }
-          // Going back ends where the sneeze began (the times table's goes back from its answer: 7 × 8 = 56, 56 ÷ 7 = 8).
-          if (chain === 'table') expect(res.back.says[0]).toBe(res.says[4])
-          else expect(res.back.says[4]).toBe(res.says[0])
+          expect(res.back.says[4]).toBe(res.says[0])
         }
   })
 
@@ -700,26 +687,33 @@ describe('add and subtract (Lan, Dec 13)', () => {
 describe('times and divide (Lan, Dec 13)', () => {
   it('a plain tap takes off a row: down the times table of its columns', () => {
     const { says, last } = run('table', rect(10, 7))
-    expect(says.slice(0, 4)).toEqual(['9 × 7 = 63', '8 × 7 = 56', '7 × 7 = 49', '6 × 7 = 42'])
-    expect(says[8]).toBe('1 × 7 = 7')
+    // Said as what the sneeze did, in blocks: a row of 7 stays, and the rest pops out.
+    expect(says.slice(0, 4)).toEqual(['70 − 7 = 63', '63 − 7 = 56', '56 − 7 = 49', '49 − 7 = 42'])
+    expect(says[8]).toBe('14 − 7 = 7')
     // A single row goes on by a block less.
-    expect(says[9]).toBe('1 × 6 = 6')
+    expect(says[9]).toBe('7 − 1 = 6')
     expect(last).toEqual([1])
+    // Each one that pops out is labelled with its times fact: 9 × 7 over 63.
+    const first = sneezeOf('table', rect(10, 7))!.parts.find((p) => p.fly)!.shape
+    expect(written(sidesOf('table', first)!)).toBe('9 × 7')
+    expect(written(labelOf('table', first))).toBe('63')
   })
   it('two sliders pick the rectangle that pops from the corner: columns along the bottom, rows up the side', () => {
     const sl = slidersOf('table', rect(12, 12))!
     expect(sl.x).toMatchObject({ values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], at: 12 })
     expect(sl.y).toMatchObject({ values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], at: 11 })
     const res = sneezeOf('table', rect(12, 12), sl.pickOf(8, 7))!
-    expect(written(res.says)).toBe('7 × 8 = 56')
-    expect(written(res.back.says)).toBe('56 ÷ 7 = 8')
+    // The sentence is the operation, in blocks; the rectangle that pops out is the 7 × 8.
+    expect(written(res.says)).toBe('144 − 88 = 56')
+    expect(written(res.ask)).toBe('144 − 88 = ?')
+    expect(written(res.back.says)).toBe('56 + 88 = 144')
     expect(res.parts[1]).toEqual({ shape: rect(7, 8), x: 4, y: 5, fly: true })
     // What stays is an L of the rest: 144 − 56.
     expect(count(res.parts[0].shape)).toBe(88)
     expect(res.parts[0].shape).toEqual([...rect(12, 4), ...rect(5, 8)])
     // Every fact of the table can be made from a 12 × 12, but never the whole of it.
-    const facts = new Set(sl.x!.values.flatMap((x) => sl.y!.values.map((y) => written(sneezeOf('table', rect(12, 12), sl.pickOf(x, y))!.says))))
-    for (let j = 1; j <= 12; j++) for (let i = 1; i <= 12; i++) expect(facts.has(`${j} × ${i} = ${j * i}`)).toBe(j < 12 || i < 12)
+    const facts = new Set(sl.x!.values.flatMap((x) => sl.y!.values.map((y) => written(sidesOf('table', sneezeOf('table', rect(12, 12), sl.pickOf(x, y))!.parts[1].shape)!))))
+    for (let j = 1; j <= 12; j++) for (let i = 1; i <= 12; i++) expect(facts.has(`${j} × ${i}`)).toBe(j < 12 || i < 12)
     expect(sl.partsOf(sl.pickOf(12, 12))).toEqual({ x: 12, y: 11 })
   })
   it('full rows leave a rectangle, full columns too', () => {
@@ -733,12 +727,6 @@ describe('times and divide (Lan, Dec 13)', () => {
     ])
     expect(sneezeOf('table', [1])).toBeNull()
     expect(sneezeOf('table', [5, 1, 1])).toBeNull()
-  })
-  it('the facts to 10 × 10 go in the progress log, as times and as division', () => {
-    const res = sneezeOf('table', rect(10, 10), pairOf(7, 8))!
-    expect(res.fact).toEqual({ concept: '3.OA.C.7', item: '7×8' })
-    expect(res.back.fact).toEqual({ concept: '3.OA.C.7', item: '56÷7' })
-    expect(sneezeOf('table', rect(12, 12), pairOf(11, 12))!.fact).toBeUndefined()
   })
   it('is labelled by its sides, and any two numbers can be typed, a square too', () => {
     expect(written(sidesOf('table', rect(7, 8))!)).toBe('7 × 8')
