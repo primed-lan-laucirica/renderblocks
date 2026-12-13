@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { fmt, basesOf, bigStartsOf, divisors, MAX_SIDE, MOST_COPIES, nearStarts, startOf, typedStart, arrange, cellOf, CHAINS, choicesFor, count, cube, isCube, shell, factorsOf, hasStar, isRect, labelOf, MAX_K, optionsFor, rect, same, sidesOf, sliderOf, sneezeOf, spanOf, stairs, startsOf, sumOf, trailOf, unitOf, valueOf, written, type ChainId, type Shape } from './chains'
+import { fmt, pairOf, slidersOf, tens, basesOf, bigStartsOf, divisors, MAX_SIDE, MOST_COPIES, nearStarts, startOf, typedStart, arrange, cellOf, CHAINS, choicesFor, count, cube, isCube, shell, factorsOf, hasStar, isRect, labelOf, MAX_K, optionsFor, rect, same, sidesOf, sliderOf, sneezeOf, spanOf, stairs, startsOf, sumOf, trailOf, unitOf, valueOf, written, type ChainId, type Shape } from './chains'
 import { initPhysics } from '../sim'
 import { boxOf, RoadStage, STEP } from './stage'
 
@@ -30,14 +30,22 @@ function run(chain: ChainId, start: Shape, opts: { pick?: (s: Shape) => number |
   return { says, stays, last: s, k, factor: last, left: [...left, valueOf(count(s), k)] }
 }
 
+/** Everything the sliders can pick for a shape (a sample of it where two sliders make very many), and a plain tap. */
+const picksOf = (chain: ChainId, shape: Shape): (number | undefined)[] => {
+  const sl = slidersOf(chain, shape)
+  if (!sl) return [undefined]
+  const all = (sl.x?.values ?? [0]).flatMap((x) => (sl.y?.values ?? [0]).map((y) => sl.pickOf(x, y)))
+  const some = all.length > 40 ? all.filter((_, i) => i % Math.ceil(all.length / 40) === 0) : all
+  return [undefined, ...new Set(some)]
+}
+
 describe('every chain', () => {
   it('says every sentence in blocks: the amounts of the shapes on the stage, never a side length (Lan, Dec 13)', () => {
     let seen = 0
     for (const chain of CHAINS) {
-      const taking = chain !== 'factors' && chain !== 'powers'
+      const taking = chain !== 'factors' && chain !== 'powers' && chain !== 'table'
       for (const start of [...startsOf(chain), ...bigStartsOf(chain)].filter((st) => count(st.shape) <= 5000)) {
-        const picks = [undefined, ...(sliderOf(chain, start.shape)?.values ?? [])]
-        for (const first of picks) {
+        for (const first of picksOf(chain, start.shape)) {
           let [s, k, last]: [Shape, number, number | undefined] = [start.shape, 0, undefined]
           for (let i = 0; i < 60; i++) {
             const res = sneezeOf(chain, s, i === 0 ? first : undefined, k, last)
@@ -57,6 +65,17 @@ describe('every chain', () => {
               expect(res.back.says, at).toEqual([flew, '+', stayed, '=', whole])
               expect(res.back.ask, at).toEqual([flew, '+', stayed, '=', '?'])
               expect(res.back.answer, at).toBe(whole)
+            } else if (chain === 'table') {
+              // What pops out is so many rows of so many, a times fact in blocks; put back, the same fact as a division.
+              const [rows, cols] = [fly[0].shape[0], fly[0].shape.length]
+              expect(rows * cols, at).toBe(flew)
+              expect(res.says, at).toEqual([rows, '×', cols, '=', flew])
+              expect(res.ask, at).toEqual([rows, '×', cols, '=', '?'])
+              expect(res.answer, at).toBe(flew)
+              expect(res.back.says, at).toEqual([flew, '÷', rows, '=', cols])
+              expect(res.back.ask, at).toEqual([flew, '÷', rows, '=', '?'])
+              expect(res.back.answer, at).toBe(cols)
+              expect(stayed + flew, at).toBe(whole)
             } else {
               // The whole shape, shared into so many equal parts, is one part; and back again.
               const parts = res.parts.length
@@ -94,8 +113,7 @@ describe('every chain', () => {
   it('loses no blocks, pops out exactly one piece, and the parts tile the shape they came from', () => {
     for (const chain of CHAINS)
       for (const start of startsOf(chain)) {
-        const picks = [undefined, ...(sliderOf(chain, start.shape)?.values ?? [])]
-        for (const pick of picks) {
+        for (const pick of picksOf(chain, start.shape)) {
           const res = sneezeOf(chain, start.shape, pick)!
           expect(res, `${chain} ${start.title}`).not.toBeNull()
           const whole = res.as ?? start.shape
@@ -131,7 +149,7 @@ describe('every chain', () => {
     }
     for (const chain of CHAINS)
       for (const start of startsOf(chain))
-        for (const pick of [undefined, ...(sliderOf(chain, start.shape)?.values ?? [])]) {
+        for (const pick of picksOf(chain, start.shape)) {
           const res = sneezeOf(chain, start.shape, pick)!
           for (const o of [res, res.back]) {
             expect(value(o.says)).toBe(o.says[4])
@@ -139,19 +157,30 @@ describe('every chain', () => {
             expect(o.ask[4]).toBe('?')
             expect(o.answer).toBe(o.says[4])
           }
-          expect(res.back.says[4]).toBe(res.says[0])
+          // Going back ends where the sneeze began (the times table's goes back from its answer: 7 × 8 = 56, 56 ÷ 7 = 8).
+          if (chain === 'table') expect(res.back.says[0]).toBe(res.says[4])
+          else expect(res.back.says[4]).toBe(res.says[0])
         }
   })
 
   it('the slider rests on what a plain tap does, and every stop on it does something different', () => {
     for (const chain of CHAINS)
       for (const start of startsOf(chain)) {
-        const sl = sliderOf(chain, start.shape)
-        if (!sl) continue
-        expect(sl.values.length).toBeGreaterThan(1)
-        expect(written(sneezeOf(chain, start.shape, sl.at)!.says)).toBe(written(sneezeOf(chain, start.shape)!.says))
-        expect(new Set(sl.values.map((v) => written(sneezeOf(chain, start.shape, v)!.says))).size).toBe(sl.values.length)
-        expect(sl.labels).toHaveLength(sl.values.length)
+        const both = slidersOf(chain, start.shape)
+        if (!both) continue
+        for (const sl of [both.x, both.y]) {
+          if (!sl) continue
+          expect(sl.values.length).toBeGreaterThan(1)
+          expect(sl.values).toContain(sl.at)
+          expect(sl.labels).toHaveLength(sl.values.length)
+        }
+        // Where the thumbs rest is what a plain tap does, and they stand where a pick says.
+        const rest = both.pickOf(both.x?.at ?? 0, both.y?.at ?? 0)
+        expect(written(sneezeOf(chain, start.shape, rest)!.says), `${chain} ${start.title}`).toBe(written(sneezeOf(chain, start.shape)!.says))
+        expect(both.partsOf(rest)).toEqual({ x: both.x?.at ?? both.partsOf(rest).x, y: both.y?.at ?? 0 })
+        // With one slider, every stop does something different.
+        const sl = both.x
+        if (sl && !both.y) expect(new Set(sl.values.map((v) => written(sneezeOf(chain, start.shape, v)!.says))).size).toBe(sl.values.length)
       }
   })
 })
@@ -606,5 +635,116 @@ describe('bigger numbers and typed ones', () => {
     expect(out.every((q) => q.settled)).toBe(true)
     expect(out.every((q) => boxOf(q).y0 > -50)).toBe(true)
     stage.free()
+  })
+})
+
+describe('add and subtract (Lan, Dec 13)', () => {
+  it('a number stands in tens and ones', () => {
+    expect(tens(47)).toEqual([10, 10, 10, 10, 7])
+    expect(tens(20)).toEqual([10, 10])
+    expect(tens(7)).toEqual([7])
+    expect(written(sidesOf('sums', tens(47))!)).toBe('40 + 7')
+    expect(sidesOf('sums', tens(40))).toBeNull()
+  })
+  it('a plain tap halves it, down to one: the doubles and near doubles', () => {
+    const { says, last } = run('sums', tens(47))
+    expect(says).toEqual(['47 − 24 = 23', '23 − 12 = 11', '11 − 6 = 5', '5 − 3 = 2', '2 − 1 = 1'])
+    expect(last).toEqual([1])
+    expect(written(sneezeOf('sums', tens(47))!.back.says)).toBe('23 + 24 = 47')
+  })
+  it('it stands as the two numbers it is about to be, side by side, and the right one flies', () => {
+    const res = sneezeOf('sums', tens(43), 17)!
+    expect(written(res.says)).toBe('43 − 26 = 17')
+    expect(res.as).toEqual([10, 10, 6, 10, 7])
+    expect(res.parts).toEqual([
+      { shape: [10, 10, 6], x: 0, y: 0, fly: false },
+      { shape: [10, 7], x: 3, y: 0, fly: true },
+    ])
+    // Standing that way already, it is ready: nothing more to re-form.
+    expect(sneezeOf('sums', res.as!, 17)!.as).toBeUndefined()
+    expect(written(sneezeOf('sums', res.as!, 17)!.says)).toBe('43 − 26 = 17')
+  })
+  it('two sliders pick how many pop: ones along the bottom, tens up the side; every fact to 20 can be made', () => {
+    const sl = slidersOf('sums', tens(47))!
+    expect(sl.x).toMatchObject({ values: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], at: 3 })
+    expect(sl.y).toMatchObject({ values: [0, 10, 20, 30, 40], at: 20, labels: ['0', '10', '20', '30', '40'] })
+    expect(sl.pickOf(3, 20)).toBe(23)
+    expect(sl.partsOf(23)).toEqual({ x: 3, y: 20 })
+    // Never nothing, never all of it.
+    expect(sl.pickOf(0, 0)).toBe(1)
+    expect(sl.pickOf(9, 40)).toBe(46)
+    // Ten and under: one slider.
+    expect(slidersOf('sums', tens(8))).toMatchObject({ x: { values: [1, 2, 3, 4, 5, 6, 7], at: 4 }, y: null })
+    for (let n = 2; n <= 20; n++) {
+      const s = slidersOf('sums', tens(n))!
+      const outs = new Set((s.x?.values ?? [0]).flatMap((x) => (s.y?.values ?? [0]).map((y) => s.pickOf(x, y))))
+      for (let out = 1; out < n; out++) expect(outs.has(out), `${n} − ${n - out}`).toBe(true)
+    }
+    // A big number is picked in tens and hundreds.
+    expect(slidersOf('sums', tens(500))).toMatchObject({ x: { values: [0, 10, 20, 30, 40, 50, 60, 70, 80, 90] }, y: { values: [0, 100, 200, 300, 400] } })
+  })
+  it('the facts to 20 go in the progress log, both ways', () => {
+    const res = sneezeOf('sums', tens(13), 5)!
+    expect(res.fact).toEqual({ concept: '2.OA.B.2', item: '13−8' })
+    expect(res.back.fact).toEqual({ concept: '2.OA.B.2', item: '5+8' })
+    expect(sneezeOf('sums', tens(47))!.fact).toBeUndefined()
+  })
+  it('any number from 2 to 1,000 can be typed', () => {
+    expect(typedStart('sums', 365)!.shape).toEqual(tens(365))
+    expect(typedStart('sums', 1)).toBeNull()
+    expect(typedStart('sums', 1001)).toBeNull()
+    expect(startOf('sums', 365).title).toBe('365')
+  })
+})
+
+describe('times and divide (Lan, Dec 13)', () => {
+  it('a plain tap takes off a row: down the times table of its columns', () => {
+    const { says, last } = run('table', rect(10, 7))
+    expect(says.slice(0, 4)).toEqual(['9 × 7 = 63', '8 × 7 = 56', '7 × 7 = 49', '6 × 7 = 42'])
+    expect(says[8]).toBe('1 × 7 = 7')
+    // A single row goes on by a block less.
+    expect(says[9]).toBe('1 × 6 = 6')
+    expect(last).toEqual([1])
+  })
+  it('two sliders pick the rectangle that pops from the corner: columns along the bottom, rows up the side', () => {
+    const sl = slidersOf('table', rect(12, 12))!
+    expect(sl.x).toMatchObject({ values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], at: 12 })
+    expect(sl.y).toMatchObject({ values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], at: 11 })
+    const res = sneezeOf('table', rect(12, 12), sl.pickOf(8, 7))!
+    expect(written(res.says)).toBe('7 × 8 = 56')
+    expect(written(res.back.says)).toBe('56 ÷ 7 = 8')
+    expect(res.parts[1]).toEqual({ shape: rect(7, 8), x: 4, y: 5, fly: true })
+    // What stays is an L of the rest: 144 − 56.
+    expect(count(res.parts[0].shape)).toBe(88)
+    expect(res.parts[0].shape).toEqual([...rect(12, 4), ...rect(5, 8)])
+    // Every fact of the table can be made from a 12 × 12, but never the whole of it.
+    const facts = new Set(sl.x!.values.flatMap((x) => sl.y!.values.map((y) => written(sneezeOf('table', rect(12, 12), sl.pickOf(x, y))!.says))))
+    for (let j = 1; j <= 12; j++) for (let i = 1; i <= 12; i++) expect(facts.has(`${j} × ${i} = ${j * i}`)).toBe(j < 12 || i < 12)
+    expect(sl.partsOf(sl.pickOf(12, 12))).toEqual({ x: 12, y: 11 })
+  })
+  it('full rows leave a rectangle, full columns too', () => {
+    expect(sneezeOf('table', rect(5, 4), pairOf(2, 4))!.parts).toEqual([
+      { shape: rect(3, 4), x: 0, y: 0, fly: false },
+      { shape: rect(2, 4), x: 0, y: 3, fly: true },
+    ])
+    expect(sneezeOf('table', rect(5, 4), pairOf(5, 1))!.parts).toEqual([
+      { shape: rect(5, 3), x: 0, y: 0, fly: false },
+      { shape: rect(5, 1), x: 3, y: 0, fly: true },
+    ])
+    expect(sneezeOf('table', [1])).toBeNull()
+    expect(sneezeOf('table', [5, 1, 1])).toBeNull()
+  })
+  it('the facts to 10 × 10 go in the progress log, as times and as division', () => {
+    const res = sneezeOf('table', rect(10, 10), pairOf(7, 8))!
+    expect(res.fact).toEqual({ concept: '3.OA.C.7', item: '7×8' })
+    expect(res.back.fact).toEqual({ concept: '3.OA.C.7', item: '56÷7' })
+    expect(sneezeOf('table', rect(12, 12), pairOf(11, 12))!.fact).toBeUndefined()
+  })
+  it('is labelled by its sides, and any two numbers can be typed, a square too', () => {
+    expect(written(sidesOf('table', rect(7, 8))!)).toBe('7 × 8')
+    expect(typedStart('table', 12, 12)!.title).toBe('12 × 12')
+    expect(typedStart('table', 1, 1)).toBeNull()
+    expect(typedStart('table', 7)).toBeNull()
+    expect(startOf('table', pairOf(30, 30)).shape).toEqual(rect(30, 30))
   })
 })

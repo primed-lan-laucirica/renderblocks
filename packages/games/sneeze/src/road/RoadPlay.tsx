@@ -3,7 +3,7 @@ import { numberToClips, playClips } from '@renderblocks/kernel'
 import type { Look } from '@renderblocks/designer/look'
 import { choo, correct, pop, sniff, thud, wake, windup, wrong } from '../sound'
 import { drawShape, outline } from './draw'
-import { cellOf, choicesFor, count, DEPTH, high, labelOf, same, sidesOf, sliderOf, sneezeOf, spanOf, startOf, sumOf, trailOf, valueOf, written, type ChainId, type Fact, type Outcome, type Says, type Shape, type Sneezed, type Slider } from './chains'
+import { cellOf, choicesFor, count, DEPTH, high, labelOf, same, sidesOf, slidersOf, sneezeOf, spanOf, startOf, sumOf, trailOf, valueOf, written, type ChainId, type Fact, type Outcome, type Says, type Shape, type Sneezed, type Slider } from './chains'
 import { boxOf, RoadStage, seenBox, STEP, type RPiece } from './stage'
 import { initPhysics } from '../sim'
 
@@ -82,6 +82,84 @@ function RoadSlider({ slider, pick, onPick, onSliding }: { slider: Slider; pick:
       </div>
       <button type="button" onClick={() => step(1)} disabled={on === last} className={end} aria-label="One to the right">
         ›
+      </button>
+    </div>
+  )
+}
+
+/**
+ * The second slider, up the side (Lan, Dec 13: "another slider on the
+ * vertical to control second variable selection"): the other number that
+ * picks what pops out (the rows of a rectangle, the tens of a number). As an
+ * axis is: small at the bottom, big at the top; ▲ and ▼ step one at a time,
+ * and a tap on a shown number picks it.
+ */
+function RoadSliderY({ slider, pick, onPick, onSliding }: { slider: Slider; pick: number | null; onPick: (v: number) => void; onSliding: (on: boolean) => void }) {
+  const track = useRef<HTMLDivElement | null>(null)
+  const [el, setEl] = useState<HTMLDivElement | null>(null)
+  const [h, setH] = useState(240)
+  useEffect(() => {
+    if (!el) return
+    const measure = () => el.clientHeight > 0 && setH(el.clientHeight)
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [el])
+  const { values, labels } = slider
+  const last = values.length - 1
+  const on = values.indexOf(pick ?? slider.at)
+  const top = (i: number) => `${last ? (1 - i / last) * 100 : 50}%`
+  const nearest = (e: React.PointerEvent) => {
+    const box = track.current!.getBoundingClientRect()
+    return values[Math.min(last, Math.max(0, Math.round((1 - (e.clientY - box.top) / box.height) * last)))]
+  }
+  // Every label if they fit down the side; else every second or third (and always the one he's on).
+  const every = Math.ceil(values.length / Math.max(2, Math.floor(h / 34) + 1))
+  const step = (d: number) => {
+    const i = on < 0 ? (d > 0 ? 0 : last) : on + d
+    if (i >= 0 && i <= last) onPick(values[i])
+  }
+  const end = 'shrink-0 w-12 h-12 [@media(max-height:480px)]:hidden rounded-full bg-white/90 shadow text-xl font-black text-slate-600 disabled:opacity-30'
+  return (
+    <div className="h-full flex flex-col items-start gap-2" aria-label="Side slider">
+      <button type="button" onClick={() => step(1)} disabled={on === last} className={end} aria-label="One up">
+        ▲
+      </button>
+      <div className="relative flex-1 w-12 my-5">
+        <div
+          ref={(d) => {
+            track.current = d
+            setEl(d)
+          }}
+          className="absolute inset-y-0 left-0 w-12 touch-none"
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId)
+            onSliding(true)
+            onPick(nearest(e))
+          }}
+          onPointerMove={(e) => {
+            if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
+            const v = nearest(e)
+            if (v !== values[on]) onPick(v)
+          }}
+          onPointerUp={() => onSliding(false)}
+          onPointerCancel={() => onSliding(false)}
+        >
+          <div className="absolute inset-y-0 left-5 w-2 rounded-full bg-sky-200" />
+          {values.length <= 60 && values.map((v, i) => <div key={v} className="absolute left-4 h-1 w-4 -mt-0.5 rounded bg-sky-300" style={{ top: top(i) }} />)}
+          {on >= 0 && <div className="absolute left-0 w-12 h-12 -mt-6 rounded-xl bg-sky-500 shadow-lg border-4 border-white" style={{ top: top(on) }} data-thumb-y={values[on]} />}
+        </div>
+        {values.map((v, i) =>
+          i === on || (i % every === 0 && (on < 0 || Math.abs(i - on) >= every)) ? (
+            <button type="button" key={v} onClick={() => onPick(v)} className={`absolute left-11 -translate-y-1/2 min-w-11 h-9 px-2 flex items-center touch-manipulation text-sm sm:text-base font-black tabular-nums whitespace-nowrap active:scale-95 ${i === on ? 'text-sky-600' : 'text-slate-500'}`} style={{ top: top(i) }} data-label-y={v}>
+              {labels[i]}
+            </button>
+          ) : null,
+        )}
+      </div>
+      <button type="button" onClick={() => step(-1)} disabled={on === 0} className={end} aria-label="One down">
+        ▼
       </button>
     </div>
   )
@@ -442,7 +520,9 @@ export function RoadPlay({
       const low = ph === 'guessing' ? Math.min(0.42, 190 / h) : Math.min(0.42, 200 / h)
       const top = Math.min(0.3 * h, 150)
       let base = 0
-      const fitOf = () => Math.min(w / (b.x1 - b.x0 + 4 * room), (h - low * h - top) / (b.y1 - base + 2 * room), 90 / Math.min(1, room))
+      // (The chains with a slider up the side keep clear of it: as much room again at the right, so the stage stays in the middle.)
+      const side = stop === 'sums' || stop === 'table' ? Math.min(110, w * 0.12) : 0
+      const fitOf = () => Math.min((w - 2 * side) / (b.x1 - b.x0 + 4 * room), (h - low * h - top) / (b.y1 - base + 2 * room), 90 / Math.min(1, room))
       const lost = (p: RPiece) => {
         const q = boxOf(p)
         return Math.max(q.x1 - q.x0, q.y1 - q.y0) * fitOf() < 70
@@ -610,9 +690,20 @@ export function RoadPlay({
   // Everything there is, as one sentence: what it has been divided by on the way (60 = 2 × 2 × 15), or the pieces added up.
   const sum = (turn && trailOf(turn.path, valueOf(count(turn.shape), turn.k))) ?? sumOf(blocks)
   const last = turn?.path[turn.path.length - 1]
-  const slider = turn ? sliderOf(stop, turn.shape, turn.k, last) : null
+  // The sliders: one along the bottom, and on the chains with two things to choose, one up the side.
+  const sliders = turn ? slidersOf(stop, turn.shape, turn.k, last) : null
+  const slider = sliders?.x ?? null
+  const sliderY = sliders?.y ?? null
+  // Where the two thumbs stand: on what he has picked, or on what a tap would do now.
+  const thumbs = sliders ? (pick !== null ? sliders.partsOf(pick) : { x: slider?.at ?? 0, y: sliderY?.at ?? 0 }) : { x: 0, y: 0 }
+  const choose = (v: number) => {
+    wake()
+    setPick(v)
+    cmd.current?.form(v)
+  }
+  const sliderShown = phase === 'ready' || phase === 'windup' || phase === 'choo'
   // While he slides, the sentence it would make.
-  const preview = slider && pick !== null && turn ? sneezeOf(stop, turn.shape, pick, turn.k, last) : null
+  const preview = sliders && pick !== null && turn ? sneezeOf(stop, turn.shape, pick, turn.k, last) : null
   return (
     <div className="h-dvh w-full relative overflow-hidden select-none bg-orange-50">
       <canvas ref={canvas} className="absolute inset-0 w-full h-full touch-none" />
@@ -695,18 +786,13 @@ export function RoadPlay({
       ) : (
         /* The slider. What to start from is chosen on the chain's own page, before play (Lan, Nov 12). */
         <div className="absolute bottom-3 inset-x-3 flex flex-col items-center gap-1" onPointerDown={(e) => e.stopPropagation()}>
-          {slider && (phase === 'ready' || phase === 'windup' || phase === 'choo') && (
-            <RoadSlider
-              slider={slider}
-              pick={pick}
-              onPick={(v) => {
-                wake()
-                setPick(v)
-                cmd.current?.form(v)
-              }}
-              onSliding={setSliding}
-            />
-          )}
+          {sliders && slider && sliderShown && <RoadSlider slider={slider} pick={sliderY ? thumbs.x : pick} onPick={(v) => choose(sliders.pickOf(v, thumbs.y))} onSliding={setSliding} />}
+        </div>
+      )}
+      {/* The second slider, up the left side, when there are two things to choose. */}
+      {sliders && sliderY && sliderShown && (
+        <div className="absolute left-3 top-[4.75rem] bottom-28 [@media(max-height:480px)]:bottom-24" onPointerDown={(e) => e.stopPropagation()}>
+          <RoadSliderY slider={sliderY} pick={thumbs.y} onPick={(v) => choose(sliders.pickOf(thumbs.x, v))} onSliding={setSliding} />
         </div>
       )}
     </div>

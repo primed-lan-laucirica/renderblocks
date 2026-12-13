@@ -13,12 +13,15 @@ export const NAMES: Record<Window, string> = {
   factors: 'Factors',
   powers: 'Powers',
   rect: 'Biggest square',
+  sums: 'Add and subtract',
+  table: 'Times and divide',
 }
 
 /** The path's stretches, each in its own colour, from its first window on. */
 export const STAGES: { name: string; colour: string; from: Window }[] = [
   { name: 'Taking away', colour: '#f97316', from: 'classic' },
   { name: 'Sharing out', colour: '#10b981', from: 'factors' },
+  { name: 'Number facts', colour: '#0ea5e9', from: 'sums' },
 ]
 
 /** Which stretch a window is on. */

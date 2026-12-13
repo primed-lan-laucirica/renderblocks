@@ -23,7 +23,7 @@ function Card({ start, on, lookFor, onPick }: { start: Start; on: boolean; lookF
 }
 
 /** What the keypad's button says: the kind of number this chain starts from. */
-const ANY: Record<ChainId, string> = { corner: 'any square', steps: 'any staircase', cubes: 'any cube', factors: 'any number', powers: 'any power', rect: 'any rectangle' }
+const ANY: Record<ChainId, string> = { corner: 'any square', steps: 'any staircase', cubes: 'any cube', factors: 'any number', powers: 'any power', rect: 'any rectangle', sums: 'any number', table: 'any two numbers' }
 
 /**
  * Type any number of the chain's own (as Sneeze²'s keypad takes any square):
@@ -32,7 +32,7 @@ const ANY: Record<ChainId, string> = { corner: 'any square', steps: 'any stairca
  */
 function Keypad({ stop, onDone }: { stop: ChainId; onDone: (key: number | null) => void }) {
   const [typed, setTyped] = useState('')
-  const two = stop === 'rect'
+  const two = stop === 'rect' || stop === 'table'
   const [a, b] = typed.split('×').map((t) => (t ? Number(t) : undefined))
   const start = a === undefined ? null : typedStart(stop, a, b)
   const near = a !== undefined && a > 1 && !start && !two ? nearStarts(stop, a) : []
