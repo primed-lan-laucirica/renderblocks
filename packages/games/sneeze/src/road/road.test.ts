@@ -285,7 +285,8 @@ describe('factors and powers', () => {
 describe('the biggest square', () => {
   it('5 × 8 keeps a square and pops the rest, down the Fibonacci numbers to a square', () => {
     const { says, stays, last } = run('rect', rect(5, 8))
-    expect(says).toEqual(['8 − 5 = 3', '5 − 3 = 2', '3 − 2 = 1', '2 − 1 = 1'])
+    // Said in blocks: the whole rectangle, less the square that stays, is the rectangle that pops out.
+    expect(says).toEqual(['40 − 25 = 15', '15 − 9 = 6', '6 − 4 = 2', '2 − 1 = 1'])
     expect(stays.map((s) => s.length)).toEqual([5, 3, 2, 1])
     expect(stays.every((s) => isRect(s) && s[0] === s.length)).toBe(true)
     expect(last).toEqual([1])
@@ -297,10 +298,22 @@ describe('the biggest square', () => {
   })
   it('the slider picks how many squares stay, never all of it', () => {
     expect(sliderOf('rect', rect(5, 8))).toBeNull()
-    expect(sliderOf('rect', rect(5, 12))).toEqual({ values: [1, 2], at: 1, labels: ['− 5', '− 10'] })
+    expect(sliderOf('rect', rect(5, 12))).toEqual({ values: [1, 2], at: 1, labels: ['− 25', '− 50'] })
     expect(sliderOf('rect', rect(4, 12))?.values).toEqual([1, 2])
-    expect(written(sneezeOf('rect', rect(5, 12), 2)!.says)).toBe('12 − 10 = 2')
-    expect(written(sneezeOf('rect', rect(12, 5), 2)!.says)).toBe('12 − 10 = 2')
+    expect(written(sneezeOf('rect', rect(5, 12), 2)!.says)).toBe('60 − 50 = 10')
+    expect(written(sneezeOf('rect', rect(12, 5), 2)!.says)).toBe('60 − 50 = 10')
+  })
+  it('the sum at the top is in blocks both ways: 55 × 89 loses its 55 × 55, and takes it back', () => {
+    const res = sneezeOf('rect', rect(55, 89))!
+    expect(written(res.says)).toBe('4,895 − 3,025 = 1,870')
+    expect(written(res.ask)).toBe('4,895 − 3,025 = ?')
+    expect(res.answer).toBe(1870)
+    expect(written(res.back.says)).toBe('1,870 + 3,025 = 4,895')
+    expect(written(res.back.ask)).toBe('1,870 + 3,025 = ?')
+    expect(res.back.answer).toBe(4895)
+    // What flies is the rectangle that is said, and what stays is the square.
+    expect(res.parts.filter((p) => p.fly).reduce((n, p) => n + count(p.shape), 0)).toBe(1870)
+    expect(res.parts.filter((p) => !p.fly).reduce((n, p) => n + count(p.shape), 0)).toBe(3025)
   })
   it('is labelled by its sides', () => {
     expect(written(labelOf('rect', rect(5, 8)))).toBe('40')

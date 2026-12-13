@@ -10,7 +10,7 @@
  *   cubes    a cube pops a smaller cube from its corner; three walls stay (27 − 19 = 8)
  *   factors  a rectangle splits into equal copies and one pops out (60 ÷ 2 = 30); a prime can't
  *   powers   the same, with the number's own base (64 ÷ 2, 100 ÷ 10), down to 1
- *   rect     a rectangle keeps its biggest square and pops the rest (8 − 5 = 3), down to a square
+ *   rect     a rectangle keeps its biggest square and pops the rest (40 − 25 = 15, in blocks), down to a square
  *
  * Below one they go on into decimals, as Sneeze² does (Lan, Nov 12: a chain
  * from a low start is over too soon): a shape is then counted in smaller
@@ -295,13 +295,9 @@ export function sneezeOf(chain: ChainId, s: Shape, pick?: number, k = 0, last?: 
           ...Array.from({ length: keep }, (_, i) => ({ shape: rect(short, short), x: wide ? i * short : 0, y: wide ? 0 : i * short, fly: false })),
           { shape: wide ? rect(rows, cols - off) : rect(rows - off, cols), x: wide ? off : 0, y: wide ? 0 : off, fly: true },
         ],
-        // The long side loses the short side: 8 − 5 = 3.
-        says: [long, '−', off, '=', long - off],
-        ask: [long, '−', off, '=', '?'],
-        answer: long - off,
-        k: 0,
-        fact: minus(long, off),
-        back: { says: [long - off, '+', off, '=', long], ask: [long - off, '+', off, '=', '?'], answer: long, k: 0, fact: plus(long - off, off) },
+        // Said in blocks, as every other chain is (Lan, Dec 13: "the total amounts of the rectangle subtracted, not the single dimension"):
+        // 5 × 8 loses its 5 × 5: 40 − 25 = 15, and back together 15 + 25 = 40.
+        ...taking(rows * cols, off * short, 0),
       }
     }
   }
@@ -341,7 +337,7 @@ export function sliderOf(chain: ChainId, s: Shape, k = 0, last?: number): Slider
       return make(factorsOf(chain, n, k), (f) => `÷ ${f}`, now.factor)
     case 'rect': {
       const [short, long] = [Math.min(s[0], s.length), Math.max(s[0], s.length)]
-      return make(Array.from({ length: mostSquares(short, long) }, (_, i) => i + 1), (k) => `− ${fmt(k * short)}`)
+      return make(Array.from({ length: mostSquares(short, long) }, (_, i) => i + 1), (k) => `− ${fmt(k * short * short)}`)
     }
   }
 }
