@@ -53,9 +53,11 @@ function layout(wins: Hanging[], vw: number, vh: number) {
  * order; each stretch (First keys … Chance and data) its own colour. A tap
  * opens a deck at the card he has got to. Every deck is open from the
  * start; a star marks the ones he has worked through, and the one he is on
- * glows.
+ * glows. The calculator on its own is also a button that stays in the corner,
+ * so it is one tap away from anywhere along the road.
  */
 export function Road({ windows, at, onOpen, onExit }: { windows: Hanging[]; at: number; onOpen: (i: number) => void; onExit: () => void }) {
+  const first = windows[0]
   const [size, setSize] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }))
   useEffect(() => {
     const on = () => setSize({ w: window.innerWidth, h: window.innerHeight })
@@ -151,6 +153,9 @@ export function Road({ windows, at, onOpen, onExit }: { windows: Hanging[]; at: 
       </div>
       <button type="button" onClick={onExit} onPointerDown={(e) => e.stopPropagation()} className="absolute top-3 left-3 w-12 h-12 rounded-full bg-white shadow text-2xl font-bold" aria-label="Home">
         ←
+      </button>
+      <button type="button" data-plain onClick={() => onOpen(0)} onPointerDown={(e) => e.stopPropagation()} className="absolute top-3 right-3 h-12 px-5 rounded-full shadow text-white text-lg font-black" style={{ background: colourOf(first.stage) }} aria-label={first.title}>
+        {first.title}
       </button>
     </div>
   )
