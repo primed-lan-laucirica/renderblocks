@@ -7,10 +7,10 @@ const all = DECKS.flatMap((d) => d.cards.map((card) => ({ d, card })))
 const says = (id: string, i: number) => answerOf(DECKS.find((d) => d.id === id)!.cards[i])
 
 describe('the decks', () => {
-  it('are forty-three, each a series of fifteen or more', () => {
-    expect(DECKS.length).toBe(43)
+  it('are forty-one, each a series of fifteen or more', () => {
+    expect(DECKS.length).toBe(41)
     expect(new Set(DECKS.map((d) => d.id)).size).toBe(DECKS.length)
-    for (const d of DECKS) expect(`${d.id} ${d.cards.length >= 15 && d.cards.length <= 26}`).toBe(`${d.id} true`)
+    for (const d of DECKS) expect(`${d.id} ${d.cards.length >= 15 && d.cards.length <= 50}`).toBe(`${d.id} true`)
   })
   it('use only real keys', () => {
     for (const { d, card } of all) for (const k of card.keys) expect(`${d.id} ${card.sum}: ${k in KEY}`).toBe(`${d.id} ${card.sum}: true`)
@@ -57,8 +57,8 @@ describe('the decks', () => {
     want('add', pair('+', (a, b) => a + b))
     want('take', pair('-', (a, b) => a - b))
     want('times', pair('×', (a, b) => a * b))
-    for (const id of ['squares', 'squares2']) want(id, (s) => (/^\d+\^\{2\}$/.test(s) ? Number(s.split('^')[0]) ** 2 : null))
-    for (const id of ['cubes', 'cubes2']) want(id, (s) => (/^\d+\^\{3\}$/.test(s) ? Number(s.split('^')[0]) ** 3 : null))
+    for (const id of ['squares']) want(id, (s) => (/^\d+\^\{2\}$/.test(s) ? Number(s.split('^')[0]) ** 2 : null))
+    for (const id of ['cubes']) want(id, (s) => (/^\d+\^\{3\}$/.test(s) ? Number(s.split('^')[0]) ** 3 : null))
     want('roots', (s) => (/^\\r\{\}\{\d+\}$/.test(s) && Number.isInteger(Math.sqrt(Number(s.match(/\d+/)![0]))) ? Math.sqrt(Number(s.match(/\d+/)![0])) : null))
   })
   it('show what his calculator would', () => {
@@ -69,8 +69,8 @@ describe('the decks', () => {
     expect(says('back', 10)).toBe('9.')
     expect(says('brackets', 15)).toBe('80.')
     expect(says('cubes', 21)).toBe('10648.')
-    expect(says('cubes2', 24)).toBe('125000.')
-    expect(says('squares2', 24)).toBe('2500.')
+    expect(says('cubes', 49)).toBe('125000.')
+    expect(says('squares', 49)).toBe('2500.')
     expect(says('powers', 5)).toBe('1048576.')
     expect(says('xroots', 7)).toBe('22.')
     expect(says('neg', 12)).toBe('-25.')
@@ -108,8 +108,8 @@ describe('the decks', () => {
   })
   it('have every square and every cube from 1 to 50, in order', () => {
     const sums = (ids: string[]) => ids.flatMap((id) => DECKS.find((d) => d.id === id)!.cards.map((card) => card.sum))
-    expect(sums(['squares', 'squares2'])).toEqual(Array.from({ length: 50 }, (_, i) => `${i + 1}^{2}`))
-    expect(sums(['cubes', 'cubes2'])).toEqual(Array.from({ length: 50 }, (_, i) => `${i + 1}^{3}`))
+    expect(sums(['squares'])).toEqual(Array.from({ length: 50 }, (_, i) => `${i + 1}^{2}`))
+    expect(sums(['cubes'])).toEqual(Array.from({ length: 50 }, (_, i) => `${i + 1}^{3}`))
   })
   it('show a whole display for every card', () => {
     for (const { card } of all) expect(view(after(card)).on).toBe(true)

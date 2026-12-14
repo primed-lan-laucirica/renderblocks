@@ -303,15 +303,13 @@ const brackets: Deck = {
   ],
 }
 
-/** Every square and every cube from 1 to 50, in order (Lan, Dec 13: he knows his squares to 30 and his cubes to 22 by heart, and putting each one in is the fun), a deck for each half. */
+/** Every square and every cube from 1 to 50, in order (Lan, Dec 13: he knows his squares to 30 and his cubes to 22 by heart, and putting each one in is the fun), each run a deck of its own, whole. */
 const upTo = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i)
 const square = (b: number) => c(`${b}^{2}`, `${b} sq =`)
 const cube = (b: number) => c(`${b}^{3}`, `${b} ^ 3 =`)
 
-const squares: Deck = { id: 'squares', stage: 'Powers and roots', title: 'Squares: 1² to 25²', teaches: ['sq'], cards: upTo(1, 25).map(square) }
-const squares2: Deck = { id: 'squares2', stage: 'Powers and roots', title: 'Squares: 26² to 50²', teaches: [], cards: upTo(26, 50).map(square) }
-const cubes: Deck = { id: 'cubes', stage: 'Powers and roots', title: 'Cubes: 1³ to 25³', teaches: ['pow'], cards: upTo(1, 25).map(cube) }
-const cubes2: Deck = { id: 'cubes2', stage: 'Powers and roots', title: 'Cubes: 26³ to 50³', teaches: [], cards: upTo(26, 50).map(cube) }
+const squares: Deck = { id: 'squares', stage: 'Powers and roots', title: 'Squares: 1² to 50²', teaches: ['sq'], cards: upTo(1, 50).map(square) }
+const cubes: Deck = { id: 'cubes', stage: 'Powers and roots', title: 'Cubes: 1³ to 50³', teaches: ['pow'], cards: upTo(1, 50).map(cube) }
 
 const powers: Deck = {
   id: 'powers',
@@ -1009,7 +1007,7 @@ const reset: Deck = {
   ],
 }
 
-export const DECKS: Deck[] = [numbers, add, fix, take, times, divide, last, back, order, brackets, squares, squares2, cubes, cubes2, powers, roots, otherRoots, oneOver, below, decimals, places, fractions, turns, percent, memory, constant, pi, trig, arcs, drg, dms, polar, hyp, ee, sci, tens, natural, factorial, choose, random, stat1, stat2, reset]
+export const DECKS: Deck[] = [numbers, add, fix, take, times, divide, last, back, order, brackets, squares, cubes, powers, roots, otherRoots, oneOver, below, decimals, places, fractions, turns, percent, memory, constant, pi, trig, arcs, drg, dms, polar, hyp, ee, sci, tens, natural, factorial, choose, random, stat1, stat2, reset]
 
 // ── a card's answer ──────────────────────────────────────────────────────
 
