@@ -303,31 +303,40 @@ const brackets: Deck = {
   ],
 }
 
-const SQUARES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 20, 25, 30, 40, 100]
-const squares: Deck = {
-  id: 'squares',
-  stage: 'Powers and roots',
-  title: 'Squares: x²',
-  teaches: ['sq'],
-  cards: [...SQUARES.map((b) => c(`${b}^{2}`, `${b} sq =`)), c('3^{2} + 4^{2}', '3 sq + 4 sq ='), c('(2 + 3)^{2}', '( 2 + 3 ) sq =')],
-}
+/** Every square and every cube from 1 to 50, in order (Lan, Dec 13: he knows his squares to 30 and his cubes to 22 by heart, and putting each one in is the fun), a deck for each half. */
+const upTo = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i)
+const square = (b: number) => c(`${b}^{2}`, `${b} sq =`)
+const cube = (b: number) => c(`${b}^{3}`, `${b} ^ 3 =`)
 
-const CUBES = [1, 2, 3, 4, 5, 6, 10, 12, 20, 22]
+const squares: Deck = { id: 'squares', stage: 'Powers and roots', title: 'Squares: 1² to 25²', teaches: ['sq'], cards: upTo(1, 25).map(square) }
+const squares2: Deck = { id: 'squares2', stage: 'Powers and roots', title: 'Squares: 26² to 50²', teaches: [], cards: upTo(26, 50).map(square) }
+const cubes: Deck = { id: 'cubes', stage: 'Powers and roots', title: 'Cubes: 1³ to 25³', teaches: ['pow'], cards: upTo(1, 25).map(cube) }
+const cubes2: Deck = { id: 'cubes2', stage: 'Powers and roots', title: 'Cubes: 26³ to 50³', teaches: [], cards: upTo(26, 50).map(cube) }
+
 const powers: Deck = {
   id: 'powers',
   stage: 'Powers and roots',
-  title: 'Powers: ^',
-  teaches: ['pow'],
+  title: 'Other powers: ^',
+  teaches: [],
   cards: [
-    ...CUBES.map((b) => c(`${b}^{3}`, `${b} ^ 3 =`)),
     c('2^{4}', '2 ^ 4 ='),
     c('2^{5}', '2 ^ 5 ='),
+    c('2^{6}', '2 ^ 6 ='),
+    c('2^{8}', '2 ^ 8 ='),
     c('2^{10}', '2 ^ 10 ='),
+    c('2^{20}', '2 ^ 20 ='),
     c('3^{4}', '3 ^ 4 ='),
+    c('3^{5}', '3 ^ 5 ='),
+    c('5^{4}', '5 ^ 4 ='),
+    c('10^{4}', '10 ^ 4 ='),
     c('10^{6}', '10 ^ 6 ='),
     c('10^{9}', '10 ^ 9 ='),
+    c('7^{1}', '7 ^ 1 ='),
+    c('9^{0}', '9 ^ 0 ='),
     c('1^{100}', '1 ^ 100 ='),
     c('2^{3} × 2^{2}', '2 ^ 3 * 2 ^ 2 ='),
+    c('3^{2} + 4^{2}', '3 sq + 4 sq ='),
+    c('(2 + 3)^{2}', '( 2 + 3 ) sq ='),
   ],
 }
 
@@ -1000,7 +1009,7 @@ const reset: Deck = {
   ],
 }
 
-export const DECKS: Deck[] = [numbers, add, fix, take, times, divide, last, back, order, brackets, squares, powers, roots, otherRoots, oneOver, below, decimals, places, fractions, turns, percent, memory, constant, pi, trig, arcs, drg, dms, polar, hyp, ee, sci, tens, natural, factorial, choose, random, stat1, stat2, reset]
+export const DECKS: Deck[] = [numbers, add, fix, take, times, divide, last, back, order, brackets, squares, squares2, cubes, cubes2, powers, roots, otherRoots, oneOver, below, decimals, places, fractions, turns, percent, memory, constant, pi, trig, arcs, drg, dms, polar, hyp, ee, sci, tens, natural, factorial, choose, random, stat1, stat2, reset]
 
 // ── a card's answer ──────────────────────────────────────────────────────
 
