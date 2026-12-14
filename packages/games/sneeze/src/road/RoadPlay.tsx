@@ -594,7 +594,7 @@ export function RoadPlay({
       const next = chosen ? plan(chosen, live.current.pick ?? undefined) : null
       const marked = live.current.pick !== null || live.current.sliding
       const willFly = next && !next.as && marked ? next.parts.filter((x) => x.fly) : []
-      const copies = next && !next.as && dividing ? next.parts : []
+      const copies = next && !next.as && dividing ? (next.marks ?? next.parts) : []
       // The one he carries is drawn last, over the rest.
       for (const p of [...stage.pieces].sort((a, c) => Number(a.held) - Number(c.held))) {
         const cx = sx(p.x)

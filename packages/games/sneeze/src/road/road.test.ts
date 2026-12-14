@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { fmt, MOST_SQUARES, pairOf, slidersOf, tens, basesOf, bigStartsOf, divisors, MAX_SIDE, MOST_COPIES, nearStarts, startOf, typedStart, arrange, cellOf, CHAINS, choicesFor, count, cube, isCube, shell, factorsOf, hasStar, isRect, labelOf, MAX_K, optionsFor, rect, same, sidesOf, sliderOf, sneezeOf, spanOf, stairs, startsOf, sumOf, trailOf, unitOf, valueOf, written, type ChainId, type Shape } from './chains'
+import { fmt, MOST_LOOSE, MOST_SQUARES, pairOf, slidersOf, tens, basesOf, bigStartsOf, divisors, MAX_SIDE, MOST_COPIES, nearStarts, startOf, typedStart, arrange, cellOf, CHAINS, choicesFor, count, cube, isCube, shell, factorsOf, hasStar, isRect, labelOf, MAX_K, optionsFor, rect, same, sidesOf, sliderOf, sneezeOf, spanOf, stairs, startsOf, sumOf, trailOf, unitOf, valueOf, written, type ChainId, type Shape } from './chains'
 import { initPhysics } from '../sim'
 import { boxOf, RoadStage, STEP } from './stage'
 
@@ -67,8 +67,13 @@ describe('every chain', () => {
               expect(res.back.answer, at).toBe(whole)
             } else {
               // The whole shape, shared into so many equal parts, is one part; and back again.
-              const parts = res.parts.length
-              for (const p of res.parts) expect(amount(count(p.shape)), at).toBe(flew)
+              const parts = res.factor!
+              // (Up to twelve copies come apart; divided by more, the rest stay as one block, and every copy is still marked off.)
+              const copies = res.marks ?? res.parts
+              expect(copies, at).toHaveLength(parts)
+              for (const p of copies) expect(amount(count(p.shape)), at).toBe(flew)
+              expect(res.parts.length, at).toBe(parts <= MOST_LOOSE ? parts : 2)
+              expect(stayed + flew, at).toBeCloseTo(whole, 9)
               expect(res.says, at).toEqual([whole, '÷', parts, '=', flew])
               expect(res.ask, at).toEqual([whole, '÷', parts, '=', '?'])
               expect(res.answer, at).toBe(flew)
@@ -308,8 +313,11 @@ describe('factors and powers', () => {
         expect(r * c * a * b).toBe(n)
         expect(a * b).toBe(f)
         const res = sneezeOf('factors', [n], f)!
-        expect(res.parts).toHaveLength(f)
-        expect(res.parts.every((p) => same(p.shape, rect(r, c)))).toBe(true)
+        // Every copy is marked off; up to twelve come apart as pieces of their own.
+        const copies = res.marks ?? res.parts
+        expect(copies).toHaveLength(f)
+        expect(copies.every((p) => same(p.shape, rect(r, c)))).toBe(true)
+        expect(res.parts).toHaveLength(f <= MOST_LOOSE ? f : 2)
         expect(res.factor).toBe(f)
       }
     expect(arrange(100, 10)).toEqual({ r: 1, c: 10, a: 10, b: 1 })
@@ -641,6 +649,36 @@ describe('bigger numbers and typed ones', () => {
     expect(out.every((q) => q.settled)).toBe(true)
     expect(out.every((q) => boxOf(q).y0 > -50)).toBe(true)
     stage.free()
+  })
+})
+
+describe('how many pieces one sneeze makes (Lan, Dec 13: loose pieces by the dozen slowed the tablet to a crawl)', () => {
+  it('10,000 ÷ 100 pops one hundred out and keeps the other ninety-nine as one block', () => {
+    const start = startOf('factors', 10000).shape
+    const res = sneezeOf('factors', start, 100)!
+    expect(written(res.says)).toBe('10,000 ÷ 100 = 100')
+    expect(written(res.back.says)).toBe('100 × 100 = 10,000')
+    expect(res.parts).toHaveLength(2)
+    expect(res.parts.map((p) => count(p.shape))).toEqual([9900, 100])
+    expect(res.parts[1].fly).toBe(true)
+    expect(res.marks).toHaveLength(100)
+    // What stays and what flies tile the whole exactly: no cell twice, none missing.
+    const whole = res.as ?? start
+    const cells = new Set<string>()
+    for (const p of res.parts) p.shape.forEach((h, i) => { for (let y = 0; y < h; y++) cells.add(`${p.x + i},${p.y + y}`) })
+    expect(cells.size).toBe(10000)
+    whole.forEach((h, i) => { for (let y = 0; y < h; y++) expect(cells.has(`${i},${y}`)).toBe(true) })
+  })
+  it('up to twelve copies still come apart, so the times tables show their rows', () => {
+    expect(sneezeOf('factors', startOf('factors', 144).shape, 12)!.parts).toHaveLength(12)
+    expect(sneezeOf('factors', startOf('factors', 144).shape, 12)!.marks).toBeUndefined()
+    expect(sneezeOf('factors', startOf('factors', 144).shape, 16)!.parts).toHaveLength(2)
+    expect(sneezeOf('powers', startOf('powers', 10000).shape, 100)!.parts).toHaveLength(2)
+  })
+  it('no chain, from any of its starts and with any pick, makes more than a dozen pieces at once', () => {
+    for (const chain of CHAINS)
+      for (const start of [...startsOf(chain), ...bigStartsOf(chain)])
+        for (const pick of picksOf(chain, start.shape)) expect(sneezeOf(chain, start.shape, pick)!.parts.length, `${chain} ${start.title} pick ${pick}`).toBeLessThanOrEqual(MOST_LOOSE)
   })
 })
 

@@ -127,6 +127,8 @@ export interface Sneezed extends Outcome {
   back: Outcome
   /** Factors and powers: what it was divided by. */
   factor?: number
+  /** Factors and powers, when most of the copies stay as one block: every copy, to be marked off on the shape so he still sees what it is made of. */
+  marks?: Part[]
 }
 
 const ADD = '2.OA.B.2'
@@ -159,8 +161,14 @@ export function divisors(n: number): number[] {
   return [...lo, ...hi]
 }
 
-/** Never more copies than this from one sneeze (a million ÷ 1,000 would be a thousand pieces on the stage). */
+/** Never divided by more than this in one sneeze (a million ÷ 1,000 would be a thousand copies). */
 export const MOST_COPIES = 100
+/**
+ * The most copies that come apart as pieces of their own. Divided by more than that, only the one that pops out
+ * comes away and the rest stay as one block (Lan, Dec 13: 10,000 ÷ 100 stood as 99 separate hundreds in a stack,
+ * and the tablet slowed to a crawl). Twelve, so that the twelve times table still comes apart.
+ */
+export const MOST_LOOSE = 12
 
 /** What n is a power of, smallest first (64: 2, 4, 8, 64; 12: only itself). */
 export function basesOf(n: number): number[] {
@@ -308,12 +316,21 @@ export function sneezeOf(chain: ChainId, s: Shape, pick?: number, k = 0, last?: 
       const m = cells / f
       const { r, c, a, b } = arrange(cells, f)
       const as = rect(a * r, b * c)
-      const parts: Part[] = []
-      for (let i = 0; i < a; i++) for (let j = 0; j < b; j++) parts.push({ shape: rect(r, c), x: j * c, y: i * r, fly: i === a - 1 && j === b - 1 })
+      const copies: Part[] = []
+      for (let i = 0; i < a; i++) for (let j = 0; j < b; j++) copies.push({ shape: rect(r, c), x: j * c, y: i * r, fly: i === a - 1 && j === b - 1 })
+      // Many copies: all but the one that flies (the top right one) stay together, the whole with that corner gone.
+      const loose = f <= MOST_LOOSE
+      const parts: Part[] = loose
+        ? copies
+        : [
+            { shape: [...rect(a * r, (b - 1) * c), ...(a > 1 ? rect((a - 1) * r, c) : [])], x: 0, y: 0, fly: false },
+            { shape: rect(r, c), x: (b - 1) * c, y: (a - 1) * r, fly: true },
+          ]
       const [whole, each] = [valueOf(cells, k2), valueOf(m, k2)]
       return {
         as: more === 0 && same(as, s) ? undefined : as,
         parts,
+        marks: loose ? undefined : copies,
         factor: f,
         says: [whole, '÷', f, '=', each],
         ask: [whole, '÷', f, '=', '?'],
