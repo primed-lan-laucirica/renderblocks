@@ -9,8 +9,14 @@
   },
   "dependencies": {
     "@renderblocks/kernel": "workspace:*",
-    "framer-motion": "^12.23.26",
+    "@renderblocks/scene": "workspace:*",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
+  },
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vitest": "^5.0.1"
   }
 }

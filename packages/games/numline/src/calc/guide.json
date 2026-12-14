@@ -1,0 +1,3232 @@
+[
+ {
+  "page": 34,
+  "title": "Second, Off, Arrows, Equals",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "4",
+     "6",
+     "sub",
+     "2",
+     "3"
+    ],
+    "entry": "46-23",
+    "result": "",
+    "flags": [
+     "DEG"
+    ]
+   },
+   {
+    "keys": [
+     "left",
+     "left",
+     "left",
+     "left",
+     "1",
+     "right",
+     "right",
+     "6",
+     "enter"
+    ],
+    "entry": "41-26",
+    "result": "15.",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "8",
+     "1",
+     "add",
+     "5",
+     "7",
+     "enter"
+    ],
+    "entry": "81+57",
+    "result": "138.",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "2nd",
+     "on",
+     "on"
+    ],
+    "entry": "",
+    "result": "",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "up",
+     "up",
+     "down"
+    ],
+    "entry": "81+57",
+    "result": "",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 35,
+  "title": "Reset",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "2nd",
+     "0"
+    ],
+    "entry": "RESET: _N_ Y",
+    "result": "",
+    "flags": [
+     "DEG"
+    ]
+   },
+   {
+    "keys": [
+     "right"
+    ],
+    "entry": "RESET: N _Y_",
+    "result": "",
+    "flags": [
+     "DEG"
+    ]
+   },
+   {
+    "keys": [
+     "enter"
+    ],
+    "entry": "MEM CLEARED",
+    "result": "",
+    "flags": [
+     "DEG"
+    ]
+   },
+   {
+    "keys": [
+     "clear"
+    ],
+    "entry": "",
+    "result": "",
+    "flags": [
+     "DEG"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 36,
+  "title": "Last Answer (Ans)",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "2",
+     "add",
+     "2",
+     "enter"
+    ],
+    "entry": "2+2",
+    "result": "4.",
+    "flags": [
+     "DEG"
+    ]
+   },
+   {
+    "keys": [
+     "2nd",
+     "neg",
+     "sq",
+     "enter"
+    ],
+    "entry": "Ans²",
+    "result": "16.",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 38,
+  "title": "Delete, Insert",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "4",
+     "5",
+     "6",
+     "9",
+     "add",
+     "2",
+     "8",
+     "5"
+    ],
+    "entry": "4569+285",
+    "result": "",
+    "flags": [
+     "DEG"
+    ]
+   },
+   {
+    "keys": [
+     "left",
+     "left",
+     "left",
+     "left",
+     "left",
+     "left",
+     "del"
+    ],
+    "entry": "459+285",
+    "result": "",
+    "flags": [
+     "DEG"
+    ]
+   },
+   {
+    "keys": [
+     "right",
+     "right",
+     "right",
+     "right",
+     "2nd",
+     "del",
+     "6"
+    ],
+    "entry": "459+2865",
+    "result": "",
+    "flags": [
+     "DEG"
+    ]
+   },
+   {
+    "keys": [
+     "enter"
+    ],
+    "entry": "459+2865",
+    "result": "3324.",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 39,
+  "title": "Clear",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "2",
+     "1",
+     "5",
+     "9",
+     "5"
+    ],
+    "entry": "21595",
+    "result": "",
+    "flags": [
+     "DEG"
+    ]
+   },
+   {
+    "keys": [
+     "left",
+     "left",
+     "clear"
+    ],
+    "entry": "215",
+    "result": "",
+    "flags": [
+     "DEG"
+    ]
+   },
+   {
+    "keys": [
+     "clear"
+    ],
+    "entry": "",
+    "result": "",
+    "flags": [
+     "DEG"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 41,
+  "title": "Add, Subtract, Multiply, Divide, Equals",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "2",
+     "add",
+     "5",
+     "4",
+     "sub",
+     "6",
+     "enter"
+    ],
+    "entry": "2+54-6",
+    "result": "50.",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "1",
+     "6",
+     "mul",
+     "2",
+     "1",
+     "enter"
+    ],
+    "entry": "16*21",
+    "result": "336.",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "7",
+     "8",
+     "div",
+     "2",
+     "enter"
+    ],
+    "entry": "78/2",
+    "result": "39.",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "1",
+     "2",
+     "mul",
+     "lpar",
+     "5",
+     "add",
+     "6",
+     "rpar",
+     "enter"
+    ],
+    "entry": "12*(5+6)",
+    "result": "132.",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 42,
+  "title": "Negative Numbers",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "neg",
+     "3",
+     "add",
+     "1",
+     "2",
+     "enter"
+    ],
+    "entry": "-3+12",
+    "result": "9.",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 43,
+  "title": "Percent",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "1",
+     "5"
+    ],
+    "entry": "15",
+    "result": "",
+    "flags": [
+     "DEG"
+    ]
+   },
+   {
+    "keys": [
+     "2nd",
+     "lpar",
+     "mul",
+     "8",
+     "0",
+     "enter"
+    ],
+    "entry": "15%*80",
+    "result": "12.",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 46,
+  "title": "Order of Operations (1 + 2 x 3)",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "1",
+     "add",
+     "2",
+     "mul",
+     "3",
+     "enter"
+    ],
+    "entry": "1+2*3",
+    "result": "7.",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 46,
+  "title": "Order of Operations ((1 + 2) x 3)",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "lpar",
+     "1",
+     "add",
+     "2",
+     "rpar",
+     "mul",
+     "3",
+     "enter"
+    ],
+    "entry": "(1+2)*3",
+    "result": "9.",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 48,
+  "title": "Constant",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "2nd",
+     "div"
+    ],
+    "entry": "K=",
+    "result": "",
+    "flags": [
+     "DEG"
+    ]
+   },
+   {
+    "keys": [
+     "mul",
+     "3",
+     "dot",
+     "2",
+     "5",
+     "enter"
+    ],
+    "entry": "K=*3.25",
+    "result": "",
+    "flags": [
+     "DEG",
+     "K"
+    ]
+   },
+   {
+    "keys": [
+     "clear"
+    ],
+    "entry": "",
+    "result": "",
+    "flags": [
+     "DEG",
+     "K"
+    ]
+   },
+   {
+    "keys": [
+     "1",
+     "6",
+     "enter"
+    ],
+    "entry": "16*3.25",
+    "result": "52.",
+    "flags": [
+     "DEG",
+     "K",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "1",
+     "2",
+     "enter"
+    ],
+    "entry": "12*3.25",
+    "result": "39.",
+    "flags": [
+     "DEG",
+     "K",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "1",
+     "7",
+     "enter"
+    ],
+    "entry": "17*3.25",
+    "result": "55.25",
+    "flags": [
+     "DEG",
+     "K",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "2nd",
+     "div"
+    ],
+    "entry": "",
+    "result": "",
+    "flags": [
+     "DEG"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 50,
+  "title": "Decimal, FIX",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "1",
+     "2",
+     "dot",
+     "3",
+     "4",
+     "5"
+    ],
+    "entry": "12.345",
+    "result": "",
+    "flags": [
+     "DEG"
+    ]
+   },
+   {
+    "keys": [
+     "2nd",
+     "dot"
+    ],
+    "entry": "_F_0123456789",
+    "result": "",
+    "flags": [
+     "DEG"
+    ]
+   },
+   {
+    "keys": [
+     "right",
+     "right",
+     "right"
+    ],
+    "entry": "F01_2_3456789",
+    "result": "",
+    "flags": [
+     "DEG"
+    ]
+   },
+   {
+    "keys": [
+     "enter"
+    ],
+    "entry": "12.345",
+    "result": "",
+    "flags": [
+     "FIX",
+     "DEG"
+    ]
+   },
+   {
+    "keys": [
+     "enter"
+    ],
+    "entry": "12.345",
+    "result": "12.35",
+    "flags": [
+     "FIX",
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "2nd",
+     "dot",
+     "1"
+    ],
+    "entry": "12.345",
+    "result": "12.3",
+    "flags": [
+     "FIX",
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "2nd",
+     "dot",
+     "dot"
+    ],
+    "entry": "12.345",
+    "result": "12.345",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 52,
+  "title": "Store, Memory Variable, Clear Variable",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "9",
+     "6",
+     "add",
+     "7",
+     "6",
+     "add",
+     "8",
+     "5",
+     "enter"
+    ],
+    "entry": "96+76+85",
+    "result": "257.",
+    "flags": [
+     "DEG"
+    ]
+   },
+   {
+    "keys": [
+     "div",
+     "3",
+     "enter"
+    ],
+    "entry": "Ans/3",
+    "result": "85.66666667",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "sto",
+     "enter"
+    ],
+    "entry": "Ans→A",
+    "result": "85.66666667",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "9",
+     "2",
+     "add",
+     "8",
+     "3",
+     "add",
+     "9",
+     "7",
+     "add",
+     "8",
+     "6",
+     "enter"
+    ],
+    "entry": "92+83+97+86",
+    "result": "358.",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "div",
+     "4",
+     "enter"
+    ],
+    "entry": "Ans/4",
+    "result": "89.5",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "add",
+     "memvar",
+     "enter",
+     "enter"
+    ],
+    "entry": "Ans+A",
+    "result": "175.1666667",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "div",
+     "2",
+     "enter"
+    ],
+    "entry": "Ans/2",
+    "result": "87.58333333",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 53,
+  "title": "Store, Recall",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "7",
+     "dot",
+     "9",
+     "8",
+     "div",
+     "3",
+     "enter"
+    ],
+    "entry": "7.98/3",
+    "result": "2.66",
+    "flags": [
+     "DEG"
+    ]
+   },
+   {
+    "keys": [
+     "sto",
+     "enter"
+    ],
+    "entry": "Ans→A",
+    "result": "2.66",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "9",
+     "dot",
+     "4",
+     "8",
+     "div",
+     "4",
+     "enter"
+    ],
+    "entry": "9.48/4",
+    "result": "2.37",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "sto",
+     "right",
+     "enter"
+    ],
+    "entry": "Ans→B",
+    "result": "2.37",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "2nd",
+     "sto"
+    ],
+    "entry": "_A_ B C D E",
+    "result": "2.66",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "right"
+    ],
+    "entry": "A _B_ C D E",
+    "result": "2.37",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 54,
+  "title": "Store, Recall",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "2",
+     "mul",
+     "1",
+     "3",
+     "dot",
+     "9",
+     "8",
+     "enter"
+    ],
+    "entry": "2*13.98",
+    "result": "27.96",
+    "flags": [
+     "DEG"
+    ]
+   },
+   {
+    "keys": [
+     "sto"
+    ],
+    "entry": "A B C D E",
+    "result": "27.96",
+    "unsure": true,
+    "flags": [
+     "DEG",
+     "↑",
+     "→"
+    ]
+   },
+   {
+    "keys": [
+     "enter"
+    ],
+    "entry": "Ans→A",
+    "result": "27.96",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "3",
+     "mul",
+     "7",
+     "dot",
+     "9",
+     "8",
+     "enter"
+    ],
+    "entry": "3*7.98",
+    "result": "23.94",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 55,
+  "title": "Store, Recall (Continued)",
+  "assumes": "continues from page 54 (A=27.96, last result 23.94)",
+  "steps": [
+   {
+    "keys": [
+     "sto",
+     "right",
+     "enter"
+    ],
+    "entry": "Ans→B",
+    "result": "23.94",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "6",
+     "dot",
+     "9",
+     "8",
+     "add",
+     "9",
+     "dot",
+     "9",
+     "8",
+     "enter"
+    ],
+    "entry": "6.98+9.98",
+    "result": "16.96",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "sto",
+     "right",
+     "right",
+     "enter"
+    ],
+    "entry": "Ans→C",
+    "result": "16.96",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "2nd",
+     "sto",
+     "enter",
+     "add"
+    ],
+    "entry": "27.96+",
+    "result": "",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "2nd",
+     "sto",
+     "right",
+     "enter",
+     "add"
+    ],
+    "entry": ".96+23.94+",
+    "result": "",
+    "full": "27.96+23.94+",
+    "flags": [
+     "DEG",
+     "↑",
+     "←",
+     "→"
+    ]
+   },
+   {
+    "keys": [
+     "2nd",
+     "sto",
+     "right",
+     "right",
+     "enter",
+     "enter"
+    ],
+    "entry": "27.96+23.94",
+    "result": "68.86",
+    "full": "27.96+23.94+16.96",
+    "flags": [
+     "DEG",
+     "↑",
+     "→"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 57,
+  "title": "Fractions",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "5",
+     "abc",
+     "6",
+     "add",
+     "1",
+     "abc",
+     "1",
+     "0",
+     "enter"
+    ],
+    "entry": "5⌟6+1⌟10",
+    "result": "14/15",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 58,
+  "title": "Mixed Numbers",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "4",
+     "abc",
+     "3",
+     "abc",
+     "8",
+     "add",
+     "2",
+     "abc",
+     "3",
+     "abc",
+     "4",
+     "enter"
+    ],
+    "entry": "4⌟3⌟8+2⌟3⌟4",
+    "result": "7␣1/8",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 59,
+  "title": "Mixed Number to Fraction, Fraction to Mixed Number",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "3",
+     "abc",
+     "1",
+     "abc",
+     "2"
+    ],
+    "entry": "3⌟1⌟2",
+    "result": "",
+    "flags": [
+     "DEG"
+    ]
+   },
+   {
+    "keys": [
+     "2nd",
+     "abc"
+    ],
+    "entry": "3⌟1⌟2►Ab/c◄►d/e",
+    "result": "",
+    "flags": [
+     "DEG"
+    ]
+   },
+   {
+    "keys": [
+     "enter"
+    ],
+    "entry": "3⌟1⌟2►Ab/c◄►d/e",
+    "result": "7/2",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "2nd",
+     "abc",
+     "enter"
+    ],
+    "entry": "Ans►Ab/c◄►d/e",
+    "result": "3␣1/2",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 60,
+  "title": "Fraction to Decimal",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "5",
+     "abc",
+     "3",
+     "abc",
+     "4",
+     "2nd",
+     "prb"
+    ],
+    "entry": "5⌟3⌟4►F◄►D",
+    "result": "",
+    "flags": [
+     "DEG"
+    ]
+   },
+   {
+    "keys": [
+     "enter"
+    ],
+    "entry": "5⌟3⌟4►F◄►D",
+    "result": "5.75",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 61,
+  "title": "Decimal to Fraction",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "2",
+     "dot",
+     "2",
+     "5",
+     "2nd",
+     "prb",
+     "enter"
+    ],
+    "entry": "2.25►F◄►D",
+    "result": "2␣1/4",
+    "unsure": true,
+    "flags": [
+     "DEG"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 63,
+  "title": "Circumference",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "2",
+     "mul",
+     "pi",
+     "mul",
+     "1",
+     "dot",
+     "5",
+     "enter"
+    ],
+    "entry": "2*π*1.5",
+    "result": "9.424777961",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 64,
+  "title": "Area",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "pi",
+     "mul",
+     "4",
+     "sq",
+     "enter"
+    ],
+    "entry": "π*4²",
+    "result": "50.26548246",
+    "flags": [
+     "DEG"
+    ]
+   },
+   {
+    "keys": [
+     "2nd",
+     "dot",
+     "right"
+    ],
+    "entry": "F_0_123456789",
+    "result": "",
+    "flags": [
+     "DEG"
+    ]
+   },
+   {
+    "keys": [
+     "enter"
+    ],
+    "entry": "π*4²",
+    "result": "50.",
+    "flags": [
+     "FIX",
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "2nd",
+     "dot",
+     "dot"
+    ],
+    "entry": "π*4²",
+    "result": "50.26548246",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 66,
+  "title": "Squares",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "2",
+     "7",
+     "dot",
+     "4",
+     "sq",
+     "enter"
+    ],
+    "entry": "27.4²",
+    "result": "750.76",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "2",
+     "7",
+     "dot",
+     "4",
+     "pow",
+     "2",
+     "enter"
+    ],
+    "entry": "27.4^2",
+    "result": "750.76",
+    "unsure": true,
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 67,
+  "title": "Square Roots",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "2nd",
+     "sq",
+     "3",
+     "rpar",
+     "enter"
+    ],
+    "entry": "√(3)",
+    "result": "1.732050808",
+    "flags": [
+     "DEG"
+    ]
+   },
+   {
+    "keys": [
+     "2nd",
+     "dot",
+     "right",
+     "enter"
+    ],
+    "entry": "√(3)",
+    "result": "2.",
+    "unsure": true,
+    "flags": [
+     "DEG"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 68,
+  "title": "Cubes",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "2",
+     "dot",
+     "3",
+     "pow",
+     "3",
+     "enter"
+    ],
+    "entry": "2.3^3",
+    "result": "12.167",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "2nd",
+     "prb",
+     "enter"
+    ],
+    "entry": "Ans►F◄►D",
+    "result": "12␣167/1000",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 69,
+  "title": "Powers",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "2",
+     "pow",
+     "1",
+     "0",
+     "enter"
+    ],
+    "entry": "2^10",
+    "result": "1024.",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "2",
+     "pow",
+     "1",
+     "5",
+     "enter"
+    ],
+    "entry": "2^15",
+    "result": "32768.",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 70,
+  "title": "Roots",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "3",
+     "2nd",
+     "pow",
+     "1",
+     "2",
+     "5",
+     "enter"
+    ],
+    "entry": "3ˣ√125",
+    "result": "5.",
+    "unsure": true,
+    "flags": [
+     "DEG"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 71,
+  "title": "Reciprocals",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "1",
+     "0",
+     "inv",
+     "2nd",
+     "prb",
+     "enter"
+    ],
+    "entry": "10⁻¹►F◄►D",
+    "result": "1/10",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "5",
+     "inv",
+     "2nd",
+     "prb",
+     "enter"
+    ],
+    "entry": "5⁻¹►F◄►D",
+    "result": "1/5",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "5",
+     "abc",
+     "1",
+     "abc",
+     "3",
+     "inv",
+     "enter"
+    ],
+    "entry": "5⌟1⌟3⁻¹",
+    "result": "3/16",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 73,
+  "title": "Combination (nCr)",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "4",
+     "prb",
+     "right"
+    ],
+    "entry": "nPr _nCr_ !",
+    "result": "",
+    "flags": [
+     "DEG",
+     "→"
+    ]
+   },
+   {
+    "keys": [
+     "2",
+     "enter"
+    ],
+    "entry": "4 nCr 2",
+    "result": "6.",
+    "unsure": true,
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 74,
+  "title": "Permutation (nPr)",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "4",
+     "prb"
+    ],
+    "entry": "_nPr_ nCr !",
+    "result": "",
+    "flags": [
+     "DEG",
+     "→"
+    ]
+   },
+   {
+    "keys": [
+     "2",
+     "enter"
+    ],
+    "entry": "4 nPr 2",
+    "result": "12.",
+    "unsure": true,
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 75,
+  "title": "Factorial (!)",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "4",
+     "prb",
+     "right",
+     "right"
+    ],
+    "entry": "nPr nCr _!_",
+    "result": "",
+    "flags": [
+     "DEG",
+     "→"
+    ]
+   },
+   {
+    "keys": [
+     "enter",
+     "enter"
+    ],
+    "entry": "4!",
+    "result": "24.",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 76,
+  "title": "Random (RAND)",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "prb",
+     "right",
+     "right",
+     "right"
+    ],
+    "entry": "_RAND_ RANDI",
+    "result": "",
+    "flags": [
+     "DEG",
+     "←"
+    ]
+   },
+   {
+    "keys": [
+     "enter",
+     "enter"
+    ],
+    "entry": "RAND",
+    "result": "0.839588694",
+    "random": true,
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "enter",
+     "enter"
+    ],
+    "entry": "RAND",
+    "result": "0.482688185",
+    "random": true,
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 77,
+  "title": "Random (RAND) with seed",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "1",
+     "sto",
+     "left"
+    ],
+    "entry": "_rand_",
+    "result": "1083958869.",
+    "unsure": true,
+    "flags": [
+     "DEG",
+     "←"
+    ]
+   },
+   {
+    "keys": [
+     "enter",
+     "enter"
+    ],
+    "entry": "1→rand",
+    "result": "1.",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "prb",
+     "right",
+     "right",
+     "right",
+     "enter",
+     "enter"
+    ],
+    "entry": "RAND",
+    "result": "0.000018633",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "enter"
+    ],
+    "entry": "RAND",
+    "result": "0.745579721",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 78,
+  "title": "Random Integer (RANDI)",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "prb",
+     "left"
+    ],
+    "entry": "RAND _RANDI_",
+    "result": "",
+    "flags": [
+     "DEG",
+     "←"
+    ]
+   },
+   {
+    "keys": [
+     "enter",
+     "2",
+     "2nd",
+     "rpar",
+     "1",
+     "0",
+     "rpar"
+    ],
+    "entry": "ANDI(2,10)",
+    "result": "",
+    "full": "RANDI(2,10)",
+    "flags": [
+     "DEG",
+     "↑",
+     "←"
+    ]
+   },
+   {
+    "keys": [
+     "enter"
+    ],
+    "entry": "RANDI(2,10)",
+    "result": "3.",
+    "random": true,
+    "flags": [
+     "DEG",
+     "↑",
+     "→"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 80,
+  "title": "Entering 1-VAR Stat Data",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "2nd",
+     "data"
+    ],
+    "entry": "_1-VAR_ 2-VAR",
+    "result": "",
+    "flags": [
+     "DEG",
+     "→"
+    ]
+   },
+   {
+    "keys": [
+     "enter",
+     "data"
+    ],
+    "entry": "X₁=",
+    "result": "",
+    "flags": [
+     "STAT",
+     "DEG",
+     "↑",
+     "↓"
+    ]
+   },
+   {
+    "keys": [
+     "8",
+     "5"
+    ],
+    "entry": "X₁=85",
+    "result": "",
+    "flags": [
+     "STAT",
+     "DEG",
+     "↑",
+     "↓"
+    ]
+   },
+   {
+    "keys": [
+     "down"
+    ],
+    "entry": "FRQ=1",
+    "result": "",
+    "flags": [
+     "STAT",
+     "DEG",
+     "↑",
+     "↓"
+    ]
+   },
+   {
+    "keys": [
+     "2"
+    ],
+    "entry": "FRQ=2",
+    "result": "",
+    "flags": [
+     "STAT",
+     "DEG",
+     "↑",
+     "↓"
+    ]
+   },
+   {
+    "keys": [
+     "down",
+     "9",
+     "7"
+    ],
+    "entry": "X₂=97",
+    "result": "",
+    "flags": [
+     "STAT",
+     "DEG",
+     "↑",
+     "↓"
+    ]
+   },
+   {
+    "keys": [
+     "down",
+     "down",
+     "5",
+     "3"
+    ],
+    "entry": "X₃=53",
+    "result": "",
+    "flags": [
+     "STAT",
+     "DEG",
+     "↑",
+     "↓"
+    ]
+   },
+   {
+    "keys": [
+     "down",
+     "down",
+     "7",
+     "7",
+     "enter"
+    ],
+    "entry": "X₄=77",
+    "result": "77.",
+    "flags": [
+     "STAT",
+     "DEG",
+     "↑",
+     "↓"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 81,
+  "title": "Viewing the Data (Cont.)",
+  "assumes": "continues from page 80 (1-VAR data 85 x2, 97, 53, 77)",
+  "steps": [
+   {
+    "keys": [
+     "statvar"
+    ],
+    "entry": "_n_ x̄ Sx σx",
+    "result": "5.",
+    "flags": [
+     "STAT",
+     "DEG",
+     "→"
+    ]
+   },
+   {
+    "keys": [
+     "right"
+    ],
+    "entry": "n _x̄_ Sx σx",
+    "result": "79.4",
+    "flags": [
+     "STAT",
+     "DEG",
+     "→"
+    ]
+   },
+   {
+    "keys": [
+     "right"
+    ],
+    "entry": "n x̄ _Sx_ σx",
+    "result": "16.39512123",
+    "flags": [
+     "STAT",
+     "DEG",
+     "→"
+    ]
+   },
+   {
+    "keys": [
+     "right"
+    ],
+    "entry": "n x̄ Sx _σx_",
+    "result": "14.66424222",
+    "flags": [
+     "STAT",
+     "DEG",
+     "→"
+    ]
+   },
+   {
+    "keys": [
+     "right"
+    ],
+    "entry": "_Σx_ Σx²",
+    "result": "397.",
+    "flags": [
+     "STAT",
+     "DEG",
+     "←"
+    ]
+   },
+   {
+    "keys": [
+     "right"
+    ],
+    "entry": "Σx _Σx²_",
+    "result": "32597.",
+    "flags": [
+     "STAT",
+     "DEG",
+     "←"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 82,
+  "title": "Removing Data Points (Cont.)",
+  "assumes": "continues from page 81",
+  "steps": [
+   {
+    "keys": [
+     "data"
+    ],
+    "entry": "X₁=85",
+    "result": "",
+    "flags": [
+     "STAT",
+     "DEG",
+     "↑",
+     "↓"
+    ]
+   },
+   {
+    "keys": [
+     "down",
+     "down",
+     "down",
+     "down"
+    ],
+    "entry": "X₃=53",
+    "result": "",
+    "flags": [
+     "STAT",
+     "DEG",
+     "↑",
+     "↓"
+    ]
+   },
+   {
+    "keys": [
+     "down",
+     "0",
+     "enter"
+    ],
+    "entry": "FRQ=0",
+    "result": "0.",
+    "flags": [
+     "STAT",
+     "DEG",
+     "↑",
+     "↓"
+    ]
+   },
+   {
+    "keys": [
+     "statvar",
+     "right"
+    ],
+    "entry": "n _x̄_ Sx σx",
+    "result": "86.",
+    "flags": [
+     "STAT",
+     "DEG"
+    ]
+   },
+   {
+    "keys": [
+     "2nd",
+     "statvar"
+    ],
+    "entry": "EXIT ST: _Y_ N",
+    "result": "",
+    "flags": [
+     "STAT",
+     "DEG"
+    ]
+   },
+   {
+    "keys": [
+     "enter"
+    ],
+    "entry": "",
+    "result": "",
+    "flags": [
+     "DEG"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 83,
+  "title": "Entering 2-VAR Stat Data",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "2nd",
+     "data",
+     "right"
+    ],
+    "entry": "1-VAR _2-VAR_",
+    "result": "",
+    "flags": [
+     "DEG",
+     "→"
+    ]
+   },
+   {
+    "keys": [
+     "enter",
+     "data"
+    ],
+    "entry": "X₁=",
+    "result": "",
+    "flags": [
+     "STAT",
+     "DEG",
+     "↑",
+     "↓"
+    ]
+   },
+   {
+    "keys": [
+     "5",
+     "8"
+    ],
+    "entry": "X₁=58",
+    "result": "",
+    "flags": [
+     "STAT",
+     "DEG",
+     "↑",
+     "↓"
+    ]
+   },
+   {
+    "keys": [
+     "down",
+     "3",
+     "5"
+    ],
+    "entry": "Y₁=35",
+    "result": "",
+    "flags": [
+     "STAT",
+     "DEG",
+     "↑",
+     "↓"
+    ]
+   },
+   {
+    "keys": [
+     "down",
+     "4",
+     "7"
+    ],
+    "entry": "X₂=47",
+    "result": "",
+    "flags": [
+     "STAT",
+     "DEG",
+     "↑",
+     "↓"
+    ]
+   },
+   {
+    "keys": [
+     "down",
+     "2",
+     "8"
+    ],
+    "entry": "Y₂=28",
+    "result": "",
+    "flags": [
+     "STAT",
+     "DEG",
+     "↑",
+     "↓"
+    ]
+   },
+   {
+    "keys": [
+     "enter"
+    ],
+    "entry": "Y₂=28",
+    "result": "28.",
+    "flags": [
+     "STAT",
+     "DEG",
+     "↑",
+     "↓"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 84,
+  "title": "Viewing the Data (Cont.)",
+  "assumes": "continues from page 83 (2-VAR data (58,35), (47,28))",
+  "steps": [
+   {
+    "keys": [
+     "statvar",
+     "left"
+    ],
+    "entry": "x′ _y′_",
+    "result": "",
+    "flags": [
+     "STAT",
+     "DEG",
+     "←"
+    ]
+   },
+   {
+    "keys": [
+     "enter",
+     "3",
+     "2",
+     "rpar",
+     "enter"
+    ],
+    "entry": "y′(32)",
+    "result": "18.45454545",
+    "flags": [
+     "STAT",
+     "DEG"
+    ]
+   },
+   {
+    "keys": [
+     "2nd",
+     "statvar"
+    ],
+    "entry": "EXIT ST: _Y_ N",
+    "result": "",
+    "flags": [
+     "STAT",
+     "DEG"
+    ]
+   },
+   {
+    "keys": [
+     "enter"
+    ],
+    "entry": "",
+    "result": "",
+    "flags": [
+     "DEG"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 86,
+  "title": "Tangent",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "7",
+     "8",
+     "div",
+     "tan",
+     "2",
+     "7",
+     "rpar",
+     "enter"
+    ],
+    "entry": "78/tan(27)",
+    "result": "153.0836194",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "2nd",
+     "dot",
+     "right"
+    ],
+    "entry": "F_0_123456789",
+    "result": "",
+    "flags": [
+     "DEG"
+    ]
+   },
+   {
+    "keys": [
+     "enter"
+    ],
+    "entry": "78/tan(27)",
+    "result": "153.",
+    "flags": [
+     "FIX",
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "2nd",
+     "dot",
+     "dot"
+    ],
+    "entry": "78/tan(27)",
+    "result": "153.0836194",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 87,
+  "title": "Inverse Tangent",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "2nd",
+     "tan",
+     "6",
+     "0",
+     "0",
+     "div",
+     "2",
+     "5",
+     "0",
+     "0",
+     "rpar",
+     "enter"
+    ],
+    "entry": "tan⁻¹(600/25",
+    "result": "13.49573328",
+    "full": "tan⁻¹(600/2500)",
+    "flags": [
+     "DEG",
+     "→"
+    ]
+   },
+   {
+    "keys": [
+     "2nd",
+     "dot",
+     "right",
+     "right"
+    ],
+    "entry": "F0_1_23456789",
+    "result": "",
+    "flags": [
+     "DEG"
+    ]
+   },
+   {
+    "keys": [
+     "enter"
+    ],
+    "entry": "tan⁻¹(600/25",
+    "result": "13.5",
+    "full": "tan⁻¹(600/2500)",
+    "flags": [
+     "FIX",
+     "DEG",
+     "→",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "2nd",
+     "dot",
+     "dot"
+    ],
+    "entry": "tan⁻¹(600/25",
+    "result": "13.49573328",
+    "full": "tan⁻¹(600/2500)",
+    "flags": [
+     "DEG",
+     "→",
+     "↑"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 88,
+  "title": "Cosine",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "5",
+     "mul",
+     "cos",
+     "7",
+     "5",
+     "rpar",
+     "enter"
+    ],
+    "entry": "5*cos(75)",
+    "result": "1.294095226",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "2nd",
+     "dot",
+     "right"
+    ],
+    "entry": "F_0_123456789",
+    "result": "",
+    "unsure": true,
+    "flags": [
+     "FIX",
+     "DEG"
+    ]
+   },
+   {
+    "keys": [
+     "enter"
+    ],
+    "entry": "5*cos(75)",
+    "result": "1.",
+    "flags": [
+     "FIX",
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "2nd",
+     "dot",
+     "dot"
+    ],
+    "entry": "5*cos(75)",
+    "result": "1.294095226",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 89,
+  "title": "Inverse Cosine",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "2nd",
+     "cos",
+     "4",
+     "5",
+     "3",
+     "div",
+     "5",
+     "0",
+     "0",
+     "rpar",
+     "enter"
+    ],
+    "entry": "cos⁻¹(453/50",
+    "result": "25.04169519",
+    "full": "cos⁻¹(453/500)",
+    "flags": [
+     "DEG",
+     "→"
+    ]
+   },
+   {
+    "keys": [
+     "2nd",
+     "dot",
+     "right",
+     "right"
+    ],
+    "entry": "F0_1_23456789",
+    "result": "",
+    "flags": [
+     "DEG"
+    ]
+   },
+   {
+    "keys": [
+     "enter"
+    ],
+    "entry": "cos⁻¹(453/50",
+    "result": "25.0",
+    "full": "cos⁻¹(453/500)",
+    "flags": [
+     "FIX",
+     "DEG",
+     "→",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "2nd",
+     "dot",
+     "dot"
+    ],
+    "entry": "cos⁻¹(453/50",
+    "result": "25.04169519",
+    "full": "cos⁻¹(453/500)",
+    "flags": [
+     "DEG",
+     "→",
+     "↑"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 90,
+  "title": "Sine",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "1",
+     "dot",
+     "5",
+     "div",
+     "sin",
+     "1",
+     "2",
+     "rpar",
+     "enter"
+    ],
+    "entry": "1.5/sin(12)",
+    "result": "7.214601517",
+    "flags": [
+     "DEG",
+     "→",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "2nd",
+     "dot",
+     "right"
+    ],
+    "entry": "F_0_123456789",
+    "result": "",
+    "flags": [
+     "DEG"
+    ]
+   },
+   {
+    "keys": [
+     "enter"
+    ],
+    "entry": "1.5/sin(12)",
+    "result": "7.",
+    "flags": [
+     "FIX",
+     "DEG",
+     "→",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "2nd",
+     "dot",
+     "dot"
+    ],
+    "entry": "1.5/sin(12)",
+    "result": "7.214601517",
+    "flags": [
+     "DEG",
+     "→",
+     "↑"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 91,
+  "title": "Inverse Sine",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "2nd",
+     "sin",
+     "1",
+     "3",
+     "div",
+     "2",
+     "0",
+     "rpar",
+     "enter"
+    ],
+    "entry": "sin⁻¹(13/20)",
+    "result": "40.54160187",
+    "flags": [
+     "DEG",
+     "→",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "2nd",
+     "dot",
+     "right",
+     "right"
+    ],
+    "entry": "F0_1_23456789",
+    "result": "",
+    "flags": [
+     "DEG"
+    ]
+   },
+   {
+    "keys": [
+     "enter"
+    ],
+    "entry": "sin⁻¹(13/20)",
+    "result": "40.5",
+    "flags": [
+     "FIX",
+     "DEG",
+     "→",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "2nd",
+     "dot",
+     "dot"
+    ],
+    "entry": "sin⁻¹(13/20)",
+    "result": "40.54160187",
+    "flags": [
+     "DEG",
+     "→",
+     "↑"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 93,
+  "title": "Engineering, Scientific, Floating Decimal",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "1",
+     "2",
+     "5",
+     "4",
+     "3",
+     "2nd",
+     "drg",
+     "right"
+    ],
+    "entry": "FLO _SCI_ ENG",
+    "result": "",
+    "flags": [
+     "DEG"
+    ]
+   },
+   {
+    "keys": [
+     "enter",
+     "enter"
+    ],
+    "entry": "12543",
+    "result": "1.2543x10^04",
+    "flags": [
+     "SCI",
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "2nd",
+     "drg",
+     "right"
+    ],
+    "entry": "FLO SCI _ENG_",
+    "result": "",
+    "flags": [
+     "SCI",
+     "DEG"
+    ]
+   },
+   {
+    "keys": [
+     "enter"
+    ],
+    "entry": "12543",
+    "result": "12.543x10^03",
+    "flags": [
+     "ENG",
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "2nd",
+     "drg",
+     "right"
+    ],
+    "entry": "_FLO_ SCI ENG",
+    "result": "",
+    "flags": [
+     "ENG",
+     "DEG"
+    ]
+   },
+   {
+    "keys": [
+     "enter"
+    ],
+    "entry": "12543",
+    "result": "12543.",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 94,
+  "title": "Exponent",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "7",
+     "dot",
+     "7",
+     "8",
+     "3",
+     "2nd",
+     "inv",
+     "8",
+     "sub",
+     "1",
+     "dot",
+     "4",
+     "9",
+     "6",
+     "2nd",
+     "inv",
+     "8",
+     "enter"
+    ],
+    "entry": "7.783E8-1.4",
+    "result": "628700000.",
+    "full": "7.783E8-1.496E8",
+    "flags": [
+     "DEG",
+     "→",
+     "↑"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 96,
+  "title": "Common Logarithm, Natural Logarithm",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "log",
+     "2",
+     "3",
+     "rpar",
+     "enter"
+    ],
+    "entry": "log(23)",
+    "result": "1.361727836",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "2nd",
+     "dot"
+    ],
+    "entry": "_F_0123456789",
+    "result": "",
+    "flags": [
+     "DEG"
+    ]
+   },
+   {
+    "keys": [
+     "4"
+    ],
+    "entry": "log(23)",
+    "result": "1.3617",
+    "flags": [
+     "FIX",
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "ln",
+     "2",
+     "3",
+     "rpar",
+     "enter"
+    ],
+    "entry": "ln(23)",
+    "result": "3.1355",
+    "flags": [
+     "FIX",
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "2nd",
+     "dot",
+     "dot"
+    ],
+    "entry": "ln(23)",
+    "result": "3.135494216",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 97,
+  "title": "Common Antilogarithm, Natural Antilogarithm",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "2nd",
+     "log",
+     "3",
+     "dot",
+     "9",
+     "8",
+     "2",
+     "4",
+     "rpar",
+     "enter"
+    ],
+    "entry": "10^(3.9824)",
+    "result": "9602.846792",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "2nd",
+     "dot"
+    ],
+    "entry": "_F_0123456789",
+    "result": "",
+    "flags": [
+     "DEG"
+    ]
+   },
+   {
+    "keys": [
+     "4"
+    ],
+    "entry": "10^(3.9824)",
+    "result": "9602.8468",
+    "flags": [
+     "FIX",
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "2nd",
+     "ln",
+     "3",
+     "dot",
+     "9",
+     "8",
+     "2",
+     "4",
+     "rpar",
+     "enter"
+    ],
+    "entry": "e^(3.9824)",
+    "result": "53.6456",
+    "flags": [
+     "FIX",
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "2nd",
+     "dot",
+     "dot"
+    ],
+    "entry": "e^(3.9824)",
+    "result": "53.64562936",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 99,
+  "title": "Degrees, Minutes, and Seconds to Decimal",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "2",
+     "dms"
+    ],
+    "entry": "_°_ ′ ″ r g",
+    "result": "",
+    "flags": [
+     "DEG",
+     "→"
+    ]
+   },
+   {
+    "keys": [
+     "enter"
+    ],
+    "entry": "2°",
+    "result": "",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "5",
+     "dms",
+     "right"
+    ],
+    "entry": "° _′_ ″ r g",
+    "result": "",
+    "flags": [
+     "DEG",
+     "→"
+    ]
+   },
+   {
+    "keys": [
+     "enter",
+     "add",
+     "1",
+     "dms",
+     "enter"
+    ],
+    "entry": "2°5′+1°",
+    "result": "",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "4",
+     "6",
+     "dms",
+     "right",
+     "enter",
+     "enter"
+    ],
+    "entry": "2°5′+1°46′",
+    "result": "3.85",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "dms",
+     "left"
+    ],
+    "entry": "_►DMS_",
+    "result": "",
+    "flags": [
+     "DEG",
+     "←"
+    ]
+   },
+   {
+    "keys": [
+     "enter",
+     "enter"
+    ],
+    "entry": "Ans►DMS",
+    "result": "3°51′0″",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 100,
+  "title": "Fraction to Degrees, Minutes, and Seconds",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "2",
+     "abc",
+     "3"
+    ],
+    "entry": "2⌟3",
+    "result": "",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "dms",
+     "left"
+    ],
+    "entry": "_►DMS_",
+    "result": "",
+    "flags": [
+     "DEG",
+     "←"
+    ]
+   },
+   {
+    "keys": [
+     "enter",
+     "enter"
+    ],
+    "entry": "2⌟3►DMS",
+    "result": "0°40′0″",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 101,
+  "title": "Degrees, Radians, Gradients",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "sin",
+     "3",
+     "0",
+     "rpar",
+     "enter"
+    ],
+    "entry": "sin(30)",
+    "result": "0.5",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "drg",
+     "right"
+    ],
+    "entry": "DEG _RAD_ GRD",
+    "result": "",
+    "flags": [
+     "DEG"
+    ]
+   },
+   {
+    "keys": [
+     "enter",
+     "enter"
+    ],
+    "entry": "sin(30)",
+    "result": "-0.988031624",
+    "flags": [
+     "RAD",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "drg",
+     "right"
+    ],
+    "entry": "DEG RAD _GRD_",
+    "result": "",
+    "flags": [
+     "RAD"
+    ]
+   },
+   {
+    "keys": [
+     "enter",
+     "enter"
+    ],
+    "entry": "sin(30)",
+    "result": "0.4539905",
+    "flags": [
+     "GRAD",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "drg",
+     "right",
+     "enter",
+     "enter"
+    ],
+    "entry": "sin(30)",
+    "result": "0.5",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 103,
+  "title": "Polar to Rectangular",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "2nd",
+     "dms",
+     "right",
+     "right"
+    ],
+    "entry": "_P►Rx_ P►Ry",
+    "result": "",
+    "flags": [
+     "DEG",
+     "←"
+    ]
+   },
+   {
+    "keys": [
+     "enter",
+     "7",
+     "2nd",
+     "rpar",
+     "3",
+     "0",
+     "rpar",
+     "enter"
+    ],
+    "entry": "P►Rx(7,30)",
+    "result": "6.062177826",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "2nd",
+     "dms",
+     "left"
+    ],
+    "entry": "P►Rx _P►Ry_",
+    "result": "",
+    "flags": [
+     "DEG",
+     "←"
+    ]
+   },
+   {
+    "keys": [
+     "enter",
+     "7",
+     "2nd",
+     "rpar",
+     "3",
+     "0",
+     "rpar",
+     "enter"
+    ],
+    "entry": "P►Ry(7,30)",
+    "result": "3.5",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   }
+  ]
+ },
+ {
+  "page": 105,
+  "title": "Sine, Cosine, Tangent (hyperbolic)",
+  "assumes": "default settings",
+  "steps": [
+   {
+    "keys": [
+     "2nd",
+     "pi",
+     "sin",
+     "5",
+     "rpar",
+     "enter"
+    ],
+    "entry": "sinh(5)",
+    "result": "74.20321058",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "2nd",
+     "pi",
+     "cos",
+     "5",
+     "rpar",
+     "enter"
+    ],
+    "entry": "cosh(5)",
+    "result": "74.20994852",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   },
+   {
+    "keys": [
+     "2nd",
+     "pi",
+     "tan",
+     "5",
+     "rpar",
+     "enter"
+    ],
+    "entry": "tanh(5)",
+    "result": "0.999909204",
+    "flags": [
+     "DEG",
+     "↑"
+    ]
+   }
+  ]
+ }
+]
