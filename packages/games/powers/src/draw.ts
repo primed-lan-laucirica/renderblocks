@@ -75,18 +75,30 @@ export interface Chunk extends Dims {
   sub: number
   /** How strongly those are ruled, 0 to 1 (they also fade as they get too small to see). */
   subShow: number
+  /** A big one drawn without edges of its own: a thin layer in a pile of them, where each one's edges would hide the top and side of the one behind. */
+  plain?: boolean
 }
 
 type Pt = [number, number]
 /** Where a point shows: each layer back is a little to the right and up. */
 const at = (x: number, y: number, z: number): Pt => [x + z * LAYER, y + z * LAYER]
 
+/** A colour lighter (k over 1) or darker. Remembered: the same few are asked for on every frame. */
+const shades = new Map<string, string>()
 function shade(hex: string, k: number): string {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex)
-  if (!m) return hex
-  const v = parseInt(m[1], 16)
-  const ch = (x: number) => Math.max(0, Math.min(255, Math.round(k > 1 ? x + (255 - x) * (k - 1) : x * k)))
-  return `#${((ch((v >> 16) & 255) << 16) | (ch((v >> 8) & 255) << 8) | ch(v & 255)).toString(16).padStart(6, '0')}`
+  const key = `${hex}|${k}`
+  let out = shades.get(key)
+  if (out === undefined) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(hex)
+    if (!m) out = hex
+    else {
+      const v = parseInt(m[1], 16)
+      const ch = (x: number) => Math.max(0, Math.min(255, Math.round(k > 1 ? x + (255 - x) * (k - 1) : x * k)))
+      out = `#${((ch((v >> 16) & 255) << 16) | (ch((v >> 8) & 255) << 8) | ch(v & 255)).toString(16).padStart(6, '0')}`
+    }
+    shades.set(key, out)
+  }
+  return out
 }
 const TOP = 1.22
 const SIDE = 0.78
@@ -97,8 +109,83 @@ function quad(ctx: CanvasRenderingContext2D, p: Pt[]) {
   ctx.closePath()
 }
 
-/** A face with more blocks than this is one colour, ruled into its blocks. */
+/** A face with more blocks than this is painted in bands of colour, ruled into its blocks. */
 const BLOCK_BY_BLOCK = 450
+
+/** Part of a face that is one colour: `span` lines of blocks from `line`, each from block `a` up to (not including) `b`. */
+export interface Patch {
+  line: number
+  span: number
+  a: number
+  b: number
+  fill: string
+}
+
+/**
+ * The colours of a face of `lines` lines of `count` blocks, as patches of one
+ * colour. A number's colours come in bands along the way its blocks are
+ * counted, so a stretch of a line whose two ends are one colour is taken as
+ * all that colour, and the changes are found by halving. Lines that come out
+ * the same are one patch.
+ */
+function patches(lines: number, count: number, fillAt: (line: number, i: number) => string): Patch[] {
+  const out: Patch[] = []
+  let open: Patch[] = []
+  let key = ''
+  for (let line = 0; line < lines; line++) {
+    const row: Patch[] = []
+    const add = (a: number, b: number, fill: string) => {
+      const last = row[row.length - 1]
+      if (last && last.fill === fill) last.b = b
+      else row.push({ line, span: 1, a, b, fill })
+    }
+    // (Both ends are counted in: the middle block is added by both halves, and joins up.)
+    const split = (a: number, b: number, fa: string, fb: string) => {
+      if (fa === fb) return add(a, b + 1, fa)
+      if (b - a === 1) {
+        add(a, b, fa)
+        return add(b, b + 1, fb)
+      }
+      const m = (a + b) >> 1
+      const fm = fillAt(line, m)
+      split(a, m, fa, fm)
+      split(m, b, fm, fb)
+    }
+    split(0, count - 1, fillAt(line, 0), fillAt(line, count - 1))
+    const k = row.map((r) => `${r.a}:${r.b}:${r.fill}`).join(' ')
+    if (k === key) for (const r of open) r.span++
+    else {
+      out.push(...row)
+      open = row
+      key = k
+    }
+  }
+  return out
+}
+
+/** A big chunk's three faces in patches of colour. The front is lines of rows, across; the side, rows, going back; the top, layers, across. */
+export interface Faces {
+  front: Patch[]
+  side: Patch[]
+  top: Patch[]
+}
+const faces = new WeakMap<Painter, Map<string, Faces>>()
+export function facesOf(c: Pick<Chunk, 'cols' | 'rows' | 'deep' | 'paint' | 'fine'>): Faces {
+  const { cols, rows, deep, paint, fine: q } = c
+  let mine = faces.get(paint)
+  if (!mine) faces.set(paint, (mine = new Map()))
+  const key = `${cols} ${rows} ${deep} ${q}`
+  let f = mine.get(key)
+  if (!f) {
+    f = {
+      front: patches(rows, cols, (row, col) => paint(col * q, row * q, 0).fill),
+      side: patches(rows, deep, (row, layer) => paint(cols * q - 1, row * q, layer * q).fill),
+      top: patches(deep, cols, (layer, col) => paint(col * q, rows * q - 1, layer * q).fill),
+    }
+    mine.set(key, f)
+  }
+  return f
+}
 /** No more ruled lines than this across a face. */
 const MOST_LINES = 420
 
@@ -154,17 +241,24 @@ export function drawChunk(ctx: CanvasRenderingContext2D, c: Chunk, px: number) {
       ctx.stroke()
     }
   } else {
-    // A big one: each face in its colour, ruled into blocks while they are big enough to see.
+    // A big one: each face in its bands of colour (as the Designer paints a big number), ruled into blocks while they are big enough to see.
     const p = c.paint(0, 0, 0)
     const [fx, fy] = at(x, y, z)
-    quad(ctx, top(0, 0, cols, deep))
-    ctx.fillStyle = shade(p.fill, TOP)
-    ctx.fill()
-    quad(ctx, side(0, 0, rows, deep))
-    ctx.fillStyle = shade(p.fill, SIDE)
-    ctx.fill()
-    ctx.fillStyle = p.fill
-    ctx.fillRect(fx, fy, cols, rows)
+    const f = facesOf(c)
+    for (const t of f.top) {
+      quad(ctx, top(t.a, t.line, t.b - t.a, t.span))
+      ctx.fillStyle = shade(t.fill, TOP)
+      ctx.fill()
+    }
+    for (const t of f.side) {
+      quad(ctx, side(t.line, t.a, t.span, t.b - t.a))
+      ctx.fillStyle = shade(t.fill, SIDE)
+      ctx.fill()
+    }
+    for (const t of f.front) {
+      ctx.fillStyle = t.fill
+      ctx.fillRect(fx + t.a, fy + t.line, t.b - t.a, t.span)
+    }
     if (px >= 4 && cols + rows + deep <= MOST_LINES) {
       rule(ctx, c, 1)
       ctx.lineWidth = 1.2 / px
@@ -172,14 +266,16 @@ export function drawChunk(ctx: CanvasRenderingContext2D, c: Chunk, px: number) {
       ctx.stroke()
     }
     // Its own edges, so the three faces read apart at any size (and a pale one, a thousand's white, still shows).
-    ctx.beginPath()
-    for (const q of [top(0, 0, cols, deep), side(0, 0, rows, deep), [at(x, y, z), at(x + cols, y, z), at(x + cols, y + rows, z), at(x, y + rows, z)] as Pt[]]) {
-      q.forEach(([qx, qy], i) => (i ? ctx.lineTo(qx, qy) : ctx.moveTo(qx, qy)))
-      ctx.closePath()
+    if (!c.plain) {
+      ctx.beginPath()
+      for (const q of [top(0, 0, cols, deep), side(0, 0, rows, deep), [at(x, y, z), at(x + cols, y, z), at(x + cols, y + rows, z), at(x, y + rows, z)] as Pt[]]) {
+        q.forEach(([qx, qy], i) => (i ? ctx.lineTo(qx, qy) : ctx.moveTo(qx, qy)))
+        ctx.closePath()
+      }
+      ctx.lineWidth = 1.5 / px
+      ctx.strokeStyle = p.edge ?? 'rgba(0,0,0,0.35)'
+      ctx.stroke()
     }
-    ctx.lineWidth = 1.5 / px
-    ctx.strokeStyle = p.edge ?? 'rgba(0,0,0,0.35)'
-    ctx.stroke()
   }
   // The smaller blocks each block is a cube of.
   const small = px / (c.sub || 1)
@@ -318,9 +414,11 @@ export function drawPhase(ctx: CanvasRenderingContext2D, phase: Phase, t: number
   // The ones that have landed, and the one on its way (those still to come are inside it).
   const count = Math.min(n - 1, Math.ceil(s - 1e-6))
   const chunks: Chunk[] = []
+  // (Layers too thin to take an edge each: only the front one has its edges.)
+  const thin = phase.axis === 'deep' && d.deep * LAYER * px < 4
   for (let i = 0; i <= count; i++) {
     const off = Math.min(i, s)
-    chunks.push({ x: phase.axis === 'cols' ? off * d.cols : 0, y: phase.axis === 'rows' ? off * d.rows : 0, z: phase.axis === 'deep' ? off * d.deep : 0, ...d, ...paint, sub: one.n, subShow: sub })
+    chunks.push({ x: phase.axis === 'cols' ? off * d.cols : 0, y: phase.axis === 'rows' ? off * d.rows : 0, z: phase.axis === 'deep' ? off * d.deep : 0, ...d, ...paint, sub: one.n, subShow: sub, plain: thin && i > 0 })
   }
   // Back to front: the layers from the back, and the rest in the order they stand.
   if (phase.axis === 'deep') chunks.reverse()
@@ -328,13 +426,15 @@ export function drawPhase(ctx: CanvasRenderingContext2D, phase: Phase, t: number
   features(ctx, one, lookFor)
 }
 
+const WHITE: Paint = { fill: '#ffffff', edge: '#ffffff' }
+const whitewash: Painter = () => WHITE
+
 /** A flash of white over a shape (it has just become its new number), `a` strong. */
 export function drawFlash(ctx: CanvasRenderingContext2D, s: State, px: number, a: number) {
   if (a <= 0) return
-  const white: Paint = { fill: '#ffffff', edge: '#ffffff' }
   ctx.save()
   ctx.globalAlpha *= a
-  drawChunk(ctx, { ...chunkOf(s, 0), paint: () => white, fine: 1 }, px)
+  drawChunk(ctx, { ...chunkOf(s, 0), paint: whitewash, fine: 1 }, px)
   ctx.restore()
 }
 

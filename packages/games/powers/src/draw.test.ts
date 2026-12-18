@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { colourOf } from '@renderblocks/designer/shapes'
-import { chunkOf, frameOf, painterOf, standing } from './draw'
+import { chunkOf, facesOf, frameOf, painterOf, standing } from './draw'
 import { start, stepOf, times, type State } from './rules'
 
 const go = (s: State, op: '×' | '÷', k = 1): State => {
@@ -41,6 +41,25 @@ describe('colours', () => {
       expect(block.fine).toBe(n)
       for (let row = 0; row < n; row++) for (let layer = 0; layer < n; layer++) for (let col = 0; col < n; col++) expect(block.paint(col, row, layer)).toEqual(cube.paint(col, row, layer))
     }
+  })
+
+  it('a face too big to paint block by block keeps its bands: 484 is four hundreds, eight tens and four', () => {
+    const s = go(start(22), '×', 2)
+    const { front } = facesOf(chunkOf(s))
+    // Every block of the face is in exactly one patch, and is the colour the Designer gives it.
+    const seen = new Map<number, string>()
+    for (const p of front) for (let row = p.line; row < p.line + p.span; row++) for (let col = p.a; col < p.b; col++) {
+      expect(seen.has(row * 22 + col)).toBe(false)
+      seen.set(row * 22 + col, p.fill)
+    }
+    expect(seen.size).toBe(484)
+    for (const [i, fill] of seen) expect(fill).toBe(colourOf(484n, BigInt(i)).fill)
+    // (The hundreds and the four units are both Four's green; the tens are pale.)
+    expect(new Set(front.map((p) => p.fill))).toEqual(new Set([colourOf(484n, 0n).fill, colourOf(484n, 400n).fill, colourOf(484n, 480n).fill]))
+    expect(colourOf(484n, 400n).fill).not.toBe(colourOf(484n, 0n).fill)
+    // A million is one colour, and so one patch a face.
+    const million = facesOf(chunkOf(go(start(100), '×', 3)))
+    expect([million.front.length, million.side.length, million.top.length]).toEqual([1, 1, 1])
   })
 
   it('below one, every piece is One’s colour', () => {

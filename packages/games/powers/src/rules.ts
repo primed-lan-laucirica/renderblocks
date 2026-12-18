@@ -45,7 +45,6 @@ export interface Value {
 }
 
 export const power = (n: number, e: number): Value => (e >= 0 ? { num: BigInt(n) ** BigInt(e), den: 1n } : { num: 1n, den: BigInt(n) ** BigInt(-e) })
-export const same = (a: Value, b: Value) => a.num === b.num && a.den === b.den
 
 /**
  * Where he is: n^e. `cube`: a power that is a cube (e a multiple of three),
@@ -162,11 +161,8 @@ export interface Step {
   to: State
   /** 8 × 2 = 16, or 16 ÷ 2 = 8. */
   says: Says
-  /** Guess first: the sentence with a ? in it, and the number that goes there. */
-  ask: Says
+  /** The number it makes. */
   answer: Value
-  /** For the progress log: 2^4 (he worked out the power), or 2^4÷2. */
-  item: string
 }
 
 export function stepOf(s: State, op: '×' | '÷'): Step | null {
@@ -174,20 +170,7 @@ export function stepOf(s: State, op: '×' | '÷'): Step | null {
   if (!phases) return null
   const to = after(phases)
   const [was, n, now] = [power(s.n, s.e), power(s.n, 1), power(to.n, to.e)]
-  return { phases, to, says: [was, op, n, '=', now], ask: [was, op, n, '=', '?'], answer: now, item: op === '×' ? `${s.n}^${to.e}` : `${s.n}^${s.e}÷${s.n}` }
-}
-
-/** What it is made of now: 32 as 2 × 2 × 8 (a square of cubes of eight). Null for a single block, and for a column of ones (2 is only 2). */
-export function madeOf(s: State): Says | null {
-  const d = dimsOf(s)
-  const sides = [d.cols, d.rows, d.deep].filter((x) => x > 1)
-  const unit = unitOf(s)
-  if (!sides.length || (sides.length === 1 && same(unit, power(1, 0)))) return null
-  const out: Says = []
-  for (const x of sides) out.push(power(x, 1), '×')
-  if (same(unit, power(1, 0))) out.pop()
-  else out.push(unit)
-  return out
+  return { phases, to, says: [was, op, n, '=', now], answer: now }
 }
 
 /** How much stands while it grows or shrinks: `k` of the copies there (3 × 8 = 24). */
@@ -202,34 +185,4 @@ const gcd = (a: bigint, b: bigint): bigint => (b === 0n ? a : gcd(b, a % b))
 function lowest(num: bigint, den: bigint): Value {
   const g = gcd(num, den)
   return { num: num / g, den: den / g }
-}
-
-/**
- * Guess first: the answer among three near misses, the ones the same
- * mistakes would make (added n and not multiplied, a step too far, a step
- * short, one copy too many or too few). In order, small to big.
- */
-export function options(step: Step, s: State): Value[] {
-  const n = BigInt(s.n)
-  const was = power(s.n, s.e)
-  const a = step.answer
-  const up = (v: Value): Value => (v.den > 1n ? { num: 1n, den: v.den / n } : { num: v.num * n, den: 1n })
-  const down = (v: Value): Value => (v.num > 1n ? { num: v.num / n, den: 1n } : { num: 1n, den: v.den * n })
-  const tries: Value[] = [down(a), up(a)]
-  if (a.den === 1n && was.den === 1n) {
-    // Whole numbers: n added or taken, and a copy more or fewer.
-    const [lo, hi] = a.num < was.num ? [a.num, was.num] : [was.num, a.num]
-    tries.push({ num: lo + n, den: 1n }, { num: hi + lo, den: 1n }, { num: hi - lo, den: 1n }, { num: lo * (n + 1n), den: 1n }, { num: hi - n, den: 1n }, { num: a.num + 1n, den: 1n })
-  } else {
-    // Fractions: the pieces counted one too many or too few, and n added to how many there are.
-    const d = a.den === 1n ? was.den : a.den
-    tries.push({ num: 1n, den: d + n }, { num: 1n, den: d + 1n }, { num: 1n, den: d * n * n }, { num: 1n, den: d > 2n ? d - 1n : d + 2n })
-  }
-  const out: Value[] = [a]
-  for (const t of tries) {
-    if (out.length === 4) break
-    if (t.num > 0n && !same(t, was) && !out.some((o) => same(o, t))) out.push(t)
-  }
-  // a/b < c/d exactly when ad < cb.
-  return out.sort((x, y) => (x.num * y.den < y.num * x.den ? -1 : 1))
 }

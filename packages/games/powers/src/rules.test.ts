@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { after, decimal, dimsOf, divide, fmt, formOf, levelOf, madeOf, maxE, MIN_E, options, partWay, power, same, sentence, start, stepOf, times, unitOf, written, type State } from './rules'
+import { after, decimal, dimsOf, divide, fmt, formOf, levelOf, maxE, MIN_E, partWay, power, sentence, start, stepOf, times, unitOf, written, type State } from './rules'
 
 const go = (s: State, op: '×' | '÷', k = 1): State => {
   for (let i = 0; i < k; i++) s = stepOf(s, op)!.to
@@ -140,19 +140,12 @@ describe('written', () => {
     expect(decimal(power(2, 5))).toBeNull()
   })
 
-  it('the sentence of a step, and what a shape is made of', () => {
+  it('the sentence of a step', () => {
     const s = go(start(2), '×', 3)
     expect(sentence(stepOf(s, '×')!.says)).toBe('8 × 2 = 16')
-    expect(sentence(stepOf(s, '×')!.ask)).toBe('8 × 2 = ?')
     expect(sentence(stepOf(s, '÷')!.says)).toBe('8 ÷ 2 = 4')
     expect(sentence(stepOf(start(2), '÷')!.says)).toBe('1 ÷ 2 = 1/2')
     expect(sentence(stepOf(go(start(10), '×', 5), '×')!.says)).toBe('100,000 × 10 = 1,000,000')
-    expect(sentence(madeOf(s)!)).toBe('2 × 2 × 2')
-    expect(sentence(madeOf(go(s, '×', 2))!)).toBe('2 × 2 × 8')
-    expect(sentence(madeOf(go(start(2), '÷'))!)).toBe('2 × 2 × 1/8')
-    expect(madeOf(start(2))).toBeNull()
-    expect(madeOf(go(start(2), '×'))).toBeNull()
-    expect(sentence(madeOf(go(start(2), '×', 4))!)).toBe('2 × 8')
   })
 
   it('counts the copies as they come', () => {
@@ -160,28 +153,5 @@ describe('written', () => {
     expect(sentence(partWay(grow, 2))).toBe('2 × 8 = 16')
     const shrink = divide(go(start(4), '÷'))!.at(-1)!
     expect(sentence(partWay(shrink, 2))).toBe('2 × 1/16 = 1/8')
-  })
-})
-
-describe('guess first', () => {
-  it('offers the answer among different near misses, never the number he is on', () => {
-    for (const n of [2, 3, 10, 12]) {
-      let s = go(start(n), '÷', 4)
-      for (let i = 0; i < 12; i++) {
-        for (const op of ['×', '÷'] as const) {
-          const step = stepOf(s, op)!
-          const opts = options(step, s)
-          expect(opts.some((o) => same(o, step.answer))).toBe(true)
-          expect(opts.some((o) => same(o, power(s.n, s.e)))).toBe(false)
-          expect(new Set(opts.map(fmt)).size).toBe(opts.length)
-          expect(opts.length).toBeGreaterThanOrEqual(3)
-        }
-        s = go(s, '×')
-      }
-    }
-  })
-  it('for 8 × 2', () => {
-    const s = go(start(2), '×', 3)
-    expect(options(stepOf(s, '×')!, s).map(fmt)).toEqual(['10', '16', '24', '32'])
   })
 })
