@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { numberToClips, OPERATOR_CLIP, playClips, type GameProps } from '@renderblocks/kernel'
 import { fromDesign, type Design, type Look } from '@renderblocks/designer/look'
 import { drawFlash, drawPhase, drawState, fit, lookFrom, standing, type LookFor } from './draw'
-import { decimal, fmt, maxE, MAX_BASE, MIN_BASE, MIN_E, partWay, power, sentence, start, stepOf, written, type Phase, type Says, type State, type Step, type Value } from './rules'
+import { decimal, fmt, maxE, MAX_BASE, MIN_BASE, MIN_E, MOST_PLACES, partWay, power, sentence, shown, start, stepOf, written, type Phase, type Says, type State, type Step, type Value } from './rules'
 
 /** His Designer looks, by number (from the shared "designs" record), as Sneeze² reads them. */
 function looksFrom(raw: string | null): Map<string, Look> {
@@ -32,13 +32,14 @@ function play(name: 'pop' | 'whoosh', volume = 0.6) {
 
 /**
  * A number in the number voice. A fraction is said as its decimal where that
- * ends (1/8: "zero point one two five"), else as the division it is (1/3:
+ * ends soon enough (1/8: "zero point one two five"), else as the division it is (1/3:
  * "one divided by three"): the voice has no "third" or "eighth" yet.
  */
 function clipsOf(v: Value): string[] {
   if (v.den === 1n) return numberToClips(v.num)
   const d = decimal(v)
-  if (d?.exact) return numberToClips(Number(v.num) / Number(v.den), d.text.split('.')[1].length)
+  const places = d?.exact ? d.text.split('.')[1].length : 0
+  if (places && places <= MOST_PLACES) return numberToClips(Number(v.num) / Number(v.den), places)
   return [...numberToClips(v.num), OPERATOR_CLIP['÷'], ...numberToClips(v.den)]
 }
 const say = (s: Says) => playClips(s.flatMap((t) => (typeof t === 'string' ? (OPERATOR_CLIP[t] ? [OPERATOR_CLIP[t]] : []) : clipsOf(t))))
@@ -192,7 +193,7 @@ const Ladder = memo(function Ladder({ n, e, onSay }: { n: number; e: number; onS
     () =>
       Array.from({ length: maxE(n) - MIN_E + 1 }, (_, i) => {
         const r = MIN_E + i
-        const v = fmt(power(n, r))
+        const v = shown(power(n, r))
         return { r, name: written(n, r), value: v.length > 11 ? `${v.length > 15 ? v.slice(0, 5) : v.slice(0, 9)}…` : v }
       }),
     [n],
@@ -335,8 +336,9 @@ function Play({ n, lookFor, onBack }: { n: number; lookFor: LookFor; onBack: () 
   const sayRung = useCallback((e: number) => playClips(clipsOf(power(n, e))), [n])
 
   const value = power(n, s.e)
-  const dec = decimal(value)
-  const now = `${written(n, s.e)} = ${fmt(value)}${dec ? ` = ${dec.text}` : ''}`
+  // Below one, the decimal is the figure, and the fraction comes after it, fainter.
+  const below = value.den > 1n
+  const now = `${written(n, s.e)} = ${shown(value)}${below ? ` = ${fmt(value)}` : ''}`
   // The line under it: the copies as they come, then the sentence the step made.
   const line = counting ?? said
   const can = { '×': s.e < maxE(n), '÷': s.e > MIN_E }
@@ -369,8 +371,8 @@ function Play({ n, lookFor, onBack }: { n: number; lookFor: LookFor; onBack: () 
             style={{ fontSize: fitted(now.length, 'min(2.25rem, 5.5dvh)') }}
             aria-label="Say the number"
           >
-            <span className="text-violet-600">{written(n, s.e)}</span> = {fmt(value)}
-            {dec && <span className="text-slate-400"> = {dec.text}</span>}
+            <span className="text-violet-600">{written(n, s.e)}</span> = {shown(value)}
+            {below && <span className="text-slate-400" data-fraction> = {fmt(value)}</span>}
           </button>
           {/* One line under it: the copies counted as they come (2 × 8 = 16), then the sum the step made (8 × 2 = 16). A tap says the sum. */}
           <div className="h-10 [@media(max-height:480px)]:h-8 [@media(max-height:480px)]:scale-90 max-w-full flex items-center">

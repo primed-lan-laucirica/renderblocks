@@ -18,7 +18,8 @@
  * n⁵ = n³ × n², n⁶ = n³ × n³).
  *
  * Numbers are exact: whole ones as they are, the ones below one as fractions
- * (1/8), which every n has, with the decimal beside it where there is one.
+ * (1/8), which every n has. What is shown of one below one is its decimal
+ * (0.125), with the fraction beside it as the lesser figure.
  * Pure, so it is unit tested directly.
  */
 
@@ -130,31 +131,40 @@ export const written = (n: number, e: number) => `${n}${[...String(e)].map((c) =
 /** 16, 1,024, 1/8. */
 export const fmt = (v: Value) => (v.den === 1n ? v.num.toLocaleString('en-US') : `${v.num.toLocaleString('en-US')}/${v.den.toLocaleString('en-US')}`)
 
-/** How many decimal places a fraction's decimal can be written out to. */
+/** A decimal that ends within this many places is written out whole. */
 export const MOST_PLACES = 9
+/** One that does not is written as far as this many digits after its leading zeros. */
+const DIGITS = 4
 
 /**
  * A fraction's decimal: 1/8 is 0.125 exactly; 1/3 never ends, so its first
- * places and a "…" (0.3333…). Null for a whole number. `exact` says which.
+ * digits and a "…" (0.3333…), and a very small one keeps its zeros
+ * (0.0000000001938…). Null for a whole number. `exact`: nothing is left off.
  */
 export function decimal(v: Value): { text: string; exact: boolean } | null {
   if (v.den === 1n) return null
   let rest = v.num % v.den
   let digits = ''
-  while (rest !== 0n && digits.length < MOST_PLACES) {
+  // How many digits there are from the first that is not a zero.
+  let counted = 0
+  while (rest !== 0n && (digits.length < MOST_PLACES || counted < DIGITS)) {
     rest *= 10n
-    digits += (rest / v.den).toString()
+    const d = rest / v.den
+    digits += d.toString()
+    if (counted || d !== 0n) counted++
     rest %= v.den
   }
   const whole = (v.num / v.den).toLocaleString('en-US')
   if (rest === 0n) return { text: `${whole}.${digits}`, exact: true }
-  // Small enough that every place shown is a zero: shown as far as it was worked out.
-  return { text: `${whole}.${/[1-9]/.test(digits.slice(0, 4)) ? digits.slice(0, 4) : digits}…`, exact: false }
+  return { text: `${whole}.${digits.slice(0, digits.search(/[1-9]/) + DIGITS)}…`, exact: false }
 }
+
+/** A number as it is shown: a whole one as it is, one below one as its decimal (0.125; its fraction, 1/8, is `fmt`). */
+export const shown = (v: Value) => decimal(v)?.text ?? fmt(v)
 
 /** A number sentence, token by token: numbers and the signs × ÷ =. */
 export type Says = (Value | string)[]
-export const sentence = (s: Says) => s.map((t) => (typeof t === 'string' ? t : fmt(t))).join(' ')
+export const sentence = (s: Says) => s.map((t) => (typeof t === 'string' ? t : shown(t))).join(' ')
 
 export interface Step {
   phases: Phase[]

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { after, decimal, dimsOf, divide, fmt, formOf, levelOf, maxE, MIN_E, partWay, power, sentence, start, stepOf, times, unitOf, written, type State } from './rules'
+import { after, decimal, dimsOf, divide, fmt, formOf, levelOf, maxE, MIN_E, partWay, power, sentence, shown, start, stepOf, times, unitOf, written, type State } from './rules'
 
 const go = (s: State, op: '×' | '÷', k = 1): State => {
   for (let i = 0; i < k; i++) s = stepOf(s, op)!.to
@@ -140,11 +140,23 @@ describe('written', () => {
     expect(decimal(power(2, 5))).toBeNull()
   })
 
+  it('what is shown of a number below one is its decimal, however small', () => {
+    expect(shown(power(2, 4))).toBe('16')
+    expect(shown(power(2, -4))).toBe('0.0625')
+    expect(shown(power(2, -9))).toBe('0.001953125')
+    // Too long to write whole: four digits from the first that is not a zero.
+    expect(shown(power(4, -9))).toBe('0.000003814…')
+    expect(shown(power(12, -9))).toBe('0.0000000001938…')
+    expect(shown(power(10, -9))).toBe('0.000000001')
+    expect(decimal(power(100, -9))).toEqual({ text: '0.000000000000000001', exact: true })
+  })
+
   it('the sentence of a step', () => {
     const s = go(start(2), '×', 3)
     expect(sentence(stepOf(s, '×')!.says)).toBe('8 × 2 = 16')
     expect(sentence(stepOf(s, '÷')!.says)).toBe('8 ÷ 2 = 4')
-    expect(sentence(stepOf(start(2), '÷')!.says)).toBe('1 ÷ 2 = 1/2')
+    expect(sentence(stepOf(start(2), '÷')!.says)).toBe('1 ÷ 2 = 0.5')
+    expect(sentence(stepOf(start(3), '÷')!.says)).toBe('1 ÷ 3 = 0.3333…')
     expect(sentence(stepOf(go(start(10), '×', 5), '×')!.says)).toBe('100,000 × 10 = 1,000,000')
   })
 
@@ -152,6 +164,6 @@ describe('written', () => {
     const grow = times(go(start(2), '×', 3))!.at(-1)!
     expect(sentence(partWay(grow, 2))).toBe('2 × 8 = 16')
     const shrink = divide(go(start(4), '÷'))!.at(-1)!
-    expect(sentence(partWay(shrink, 2))).toBe('2 × 1/16 = 1/8')
+    expect(sentence(partWay(shrink, 2))).toBe('2 × 0.0625 = 0.125')
   })
 })
