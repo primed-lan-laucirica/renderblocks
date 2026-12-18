@@ -1,8 +1,9 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { numberToClips, OPERATOR_CLIP, playClips, type GameProps } from '@renderblocks/kernel'
+import { OPERATOR_CLIP, playClips, type GameProps } from '@renderblocks/kernel'
 import { fromDesign, type Design, type Look } from '@renderblocks/designer/look'
 import { drawFlash, drawPhase, drawState, fit, lookFrom, standing, type LookFor } from './draw'
-import { decimal, fmt, maxE, MAX_BASE, MIN_BASE, MIN_E, MOST_PLACES, partWay, power, sentence, shown, start, stepOf, written, type Phase, type Says, type State, type Step, type Value } from './rules'
+import { fmt, maxE, MAX_BASE, MIN_BASE, MIN_E, partWay, power, sentence, shown, start, stepOf, written, type Phase, type Says, type State, type Step } from './rules'
+import { clipsOf } from './voice'
 
 /** His Designer looks, by number (from the shared "designs" record), as Sneeze² reads them. */
 function looksFrom(raw: string | null): Map<string, Look> {
@@ -30,18 +31,6 @@ function play(name: 'pop' | 'whoosh', volume = 0.6) {
   void a.play().catch(() => {})
 }
 
-/**
- * A number in the number voice. A fraction is said as its decimal where that
- * ends soon enough (1/8: "zero point one two five"), else as the division it is (1/3:
- * "one divided by three"): the voice has no "third" or "eighth" yet.
- */
-function clipsOf(v: Value): string[] {
-  if (v.den === 1n) return numberToClips(v.num)
-  const d = decimal(v)
-  const places = d?.exact ? d.text.split('.')[1].length : 0
-  if (places && places <= MOST_PLACES) return numberToClips(Number(v.num) / Number(v.den), places)
-  return [...numberToClips(v.num), OPERATOR_CLIP['÷'], ...numberToClips(v.den)]
-}
 const say = (s: Says) => playClips(s.flatMap((t) => (typeof t === 'string' ? (OPERATOR_CLIP[t] ? [OPERATOR_CLIP[t]] : []) : clipsOf(t))))
 
 // --- Time ---------------------------------------------------------------------------------------------
