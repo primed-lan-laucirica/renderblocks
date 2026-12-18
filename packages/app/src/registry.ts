@@ -22,6 +22,7 @@ import { symbolsModule } from '@renderblocks/symbols/module'
 import { designerModule } from '@renderblocks/designer/module'
 import { windyModule } from '@renderblocks/windy/module'
 import { sneezeModule } from '@renderblocks/sneeze/module'
+import { powersModule } from '@renderblocks/powers/module'
 import { paintModule } from '@renderblocks/paint/module'
 import { scribbleModule } from '@renderblocks/scribble/module'
 import { cuberainModule } from '@renderblocks/cuberain/module'
@@ -53,6 +54,7 @@ export const games: GameModule[] = [
   designerModule,
   windyModule,
   sneezeModule,
+  powersModule,
   cuberainModule,
   paintModule,
   proximalModule,

@@ -30,6 +30,7 @@
     "@renderblocks/designer": "workspace:*",
     "@renderblocks/windy": "workspace:*",
     "@renderblocks/sneeze": "workspace:*",
+    "@renderblocks/powers": "workspace:*",
     "@renderblocks/paint": "workspace:*",
     "@renderblocks/scribble": "workspace:*",
     "@renderblocks/cuberain": "workspace:*",

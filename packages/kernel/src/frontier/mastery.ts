@@ -211,6 +211,8 @@ function mapProgressEventToConcepts(e: ProgressEvent): ConceptId[] {
     if (e.concept === '2.OA.B.2') return e.item.includes('+') ? ['addition'] : ['subtraction']
     return ['number-sense']
   }
+  // Powers: × n and ÷ n up and down the powers of n (6.EE.A.1; below one, 8.EE.A.1).
+  if (e.app === 'powers') return ['algebra-equations']
   if (e.app === 'vq') {
     if (e.concept === '2.OA.B.2') return e.item.includes('−') || e.item.includes('-') ? ['subtraction'] : ['addition']
     if (e.concept === '3.OA.C.7') return e.item.includes('÷') ? ['division'] : ['multiplication']
