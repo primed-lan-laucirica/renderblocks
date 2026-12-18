@@ -25,7 +25,7 @@ const PARTS: { part: keyof Look; emoji: string; label: string }[] = [
   { part: 'hat', emoji: '🎩', label: 'Hat' },
 ]
 
-const sameShape = (a: Shape, b: Shape) => a.kind === b.kind && a.cols === b.cols && a.rows === b.rows && a.left === b.left
+const sameShape = (a: Shape, b: Shape) => a.kind === b.kind && a.cols === b.cols && a.rows === b.rows && a.left === b.left && (a.deep ?? 0n) === (b.deep ?? 0n)
 
 /** The saved state: the number on show, the look, and every number he has designed (the format LavaBlocks can read). */
 interface Saved {
@@ -208,7 +208,7 @@ function ShapeCard({ n, shape, on, onClick }: { n: bigint; shape: Shape; on: boo
     g.setTransform(scale * dpr, 0, 0, -scale * dpr, (w / 2 - ((b.x0 + b.x1) / 2) * scale) * dpr, (h / 2 + ((b.y0 + b.y1) / 2) * scale) * dpr)
     drawBody(g, n, shape, startSlots(shape), scale)
   }, [n, shape])
-  const label = shape.kind === 'steps' ? 'steps' : `${fmt(shape.cols)} × ${fmt(shape.rows)}${shape.left ? ` + ${fmt(shape.left)}` : ''}`
+  const label = shape.kind === 'steps' ? 'steps' : shape.kind === 'cube' ? `${fmt(shape.cols)} × ${fmt(shape.rows)} × ${fmt(shape.deep ?? shape.cols)}` : `${fmt(shape.cols)} × ${fmt(shape.rows)}${shape.left ? ` + ${fmt(shape.left)}` : ''}`
   return (
     <button type="button" onClick={onClick} className={`shrink-0 w-28 landscape:w-full rounded-2xl p-1.5 flex flex-col items-center gap-1 shadow transition-colors ${on ? 'bg-sky-500 text-white' : 'bg-white text-slate-600'}`}>
       <canvas ref={ref} className="w-full h-16 landscape:h-20" />

@@ -1,8 +1,8 @@
 /**
  * The Numberblock designer's maths (Character-Designer-research.md): for any
  * whole number — boundless, exact (BigInt), no upper limit — the shapes it
- * can make (tower, rectangles, square, steps, an almost-rectangle with
- * leftover blocks), where the leftovers can go, a readout like
+ * can make (tower, rectangles, square, cube, steps, an almost-rectangle
+ * with leftover blocks), where the leftovers can go, a readout like
  * "13 = 3 × 4 + 1", and the Numberblock colours for every block, extended to
  * any number of places. Designs made here are meant to dress LavaBlocks'
  * blocks too. Pure, so it is unit tested directly.
@@ -18,17 +18,20 @@ export const MAX_DRAGGABLE = 50n
 /** Searching for every rectangle is quick below this; above it, only the shapes that are quick to find. */
 const SEARCH_LIMIT = 10n ** 15n
 
-export type ShapeKind = 'tower' | 'square' | 'rectangle' | 'nearly' | 'steps' | 'pairs' | 'tens'
+export type ShapeKind = 'tower' | 'square' | 'rectangle' | 'nearly' | 'steps' | 'pairs' | 'tens' | 'cube'
 
 /**
  * A shape: `cols` columns of `rows` full rows, plus `left` leftover blocks
- * (fewer than a row) — or, for steps, columns 1, 2, 3 … `cols` tall.
+ * (fewer than a row) — or, for steps, columns 1, 2, 3 … `cols` tall; or,
+ * for a cube, `deep` layers of `cols` × `rows`, one behind another.
  */
 export interface Shape {
   kind: ShapeKind
   cols: bigint
   rows: bigint
   left: bigint
+  /** A cube's layers, front to back (only a cube has them). */
+  deep?: bigint
 }
 
 /** ⌊√n⌋, exactly. */
@@ -39,6 +42,27 @@ export function isqrt(n: bigint): bigint {
   while ((x + 1n) * (x + 1n) <= n) x++
   while (x * x > n) x--
   return x
+}
+
+/** ⌊∛n⌋, exactly. */
+export function icbrt(n: bigint): bigint {
+  if (n < 2n) return n
+  // (From above, by Newton's steps: the first guess is a power of two no smaller than the root.)
+  let x = 1n << BigInt(Math.ceil(n.toString(2).length / 3))
+  for (;;) {
+    const y = (2n * x + n / (x * x)) / 3n
+    if (y >= x) break
+    x = y
+  }
+  while (x * x * x > n) x--
+  while ((x + 1n) ** 3n <= n) x++
+  return x
+}
+
+/** Is n a cube number (8, 27, 64 …)? Its side, or 0 (1 is left out: one block is not a cube to build). */
+export function cubeSide(n: bigint): bigint {
+  const k = icbrt(n)
+  return k >= 2n && k * k * k === n ? k : 0n
 }
 
 /** The largest divisor of n no bigger than √n (1 for a prime); null when n is too big to search. */
@@ -66,10 +90,13 @@ export function shapesFor(n: bigint): Shape[] {
   if (n < 1n) return []
   const out: Shape[] = []
   const add = (s: Shape) => {
-    if (!out.some((o) => o.cols === s.cols && o.rows === s.rows && o.left === s.left && (o.kind === 'steps') === (s.kind === 'steps'))) out.push(s)
+    if (!out.some((o) => o.cols === s.cols && o.rows === s.rows && o.left === s.left && (o.kind === 'steps') === (s.kind === 'steps') && (o.kind === 'cube') === (s.kind === 'cube'))) out.push(s)
   }
   const r = isqrt(n)
   add(shapeOf(n, r))
+  // A cube number can be a cube (Lan, Dec 17: an option, next to the flat shapes).
+  const side = cubeSide(n)
+  if (side) add({ kind: 'cube', cols: side, rows: side, left: 0n, deep: side })
   // One column wider: a different way for the leftovers to fall.
   if (r + 1n < n) add(shapeOf(n, r + 1n))
   const d = bestDivisor(n)
@@ -89,8 +116,9 @@ export function shapesFor(n: bigint): Shape[] {
 
 export const fmt = (n: bigint) => n.toLocaleString('en-US')
 
-/** "13 = 3 × 4 + 1", "10 = 1 + 2 + 3 + 4", "16 = 4 × 4". */
+/** "13 = 3 × 4 + 1", "10 = 1 + 2 + 3 + 4", "16 = 4 × 4", "27 = 3 × 3 × 3". */
 export function readout(n: bigint, s: Shape): string {
+  if (s.kind === 'cube') return `${fmt(n)} = ${fmt(s.cols)} × ${fmt(s.rows)} × ${fmt(s.deep ?? s.cols)}`
   if (s.kind === 'steps') {
     const parts = s.cols <= 6n ? Array.from({ length: Number(s.cols) }, (_, i) => String(i + 1)).join(' + ') : `1 + 2 + … + ${fmt(s.cols)}`
     return `${fmt(n)} = ${parts}`

@@ -3,7 +3,9 @@
  * is 1 × 1, y up). Small characters are drawn block by block; big ones as
  * bands of colour (one per place), with a grid that fades as the blocks get
  * too small to see. The face, arms, legs and hat scale with the character,
- * so even a trillion-block square has a face you can see.
+ * so even a trillion-block square has a face you can see. A cube is drawn
+ * from the front and a little above and to the right: its front face flat,
+ * as any other shape, and its top and side going back.
  */
 import { bandColour, bands, cellOf, slots, type Band, type Shape } from './shapes'
 import type { Look } from './look'
@@ -29,12 +31,18 @@ export function featureUnit(s: Shape): number {
   return Math.max(1, 0.22 * Math.min(w, Math.max(1, h)))
 }
 
+/** How far each layer of a cube is drawn behind the one in front: this much right and this much up, in blocks. */
+export const LAYER = 0.42
+/** How far back a cube's top and side go on the page, in blocks (nothing for a flat shape). */
+export const depthOf = (s: Shape) => (s.kind === 'cube' ? Number(s.deep ?? s.cols) * LAYER : 0)
+
 /** Everything the camera should show: the body, its leftovers, arms, legs and hat. */
 export function bounds(s: Shape): Bounds {
   const { w, h } = bodySize(s)
   const u = featureUnit(s)
   const side = s.left > 0n && s.left <= 50n ? 1 : 0
-  return { x0: -side - 1.3 * u, x1: w + side + 1.3 * u, y0: -1.1 * u, y1: h + (s.left ? 1 : 0) + 1.4 * u }
+  const d = depthOf(s)
+  return { x0: -side - 1.3 * u, x1: w + side + d + 1.3 * u, y0: -1.1 * u, y1: h + (s.left ? 1 : 0) + d + 1.4 * u }
 }
 
 function block(ctx: CanvasRenderingContext2D, x: number, y: number, fill: string, edge: string | null, px: number) {
@@ -82,8 +90,109 @@ function runRects(start: bigint, count: bigint, cols: bigint): { x: number; y: n
   return out
 }
 
+/** A face of a cube that goes back: four corners, filled, with a thin edge while it is big enough to see. */
+function slant(ctx: CanvasRenderingContext2D, pts: [number, number][], fill: string, px: number, edge = true) {
+  ctx.beginPath()
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
+  ctx.closePath()
+  ctx.fillStyle = fill
+  ctx.fill()
+  if (!edge || px < 3) return
+  ctx.lineWidth = Math.min(0.08, 1.5 / px)
+  ctx.lineJoin = 'round'
+  ctx.strokeStyle = 'rgba(0,0,0,0.3)'
+  ctx.stroke()
+}
+
+/**
+ * A cube, k × k × k. Its blocks are counted slab by slab from the bottom
+ * (each slab front to back, each row left to right), so the colours band by
+ * height as on a flat shape. What can be seen of it is three faces: the
+ * front (the front layer), the top (the top slab) a little lighter, and the
+ * right side (the last column) a little darker.
+ */
+function drawCube(ctx: CanvasRenderingContext2D, n: bigint, s: Shape, px: number) {
+  const bs = bands(n)
+  const k = Number(s.cols)
+  const o = LAYER
+  const D = k * o
+  if (n <= BigInt(PER_BLOCK)) {
+    const at = (col: number, row: number, layer: number) => {
+      const i = BigInt(row * k * k + layer * k + col)
+      const b = bs.find((x) => i < x.start + x.count) ?? bs[bs.length - 1]
+      const j = i - b.start
+      return bandColour(b, Number(j / 10n ** BigInt(b.place)), Number(j))
+    }
+    for (let layer = k - 1; layer >= 0; layer--) {
+      const a = layer * o
+      const z = a + o
+      for (let col = 0; col < k; col++) slant(ctx, [[col + a, k + a], [col + 1 + a, k + a], [col + 1 + z, k + z], [col + z, k + z]], shade(at(col, k - 1, layer).fill, 1.22), px)
+      for (let row = 0; row < k; row++) slant(ctx, [[k + a, row + a], [k + z, row + z], [k + z, row + 1 + z], [k + a, row + 1 + a]], shade(at(k - 1, row, layer).fill, 0.78), px)
+    }
+    for (let row = 0; row < k; row++)
+      for (let col = 0; col < k; col++) {
+        const c = at(col, row, 0)
+        block(ctx, col, row, c.fill, c.edge, px)
+      }
+    return
+  }
+  // A big cube, in bands of colour. The front and the side show the first row of each slab, so a slab is the
+  // colour its first block is; the top shows the top slab, whose rows go back, so it is banded from front to back.
+  const slab = s.cols * s.cols
+  const ceil = (a: bigint, b: bigint) => Number((a + b - 1n) / b)
+  const topStart = slab * (s.cols - 1n)
+  for (const b of bs)
+    for (const part of bandParts(b)) {
+      const end = part.start + part.count
+      const y0 = ceil(part.start, slab)
+      const y1 = Math.min(k, ceil(end, slab))
+      if (y1 > y0) {
+        ctx.fillStyle = part.fill
+        ctx.fillRect(0, y0, k, y1 - y0)
+        slant(ctx, [[k, y0], [k + D, y0 + D], [k + D, y1 + D], [k, y1]], shade(part.fill, 0.78), px, false)
+      }
+      if (end > topStart) {
+        const from = part.start > topStart ? part.start - topStart : 0n
+        const l0 = ceil(from, s.cols) * o
+        const l1 = Math.min(k, ceil(end - topStart, s.cols)) * o
+        if (l1 > l0) slant(ctx, [[l0, k + l0], [k + l0, k + l0], [k + l1, k + l1], [l1, k + l1]], shade(part.fill, 1.22), px, false)
+      }
+    }
+  ctx.lineJoin = 'round'
+  if (px >= 4) {
+    ctx.lineWidth = 1.2 / px
+    ctx.strokeStyle = `rgba(0,0,0,${Math.min(0.25, (px - 4) / 40)})`
+    ctx.beginPath()
+    for (let i = 1; i < k; i++) {
+      // The front's lines, and each carried on over the top or along the side.
+      ctx.moveTo(i, 0)
+      ctx.lineTo(i, k)
+      ctx.lineTo(i + D, k + D)
+      ctx.moveTo(0, i)
+      ctx.lineTo(k, i)
+      ctx.lineTo(k + D, i + D)
+      // The layers, across the top and down the side.
+      ctx.moveTo(i * o, k + i * o)
+      ctx.lineTo(k + i * o, k + i * o)
+      ctx.lineTo(k + i * o, i * o)
+    }
+    ctx.stroke()
+  }
+  // The cube's own edges, so its three faces read apart at any size.
+  ctx.lineWidth = Math.max(1.2 / px, k * 0.004)
+  ctx.strokeStyle = 'rgba(0,0,0,0.35)'
+  ctx.beginPath()
+  ctx.moveTo(0, k)
+  ctx.lineTo(k, k)
+  ctx.lineTo(k, 0)
+  ctx.moveTo(k, k)
+  ctx.lineTo(k + D, k + D)
+  ctx.stroke()
+}
+
 /** The body: every block in its Numberblock colour. `leftovers` are the slots the leftover blocks sit in. */
 export function drawBody(ctx: CanvasRenderingContext2D, n: bigint, s: Shape, leftovers: number[], px: number, held?: { index: number; x: number; y: number }) {
+  if (s.kind === 'cube') return drawCube(ctx, n, s, px)
   const bs = bands(n)
   const total = n
   const draggableLeft = leftovers.length > 0
@@ -381,6 +490,7 @@ function hat(ctx: CanvasRenderingContext2D, x: number, y: number, u: number, sty
 function colourAt(n: bigint, s: Shape, col: number, row: number, bs: Band[]): string {
   let i: bigint
   if (s.kind === 'steps') i = BigInt((col * (col + 1)) / 2 + Math.min(row, col))
+  else if (s.kind === 'cube') i = BigInt(row) * s.cols * s.cols + BigInt(Math.max(0, Math.min(Number(s.cols) - 1, col)))
   else i = BigInt(row) * s.cols + BigInt(Math.max(0, Math.min(Number(s.cols) - 1, col)))
   if (i >= n) i = n - 1n
   const b = bs.find((x) => i < x.start + x.count) ?? bs[bs.length - 1]
@@ -422,8 +532,10 @@ export function drawFeatures(ctx: CanvasRenderingContext2D, n: bigint, s: Shape,
     const len = (look.arms === 'long' ? 1.15 : 0.7) * u
     for (const side of [-1, 1]) {
       const colour = shade(unitsColour, 0.8)
-      const x0 = side < 0 ? -leftSide : (s.kind === 'steps' ? w : w + rightSide)
-      const y0 = s.kind === 'steps' && side < 0 ? Math.min(ay, 0.6) : ay
+      // (A cube's right arm comes from the middle of its side, which goes back.)
+      const back = side > 0 ? depthOf(s) / 2 : 0
+      const x0 = side < 0 ? -leftSide : (s.kind === 'steps' ? w : w + rightSide) + back
+      const y0 = (s.kind === 'steps' && side < 0 ? Math.min(ay, 0.6) : ay) + back
       const lift = look.arms === 'up' ? 1.05 : look.arms === 'wave' && side > 0 ? 0.95 : 0.3
       const a = lift + wave * 0.7
       const hx = x0 + side * len * Math.cos(a)
@@ -465,13 +577,15 @@ export function drawFeatures(ctx: CanvasRenderingContext2D, n: bigint, s: Shape,
   // Hat on whatever is highest above the face.
   if (look.hat !== 'none') {
     const above = !faceOnTop && occupied.some((c) => c.row >= h && Math.abs(c.col + 0.5 - fx) < 0.6) ? 1 : 0
-    hat(ctx, fx, faceRowTop + above, Math.max(u, fu), look.hat)
+    // (On a cube it sits in the middle of the top.)
+    hat(ctx, fx + depthOf(s) / 2, faceRowTop + above + depthOf(s) / 2, Math.max(u, fu), look.hat)
   }
 }
 
 /** Where every block sits (main blocks, then leftovers in their slots), for small characters; null for big ones. */
 export function blockCells(n: bigint, s: Shape, leftovers: number[]): { x: number; y: number }[] | null {
-  if (n > BigInt(PER_BLOCK)) return null
+  // (A cube's blocks are behind one another, so it is drawn whole, with no slide.)
+  if (n > BigInt(PER_BLOCK) || s.kind === 'cube') return null
   const count = Number(n)
   const main = count - leftovers.length
   const slotCells = slots(s)

@@ -36,14 +36,14 @@ export function surprise(rand = Math.random): Look {
 /** A saved design: the number, its shape, where its leftover blocks sit, and its look. */
 export interface Design {
   n: string
-  shape: { kind: ShapeKind; cols: string; rows: string; left: string }
+  shape: { kind: ShapeKind; cols: string; rows: string; left: string; deep?: string }
   leftovers: number[]
   look: Look
 }
 
 export const toDesign = (n: bigint, shape: Shape, leftovers: number[], look: Look): Design => ({
   n: n.toString(),
-  shape: { kind: shape.kind, cols: shape.cols.toString(), rows: shape.rows.toString(), left: shape.left.toString() },
+  shape: { kind: shape.kind, cols: shape.cols.toString(), rows: shape.rows.toString(), left: shape.left.toString(), ...(shape.deep ? { deep: shape.deep.toString() } : {}) },
   leftovers,
   look,
 })
@@ -52,7 +52,7 @@ export function fromDesign(d: Design): { n: bigint; shape: Shape; leftovers: num
   try {
     return {
       n: BigInt(d.n),
-      shape: { kind: d.shape.kind, cols: BigInt(d.shape.cols), rows: BigInt(d.shape.rows), left: BigInt(d.shape.left) },
+      shape: { kind: d.shape.kind, cols: BigInt(d.shape.cols), rows: BigInt(d.shape.rows), left: BigInt(d.shape.left), ...(d.shape.deep ? { deep: BigInt(d.shape.deep) } : {}) },
       leftovers: Array.isArray(d.leftovers) ? d.leftovers : [],
       look: { ...DEFAULT_LOOK, ...d.look },
     }

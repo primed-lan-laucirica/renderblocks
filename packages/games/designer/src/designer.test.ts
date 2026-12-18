@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { getCubeColor, getCubeOutlineColor } from '@renderblocks/blocks/cubeLayout'
-import { bands, bestDivisor, cellOf, colourOf, nearestSlot, readout, shapesFor, slots, startSlots, steps } from './shapes'
+import { fromDesign, toDesign, DEFAULT_LOOK } from './look'
+import { bands, bestDivisor, cellOf, colourOf, cubeSide, icbrt, nearestSlot, readout, shapesFor, slots, startSlots, steps } from './shapes'
 
 describe('shapes', () => {
   it('offers the almost-square first, then rectangles, steps, pairs, tens and a tower', () => {
@@ -19,8 +20,32 @@ describe('shapes', () => {
       const s = shapesFor(n)
       expect(s.length).toBeLessThanOrEqual(6)
       expect(new Set(s.map((x) => `${x.kind}${x.cols}${x.rows}${x.left}`)).size).toBe(s.length)
-      for (const x of s) expect(x.kind === 'steps' ? (x.cols * (x.cols + 1n)) / 2n : x.cols * x.rows + x.left).toBe(n)
+      for (const x of s) expect(x.kind === 'steps' ? (x.cols * (x.cols + 1n)) / 2n : x.kind === 'cube' ? x.cols * x.rows * x.deep! : x.cols * x.rows + x.left).toBe(n)
     }
+  })
+  it('offers a cube for a cube number, as one more card after the first', () => {
+    expect([1n, 7n, 8n, 9n, 26n, 27n, 28n, 64n, 125n, 1000n, 10648n, 125000n, 10n ** 60n, 10n ** 60n + 1n].map(cubeSide)).toEqual([0n, 0n, 2n, 0n, 0n, 3n, 0n, 4n, 5n, 10n, 22n, 50n, 10n ** 20n, 0n])
+    expect([0n, 1n, 7n, 8n, 26n, 27n, 10n ** 300n * 8n, 3n ** 600n - 1n].map(icbrt)).toEqual([0n, 1n, 1n, 2n, 2n, 3n, 10n ** 100n * 2n, 3n ** 200n - 1n])
+    for (const [n, k] of [[8n, 2n], [27n, 3n], [64n, 4n], [1000n, 10n], [125000n, 50n], [10n ** 12n, 10n ** 4n]]) {
+      const s = shapesFor(n)
+      expect(s[1]).toEqual({ kind: 'cube', cols: k, rows: k, left: 0n, deep: k })
+      expect(s[0].kind).not.toBe('cube')
+      expect(s.filter((x) => x.kind === 'cube').length).toBe(1)
+    }
+    for (const n of [1n, 9n, 16n, 26n, 100n, 10n ** 12n + 1n]) expect(shapesFor(n).some((x) => x.kind === 'cube')).toBe(false)
+    // 64 is a square and a cube: both are there.
+    expect(shapesFor(64n).map((x) => x.kind)).toEqual(expect.arrayContaining(['square', 'cube']))
+    expect(readout(27n, shapesFor(27n)[1])).toBe('27 = 3 × 3 × 3')
+    expect(readout(125000n, shapesFor(125000n)[1])).toBe('125,000 = 50 × 50 × 50')
+  })
+  it('keeps a cube when a design is saved and read back, and still reads designs from before cubes', () => {
+    const cube = shapesFor(27n)[1]
+    const d = toDesign(27n, cube, [], DEFAULT_LOOK)
+    expect(d.shape).toEqual({ kind: 'cube', cols: '3', rows: '3', left: '0', deep: '3' })
+    expect(fromDesign(JSON.parse(JSON.stringify(d)))!.shape).toEqual(cube)
+    const old = { n: '12', shape: { kind: 'rectangle' as const, cols: '4', rows: '3', left: '0' }, leftovers: [], look: DEFAULT_LOOK }
+    expect(fromDesign(old)!.shape).toEqual({ kind: 'rectangle', cols: 4n, rows: 3n, left: 0n })
+    expect(toDesign(12n, fromDesign(old)!.shape, [], DEFAULT_LOOK).shape).toEqual(old.shape)
   })
   it('has no upper limit: a trillion, a big prime, a 41-digit number', () => {
     expect(shapesFor(1_000_000_000_000n)[0]).toMatchObject({ kind: 'square', cols: 1_000_000n, rows: 1_000_000n })
