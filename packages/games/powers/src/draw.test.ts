@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { colourOf } from '@renderblocks/designer/shapes'
-import { chunkOf, facesOf, frameOf, painterOf, standing } from './draw'
+import { chunkOf, crownIn, crownOf, facesOf, frameOf, painterOf, place, standing } from './draw'
 import { start, stepOf, times, type State } from './rules'
 
 const go = (s: State, op: '×' | '÷', k = 1): State => {
@@ -82,5 +82,34 @@ describe('the view', () => {
     expect([0, 0.24, 0.26, 0.5, 0.76, 1].map((t) => standing(grow, t))).toEqual([1, 1, 2, 3, 4, 5])
     const shrink = stepOf(go(start(5), '×', 2), '÷')!.phases.at(-1)!
     expect([0, 0.26, 1].map((t) => standing(shrink, t))).toEqual([5, 3, 1])
+  })
+})
+
+describe('the label on the shape', () => {
+  it('is over the middle of the top, above the back edge, and above a hat', () => {
+    const cube = go(start(3), '×', 3)
+    expect(crownOf(cube, false)).toEqual({ x: 1.5 + (3 * 0.42) / 2, y: 3 + 3 * 0.42 })
+    const column = go(start(3), '×')
+    expect(crownOf(column, false).y).toBeCloseTo(3.42)
+    expect(crownOf(column, true).y).toBeGreaterThan(crownOf(column, false).y)
+  })
+
+  it('stays on the shape through a zoom, and is not there while copies come', () => {
+    const [zoom, grow] = times(go(start(4), '×', 3))!
+    expect(crownIn(zoom, 0, false)).toEqual(crownOf(zoom.from, false))
+    const end = crownIn(zoom, 1, false)!
+    const block = crownOf(zoom.to, false)
+    expect(end.x).toBeCloseTo(block.x)
+    expect(end.y).toBeCloseTo(block.y)
+    // With a hat too: it ends where the block wears it.
+    expect(crownIn(zoom, 1, true)!.y).toBeCloseTo(crownOf(zoom.to, true).y)
+    expect(crownIn(grow, 0.5, false)).toBeNull()
+  })
+
+  it('has room kept for it above the whole cube', () => {
+    const { px, oy } = place(10, 1000, 600, 60)
+    expect(px).toBe(Math.min(1000 / (frameOf(10).x1 - frameOf(10).x0), 540 / (frameOf(10).y1 - frameOf(10).y0)))
+    // The top of the frame is no higher than the room kept.
+    expect(oy - frameOf(10).y1 * px).toBeGreaterThanOrEqual(60 - 1e-9)
   })
 })

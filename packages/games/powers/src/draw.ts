@@ -451,10 +451,55 @@ export function frameOf(n: number): { x0: number; y0: number; x1: number; y1: nu
   return { x0: -1.3 * u - 0.2, y0: -1.1 * u - 0.1, x1: far + 1.3 * u + 0.2, y1: far + 0.7 * u + 0.1 }
 }
 
-/** Set the canvas so that blocks are drawn in the middle of a w × h box (in CSS pixels), y up. Returns how big a block is. */
-export function fit(ctx: CanvasRenderingContext2D, n: number, w: number, h: number, dpr: number): number {
+/**
+ * Where blocks are drawn in a w × h box (in CSS pixels): how big a block is,
+ * and where block 0, 0 is. The frame sits in the middle of the box, below
+ * `top` pixels kept clear above it (for the label over the shape).
+ */
+export function place(n: number, w: number, h: number, top = 0): { px: number; ox: number; oy: number } {
   const f = frameOf(n)
-  const px = Math.min(w / (f.x1 - f.x0), h / (f.y1 - f.y0))
-  ctx.setTransform(px * dpr, 0, 0, -px * dpr, (w / 2 - ((f.x0 + f.x1) / 2) * px) * dpr, (h / 2 + ((f.y0 + f.y1) / 2) * px) * dpr)
+  const px = Math.min(w / (f.x1 - f.x0), (h - top) / (f.y1 - f.y0))
+  return { px, ox: w / 2 - ((f.x0 + f.x1) / 2) * px, oy: top + (h - top) / 2 + ((f.y0 + f.y1) / 2) * px }
+}
+
+/** Set the canvas so that blocks are drawn there, y up. Returns how big a block is. */
+export function fit(ctx: CanvasRenderingContext2D, n: number, w: number, h: number, dpr: number, top = 0): number {
+  const { px, ox, oy } = place(n, w, h, top)
+  ctx.setTransform(px * dpr, 0, 0, -px * dpr, ox * dpr, oy * dpr)
   return px
+}
+
+// --- The label on the shape ---------------------------------------------------------------------------
+
+export interface Spot {
+  x: number
+  y: number
+}
+
+/**
+ * Where a shape wears its label (its power and its number, as a Numberblock
+ * wears its number): over the middle of its top, clear of its back edge and
+ * of a hat. In blocks.
+ */
+export function crownOf(s: State, hat: boolean): Spot {
+  const d = dimsOf(s)
+  const back = d.deep * LAYER
+  const u = Math.max(1, 0.22 * Math.min(d.cols, d.rows))
+  return { x: d.cols / 2 + back / 2, y: d.rows + Math.max(back, hat ? back / 2 + 0.8 * u : 0) }
+}
+
+/**
+ * Where the label is `t` (0 to 1) of the way through part of a step. It
+ * stays on the shape through a zoom, which does not change the number; while
+ * copies come or go the number is changing, and there is no label (null).
+ */
+export function crownIn(phase: Phase, t: number, hat: boolean): Spot | null {
+  if (phase.kind !== 'zoom') return null
+  const n = phase.from.n
+  const [cube, block] = phase.dir === 'out' ? [phase.from, phase.to] : [phase.to, phase.from]
+  const u = phase.dir === 'out' ? t : 1 - t
+  const size = n ** -u
+  // The cube's place and the block's are the same but for how big a hat is on each: from the one to the other as the faces change.
+  const [a, b, k] = [crownOf(cube, hat), crownOf(block, hat), smooth(0.45, 0.95, u)]
+  return { x: (a.x + (b.x * n - a.x) * k) * size, y: (a.y + (b.y * n - a.y) * k) * size }
 }

@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { OPERATOR_CLIP, playClips, type GameProps } from '@renderblocks/kernel'
 import { fromDesign, type Design, type Look } from '@renderblocks/designer/look'
-import { drawFlash, drawPhase, drawState, fit, lookFrom, standing, type LookFor } from './draw'
+import { crownIn, crownOf, drawFlash, drawPhase, drawState, fit, lookFrom, place, standing, type LookFor, type Spot } from './draw'
 import { fmt, maxE, MAX_BASE, MIN_BASE, MIN_E, partWay, power, sentence, shown, start, stepOf, written, type Phase, type Says, type State, type Step } from './rules'
 import { clipsOf } from './voice'
 
@@ -172,6 +172,9 @@ function Choose({ last, lookFor, onPick, onExit }: { last: number | null; lookFo
  */
 const fitted = (chars: number, most: string) => `max(10px, min(${most}, calc((100vw - 10rem) / ${(chars * 0.6).toFixed(1)})))`
 
+/** Room kept above the shapes for the label the shape wears, in CSS pixels. */
+const TAG_ROOM = 60
+
 /** The ladder: every power of n it can reach, in threes (a column, a square and a cube to each zoom). */
 const Ladder = memo(function Ladder({ n, e, onSay }: { n: number; e: number; onSay: (e: number) => void }) {
   const here = useRef<HTMLButtonElement>(null)
@@ -218,6 +221,7 @@ function Play({ n, lookFor, onBack }: { n: number; lookFor: LookFor; onBack: () 
   const [said, setSaid] = useState<Says | null>(null)
   const [counting, setCounting] = useState<Says | null>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
+  const tag = useRef<HTMLDivElement>(null)
   const live = useRef({ s, lookFor, anim: null as { step: Step; i: number; t0: number; stood: number } | null, flash: 0, raf: 0, lastPop: 0, tick: (() => {}) as (now: number) => void })
   useEffect(() => {
     live.current.lookFor = lookFor
@@ -236,16 +240,35 @@ function Play({ n, lookFor, onBack }: { n: number; lookFor: LookFor; onBack: () 
     }
     g.setTransform(1, 0, 0, 1, 0, 0)
     g.clearRect(0, 0, el.width, el.height)
-    const px = fit(g, n, w, h, dpr)
+    const px = fit(g, n, w, h, dpr, TAG_ROOM)
+    const hat = L.lookFor(power(n, L.s.e)).hat !== 'none'
+    let crown: Spot | null
     const a = L.anim
     if (a) {
       const phase = a.step.phases[a.i]
-      const t = Math.min(1, (now - a.t0) / durationOf(phase))
       // The zoom eases in and out; the copies come at a steady pace, to be counted.
-      drawPhase(g, phase, phase.kind === 'zoom' ? ease(t) : t, px, L.lookFor)
+      const t = Math.min(1, (now - a.t0) / durationOf(phase))
+      const at = phase.kind === 'zoom' ? ease(t) : t
+      drawPhase(g, phase, at, px, L.lookFor)
+      crown = crownIn(phase, at, hat)
     } else {
       drawState(g, L.s, px, L.lookFor)
       drawFlash(g, L.s, px, 0.7 * (1 - (now - L.flash) / FLASH_MS))
+      crown = crownOf(L.s, hat)
+    }
+    // The label the shape wears: over its top, wherever that is now, and kept on the screen. Not shown while the
+    // number is changing, nor until it says the number the shape now is.
+    const label = tag.current
+    if (label) {
+      if (!crown || label.dataset.e !== String(L.s.e)) label.style.opacity = '0'
+      else {
+        const { ox, oy } = place(n, w, h, TAG_ROOM)
+        const [tw, th] = [label.offsetWidth, label.offsetHeight]
+        const x = Math.max(4, Math.min(w - tw - 4, ox + crown.x * px - tw / 2))
+        const y = Math.max(0, oy - crown.y * px - 6 - th)
+        label.style.transform = `translate(${x}px, ${y}px)`
+        label.style.opacity = '1'
+      }
     }
   }, [n])
 
@@ -298,9 +321,10 @@ function Play({ n, lookFor, onBack }: { n: number; lookFor: LookFor; onBack: () 
       L.raf = 0
     }
   }, [draw])
+  // (Also when the number has changed: the label has its new words, and is put in its place.)
   useEffect(() => {
     draw(clock())
-  }, [draw, lookFor])
+  }, [draw, lookFor, s])
 
   const press = (op: '×' | '÷') => {
     if (busy) return
@@ -389,6 +413,18 @@ function Play({ n, lookFor, onBack }: { n: number; lookFor: LookFor; onBack: () 
       {/* A tap on the shape is × n too. */}
       <div className="flex-1 min-h-0 relative" onClick={() => press('×')}>
         <canvas ref={canvas} className="absolute inset-0 w-full h-full touch-none" />
+        {/* The label the shape wears, as a Numberblock wears its number: its power, and the number under it. Put in its place as the shape is drawn. */}
+        <div
+          ref={tag}
+          data-tag
+          data-e={s.e}
+          className="absolute left-0 top-0 opacity-0 pointer-events-none px-2.5 py-1 rounded-xl bg-white/90 shadow-sm flex flex-col items-center gap-0.5 leading-none font-black tabular-nums whitespace-nowrap transition-opacity duration-150"
+        >
+          <span className="text-violet-600 text-xl leading-none">{written(n, s.e)}</span>
+          <span className="text-slate-800 leading-none" style={{ fontSize: `max(11px, min(1.5rem, calc((100vw - 2rem) / ${(shown(value).length * 0.6).toFixed(1)})))` }}>
+            {shown(value)}
+          </span>
+        </div>
       </div>
 
       <div className="flex flex-col items-center gap-2 pb-3 pt-1">
