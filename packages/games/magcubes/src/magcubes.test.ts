@@ -56,6 +56,40 @@ describe('magnets', () => {
     expect(w.at(11, 10, 1)?.c).toBe(5)
   })
 
+  it('copies a group and leaves it where it is', () => {
+    const w = new World()
+    row(w, 3)
+    w.add({ x: 2, y: 0, z: 1, c: 5 })
+    const pressed = w.at(1, 0, 0)!
+    const piece = w.copy(w.group(pressed), pressed)
+    expect(w.size).toBe(4)
+    expect(piece.cells).toHaveLength(4)
+    expect(piece.cells).toContainEqual({ dx: 1, dy: 0, dz: 1, c: 5 })
+  })
+
+  it('a copy let go where it was made rests on top of the one it was made from', () => {
+    // A 3 × 3 sheet, copied and let go, is two sheets; that, copied, is four: a cube is quick to build.
+    const w = new World()
+    for (let y = 0; y < 3; y++) row(w, 3, y)
+    for (const layers of [2, 4]) {
+      const pressed = w.at(1, 1, 0)!
+      const piece = w.copy(w.group(pressed), pressed)
+      const at = w.spot(piece, pressed.x, pressed.y, pressed.z)
+      expect(at).toEqual({ x: 1, y: 1, z: layers / 2 })
+      w.place(piece, at.x, at.y, at.z)
+      expect(w.size).toBe(9 * layers)
+      expect(w.group(w.at(0, 0, 0)!)).toHaveLength(9 * layers)
+    }
+    // A shape with an overhang goes up until all of it is clear.
+    const l = new World()
+    l.add({ x: 0, y: 0, z: 0, c: 1 })
+    l.add({ x: 0, y: 0, z: 1, c: 1 })
+    l.add({ x: 1, y: 0, z: 1, c: 1 })
+    const foot = l.at(0, 0, 0)!
+    const copy = l.copy(l.group(foot), foot)
+    expect(l.spot(copy, 0, 0, 0)).toEqual({ x: 0, y: 0, z: 2 })
+  })
+
   it('drops what a torn-off cube was holding up', () => {
     const w = new World()
     row(w, 3)

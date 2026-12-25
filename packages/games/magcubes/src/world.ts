@@ -99,6 +99,11 @@ export class World {
   /** Lift cubes out of the world as a piece, relative to `anchor`. */
   pickUp(cubes: Cube[], anchor: Cube): Piece {
     for (const c of cubes) this.remove(c)
+    return this.copy(cubes, anchor)
+  }
+
+  /** A copy of cubes as a piece, relative to `anchor`. The cubes stay where they are. */
+  copy(cubes: Cube[], anchor: Cube): Piece {
     return { cells: cubes.map((c) => ({ dx: c.x - anchor.x, dy: c.y - anchor.y, dz: c.z - anchor.z, c: c.c })) }
   }
 

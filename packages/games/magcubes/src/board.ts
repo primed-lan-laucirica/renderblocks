@@ -26,6 +26,10 @@ export const TUNING = {
   slop: 10,
   /** A drag starting faster than this (CSS px per ms) tears the touched cube off alone. */
   tearSpeed: 1.1,
+  /** A finger kept still on a cube this long, ms, makes a copy of its group. */
+  holdMs: 600,
+  /** No copy is made that would take the table past this many cubes. */
+  maxCubes: 5000,
   /** How far a held piece leans toward where its magnets will pull it (0–1). */
   pull: 0.3,
   /** Snap and fall animation, ms. */
@@ -64,14 +68,16 @@ interface Spin {
 }
 
 type Grip =
-  /** Finger down on a cube; slow or quick is not decided yet. */
-  | { kind: 'press'; cube: Cube; samples: Sample[] }
+  /** Finger down on a cube (at `at`, ms); slow or quick is not decided yet, and kept still long enough it copies. */
+  | { kind: 'press'; cube: Cube; samples: Sample[]; at: number }
   /**
    * A piece in hand. (offX, offY): from the finger to the aim point — the
    * screen spot under the grabbed cube's bottom centre, which decides
    * where it goes. (ax, ay): the aim point as drawn (with the magnets' lean).
+   * `nest`: a copy just made, the finger (at sx, sy) not yet moved: let go
+   * now, it goes where the cube it was made from is, and so rests on top.
    */
-  | { kind: 'held'; piece: Piece; offX: number; offY: number; ax: number; ay: number; sx: number; sy: number; land: Land }
+  | { kind: 'held'; piece: Piece; offX: number; offY: number; ax: number; ay: number; sx: number; sy: number; land: Land; nest?: { x: number; y: number; z: number; sx: number; sy: number } }
   /** Finger on empty table: two of these pinch the view. */
   | { kind: 'pan'; x: number; y: number }
   /** Finger on the orb: along a ring (its index) or free (null). Positions are from the orb's centre, in radii. */
@@ -240,7 +246,7 @@ export class Board {
   down(e: PointerEvent): void {
     const { x, y } = this.local(e)
     const hit = this.pick(x, y)
-    this.grips.set(e.pointerId, hit ? { kind: 'press', cube: hit.cube, samples: [{ t: e.timeStamp, x, y }] } : { kind: 'pan', x, y })
+    this.grips.set(e.pointerId, hit ? { kind: 'press', cube: hit.cube, samples: [{ t: e.timeStamp, x, y }], at: performance.now() } : { kind: 'pan', x, y })
   }
 
   /** A finger drags a new cube out of the tray. */
@@ -250,8 +256,8 @@ export class Board {
     this.hold(e.pointerId, { cells: [{ dx: 0, dy: 0, dz: 0, c: colour }] }, up.x, up.y, x, y)
   }
 
-  private hold(id: number, piece: Piece, offX: number, offY: number, sx: number, sy: number): void {
-    const grip: Grip = { kind: 'held', piece, offX, offY, ax: 0, ay: 0, sx, sy, land: { x: 0, y: 0, z: 0, touch: false } }
+  private hold(id: number, piece: Piece, offX: number, offY: number, sx: number, sy: number, nest?: { x: number; y: number; z: number }): void {
+    const grip: Grip = { kind: 'held', piece, offX, offY, ax: 0, ay: 0, sx, sy, land: { x: 0, y: 0, z: 0, touch: false }, nest: nest && { ...nest, sx, sy } }
     this.grips.set(id, grip)
     this.aim(grip, sx, sy)
   }
@@ -263,9 +269,12 @@ export class Board {
    */
   private aim(g: Extract<Grip, { kind: 'held' }>, sx: number, sy: number): void {
     const a = { x: sx - g.offX, y: sy - g.offY }
-    const hit = this.pick(a.x, a.y)
+    // A copy is carried off once the finger has clearly moved; until then it is aimed at what it was made from.
+    if (g.nest && Math.hypot(sx - g.nest.sx, sy - g.nest.sy) >= TUNING.slop) g.nest = undefined
+    const hit = g.nest ? null : this.pick(a.x, a.y)
     let target: Vec3
-    if (hit) target = [hit.cube.x + hit.normal[0], hit.cube.y + hit.normal[1], hit.cube.z + hit.normal[2]]
+    if (g.nest) target = [g.nest.x, g.nest.y, g.nest.z]
+    else if (hit) target = [hit.cube.x + hit.normal[0], hit.cube.y + hit.normal[1], hit.cube.z + hit.normal[2]]
     else {
       const r = ray(this.cam, a.x, a.y)
       // Onto the table — or, seen edge-on, at the height of the view's centre.
@@ -344,6 +353,28 @@ export class Board {
       this.animateFalls(this.world.settle())
     }
     this.hold(id, piece, s0.x - foot.x, s0.y - foot.y, x, y)
+  }
+
+  /**
+   * Hold to copy: a finger kept still on a cube makes a copy of its whole
+   * group, in hand, and the group stays. Carried off, the copy goes down
+   * like any piece (or on the tray, away); let go where it was made, it
+   * rests on top of the group, so a sheet becomes two layers and a cube is
+   * quick to build.
+   */
+  private duplicate(id: number, g: Extract<Grip, { kind: 'press' }>): void {
+    g.at = Infinity // once to a press
+    const cube = g.cube
+    if (this.world.at(cube.x, cube.y, cube.z) !== cube) return // picked up by another finger meanwhile
+    const group = this.world.group(cube)
+    let inHand = 0
+    for (const o of this.grips.values()) if (o.kind === 'held') inHand += o.piece.cells.length
+    if (this.world.size + inHand + group.length > TUNING.maxCubes) return
+    const s0 = g.samples[0]
+    const last = g.samples[g.samples.length - 1]
+    const foot = project(this.cam, [cube.x + 0.5, cube.y + 0.5, cube.z])
+    play('click', 0.6)
+    this.hold(id, this.world.copy(group, cube), s0.x - foot.x, s0.y - foot.y, last.x, last.y, { x: cube.x, y: cube.y, z: cube.z })
   }
 
   /** Two fingers on empty table pinch and pan; one alone does nothing (spec: camera). */
@@ -580,6 +611,8 @@ export class Board {
       if (s.rate < 5e-5) this.spin = null
       this.refreshHeld()
     }
+    const now = performance.now()
+    for (const [id, g] of this.grips) if (g.kind === 'press' && now - g.at >= TUNING.holdMs) this.duplicate(id, g)
     if (!this.dirty && !this.anims.size) return
     this.dirty = false
     this.draw()
