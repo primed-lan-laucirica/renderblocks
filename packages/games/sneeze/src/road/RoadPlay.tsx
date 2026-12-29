@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { numberVoice, reading, decimalReading } from '@renderblocks/kernel'
 import type { Look } from '@renderblocks/designer/look'
-import { valley, gust, shadow } from '../valley'
+import { backdrop } from '../backdrop'
+import { stageOf } from './windows'
+import { gust, shadow } from '../valley'
 import { motion, traceCut } from '../finish'
 import { SoundButton } from '../SoundButton'
 import { burst, say, choo, correct, pop, sniff, thud, wake, windup, wrong } from '../sound'
@@ -246,7 +248,7 @@ export function RoadPlay({
     let cam: { x: number; y: number; low: number; logScale: number } | null = null
     let ph: Phase = 'ready'
     let phaseAt = 0
-    const background = valley()
+    const background = backdrop(stageOf(stop))
     const pose = motion()
     let punch = 0
     let queued = false

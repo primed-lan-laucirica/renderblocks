@@ -9,10 +9,12 @@
 .sn-road [data-window] { transition: scale .14s; }
 .sn-road [data-window]:active { scale: .97; }
 .sn-road .sn-name, .sn-road [aria-label="The sneeze road"] {
-  color: #271f54;
-  text-shadow: 0 2px 0 white, 0 0 8px white;
+  color: #fff;
+  text-shadow: 0 2px 1px #131d3c, 0 0 6px #131d3c;
+  -webkit-text-stroke: 3px #162344;
+  paint-order: stroke fill;
 }
-.sn-road .sn-name span { text-shadow: none; }
+.sn-road .sn-name span { text-shadow: none; -webkit-text-stroke: 0; }
 .sn-select {
   background: linear-gradient(#88ddff,#cff6ff 44%,#fff1cf);
 }
@@ -68,4 +70,32 @@
 }
 @media (max-height: 480px) {
   .sn-stage [aria-label="The sum"][data-long] { font-size: 15px; }
+}
+.sn-themes {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  background: #12213cee;
+  border: 2px solid #ffffffc2;
+  border-radius: 20px;
+  padding: 3px;
+  box-shadow: 0 4px 0 #0b193b42;
+}
+.sn-themes button {
+  height: 44px;
+  min-width: 48px;
+  color: white;
+  font-weight: 900;
+  font-size: 26px;
+  border-radius: 14px;
+}
+.sn-themes button:first-child { padding-inline: 9px; font-size: 15px; }
+.sn-themes button[aria-pressed=true] { background: #ffd144; color: #142541; }
+.sn-stage [data-label-y] {
+  color: #0f2442;
+  text-shadow: 0 1px 1px white;
+  -webkit-text-stroke: 3px white;
+  paint-order: stroke fill;
 }

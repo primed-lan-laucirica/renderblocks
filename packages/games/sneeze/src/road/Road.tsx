@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { usePan } from '@renderblocks/scene/usePan'
 import type { Look } from '@renderblocks/designer/look'
-import { valley } from '../valley'
+import { backdrop, preference, selectTheme, themes } from '../backdrop'
 import { drawPiece } from '../draw'
 import { drawShape } from './draw'
 import { count, DEPTH, high, type ChainId } from './chains'
@@ -101,11 +101,13 @@ interface Hung {
 
 /** The same road as Symbols' and the Story of Numbers': windows hung in turn above and below a winding line. */
 function layout(vw: number, vh: number) {
-  const h = Math.round(Math.min(vh * 0.24, 202, vw * .39))
+  const compact = vh < 535
+  // Leave the upper labels below the scene picker in phone landscape.
+  const h = Math.round(Math.min(vh * 0.24, 202, vw * .39, compact ? Math.max(54, vh * .53 - 116) : Infinity))
   const w = Math.round((h * 16) / 9)
   const step = Math.max(127, w * 0.67)
-  const mid = vh * 0.52
-  const amp = vh * 0.045
+  const mid = vh * (compact ? .56 : .52)
+  const amp = vh * (compact ? .03 : .045)
   const period = step * 4.6
   const roadY = (x: number) => mid + amp * Math.sin((x / period) * Math.PI * 2)
   const thread = Math.max(16, vh * 0.04)
@@ -136,19 +138,8 @@ export function Road({ stars, lookFor, last, onOpen, onExit }: { stars: Set<Chai
     window.addEventListener('resize', on)
     return () => window.removeEventListener('resize', on)
   }, [])
+  const [theme, setTheme] = useState(preference)
   const sceneRef = useRef<HTMLCanvasElement>(null)
-  useEffect(() => {
-    const g = sceneRef.current?.getContext('2d')
-    if (!g) return
-    const draw = valley()
-    let frame = 0
-    const paint = (ms: number) => {
-      draw(g, size.w, size.h, size.h, ms / 1000, 0, 0)
-      frame = requestAnimationFrame(paint)
-    }
-    frame = requestAnimationFrame(paint)
-    return () => cancelAnimationFrame(frame)
-  }, [size])
   const { hung, width, roadY, titleW } = useMemo(() => layout(size.w, size.h), [size])
   const tapped = useRef<Window | null>(null)
   const { track, cam, place, handlers } = usePan({
@@ -159,6 +150,20 @@ export function Road({ stars, lookFor, last, onOpen, onExit }: { stars: Set<Chai
       tapped.current = win ?? null
     },
   })
+  useEffect(() => {
+    const g = sceneRef.current?.getContext('2d')
+    if (!g) return
+    const draw = backdrop(0, theme, true)
+    let frame = 0
+    const paint = (ms: number) => {
+      const center = cam.current + size.w / 2
+      const closest = hung.reduce((a, b) => Math.abs(b.ax - center) < Math.abs(a.ax - center) ? b : a)
+      draw(g, size.w, size.h, size.h, ms / 1000, stageOf(closest.win), 0)
+      frame = requestAnimationFrame(paint)
+    }
+    frame = requestAnimationFrame(paint)
+    return () => cancelAnimationFrame(frame)
+  }, [size, theme, hung, cam])
   // Opening: straight to where he last was.
   const placedOnce = useRef(false)
   useEffect(() => {
@@ -251,6 +256,14 @@ export function Road({ stars, lookFor, last, onOpen, onExit }: { stars: Set<Chai
             </div>
           )
         })}
+      </div>
+      <div className="sn-themes" role="group" aria-label="Background" onPointerDown={e => e.stopPropagation()}>
+        {themes.map((name, i) => (
+          <button key={name} type="button" aria-pressed={theme === name} aria-label={name} title={name}
+            onClick={() => { setTheme(name); selectTheme(name) }}>
+            {['Auto', '🚧', '🚒', '🚀'][i]}
+          </button>
+        ))}
       </div>
       <button type="button" onClick={onExit} onPointerDown={(e) => e.stopPropagation()} className="absolute top-3 left-3 w-12 h-12 rounded-full bg-white shadow text-2xl font-bold" aria-label="Home">
         ←

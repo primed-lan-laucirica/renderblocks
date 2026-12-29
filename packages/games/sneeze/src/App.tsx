@@ -5,7 +5,8 @@ import { DEFAULT_LOOK, fromDesign, type Design, type Look } from '@renderblocks/
 import { drawPiece, LIMB, squareShape } from './draw'
 import { choices, fmt, ROUNDS, show, sizesOf, sneeze, sqrt, squaresAround, stopsOf, wears, type Choice, type Rule, type Sneeze } from './rules'
 import { initPhysics, Stage, STEP, type Piece } from './sim'
-import { valley, gust, shadow } from './valley'
+import { backdrop } from './backdrop'
+import { gust, shadow } from './valley'
 import { motion, subdivision, traceCut } from './finish'
 import { SoundButton } from './SoundButton'
 import './sneeze.css'
@@ -500,7 +501,7 @@ function Play({
     let cam: Camera | null = null
     let ph: Phase = 'ready'
     let phaseAt = 0
-    const background = valley()
+    const background = backdrop()
     const pose = motion()
     let punch = 0
     // A tap made while the last one was still flying.
@@ -778,7 +779,7 @@ function Play({
       const sy = (y: number) => floorY - y * scale
 
       g.setTransform(dpr, 0, 0, dpr, 0, 0)
-      background(g, w, h, floorY, t, stage.current.k, Math.max(0, 1 - (t - sneezedAt) * 1.35))
+      background(g, w, h, floorY, t, stage.current.k, Math.max(0, 1 - (t - sneezedAt) * 1.35), ph === 'done')
 
       const labels: { x: number; y: number; size: number; text: string; n: bigint; k: number }[] = []
       let preview: { x: number; y: number; size: number; text: string } | null = null
