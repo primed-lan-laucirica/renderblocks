@@ -1,7 +1,10 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { OPERATOR_CLIP, playClips, type GameProps } from '@renderblocks/kernel'
 import { fromDesign, type Design, type Look } from '@renderblocks/designer/look'
-import { crownIn, crownOf, drawFlash, drawPhase, drawState, fit, lookFrom, place, standing, type LookFor, type Spot } from './draw'
+import { drawState, fit, lookFrom, standing, type LookFor } from './draw'
+import { LAND_MS, theater } from './stage'
+import { PowersSound } from './sound'
+import './powers.css'
 import { fmt, maxE, MAX_BASE, MIN_BASE, MIN_E, partWay, power, sentence, shown, start, stepOf, written, type Phase, type Says, type State, type Step } from './rules'
 import { clipsOf } from './voice'
 
@@ -21,16 +24,6 @@ function looksFrom(raw: string | null): Map<string, Look> {
 
 // --- Sound --------------------------------------------------------------------------------------------
 
-const sfx = new Map<string, HTMLAudioElement>()
-function play(name: 'pop' | 'whoosh', volume = 0.6) {
-  const src = `/games/shared/sfx/${name}.mp3`
-  let a = sfx.get(src)
-  if (!a) sfx.set(src, (a = new Audio(src)))
-  a.volume = volume
-  a.currentTime = 0
-  void a.play().catch(() => {})
-}
-
 const say = (s: Says) => playClips(s.flatMap((t) => (typeof t === 'string' ? (OPERATOR_CLIP[t] ? [OPERATOR_CLIP[t]] : []) : clipsOf(t))))
 
 // --- Time ---------------------------------------------------------------------------------------------
@@ -40,7 +33,7 @@ const ZOOM_MS = 1500
 /** Each copy takes this long to come out, unless there are so many that all of them together would take too long. */
 const COPY_MS = 450
 const GROW_MS = 2400
-const FLASH_MS = 420
+const FLASH_MS = LAND_MS
 const durationOf = (p: Phase) => (p.kind === 'zoom' ? ZOOM_MS : Math.min(GROW_MS, COPY_MS * (p.from.n - 1)))
 const ease = (t: number) => t * t * (3 - 2 * t)
 /** The time now, ms (for what happens on a tap, never while drawing the page). */
@@ -117,7 +110,7 @@ function Keypad({ onDone }: { onDone: (n: number | null) => void }) {
 function Choose({ last, lookFor, onPick, onExit }: { last: number | null; lookFor: LookFor; onPick: (n: number) => void; onExit: () => void }) {
   const [keypad, setKeypad] = useState(false)
   return (
-    <div className="h-dvh flex flex-col bg-gradient-to-b from-violet-100 to-fuchsia-50 text-slate-900 select-none">
+    <div className="pw-select h-dvh flex flex-col text-slate-900 select-none">
       <div className="flex items-center gap-2 p-2">
         <button type="button" onClick={onExit} className="w-12 h-12 rounded-full bg-white shadow text-2xl font-bold shrink-0" aria-label="Home">
           ←
@@ -172,8 +165,6 @@ function Choose({ last, lookFor, onPick, onExit }: { last: number | null; lookFo
  */
 const fitted = (chars: number, most: string) => `max(10px, min(${most}, calc((100vw - 10rem) / ${(chars * 0.6).toFixed(1)})))`
 
-/** Room kept above the shapes for the label the shape wears, in CSS pixels. */
-const TAG_ROOM = 60
 
 /** The ladder: every power of n it can reach, in threes (a column, a square and a cube to each zoom). */
 const Ladder = memo(function Ladder({ n, e, onSay }: { n: number; e: number; onSay: (e: number) => void }) {
@@ -214,7 +205,31 @@ const Ladder = memo(function Ladder({ n, e, onSay }: { n: number; e: number; onS
   )
 })
 
-function Play({ n, lookFor, onBack }: { n: number; lookFor: LookFor; onBack: () => void }) {
+function Play({ n, lookFor, onBack, storage }: { n: number; lookFor: LookFor; onBack: () => void; storage: GameProps['services']['storage'] }) {
+  const [effects, setEffects] = useState(() => storage.get('effects') !== 'off')
+  const sound = useRef<PowersSound | null>(null)
+  const arena = useRef<HTMLDivElement>(null)
+  const paint = useMemo(() => theater(), [])
+  useEffect(() => {
+    try {
+      sound.current = new PowersSound()
+    } catch {
+      // An older WebView may only support the shared speech player.
+    }
+    const visibility = () => {
+      if (document.hidden) sound.current?.hide()
+    }
+    document.addEventListener('visibilitychange', visibility)
+    return () => {
+      document.removeEventListener('visibilitychange', visibility)
+      sound.current?.close()
+      sound.current = null
+    }
+  }, [])
+  useEffect(() => {
+    sound.current?.setEnabled(effects)
+    storage.set('effects', effects ? 'on' : 'off')
+  }, [storage, effects])
   const [s, setS] = useState<State>(() => start(n))
   const [busy, setBusy] = useState(false)
   // The sentence the last step made, and the copies counted as they come.
@@ -222,55 +237,28 @@ function Play({ n, lookFor, onBack }: { n: number; lookFor: LookFor; onBack: () 
   const [counting, setCounting] = useState<Says | null>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const tag = useRef<HTMLDivElement>(null)
-  const live = useRef({ s, lookFor, anim: null as { step: Step; i: number; t0: number; stood: number } | null, flash: 0, raf: 0, lastPop: 0, tick: (() => {}) as (now: number) => void })
+  const live = useRef({ s, lookFor, anim: null as { step: Step; i: number; t0: number; stood: number } | null, flash: -FLASH_MS, raf: 0, lastPop: 0, tick: (() => {}) as (now: number) => void })
   useEffect(() => {
     live.current.lookFor = lookFor
   }, [lookFor])
 
   const draw = useCallback((now: number) => {
     const el = canvas.current
-    const g = el?.getContext('2d')
-    if (!el || !g) return
+    const field = arena.current
+    if (!el || !field) return
     const L = live.current
-    const dpr = Math.min(2, window.devicePixelRatio || 1)
-    const [w, h] = [el.clientWidth, el.clientHeight]
-    if (el.width !== Math.round(w * dpr) || el.height !== Math.round(h * dpr)) {
-      el.width = Math.round(w * dpr)
-      el.height = Math.round(h * dpr)
-    }
-    g.setTransform(1, 0, 0, 1, 0, 0)
-    g.clearRect(0, 0, el.width, el.height)
-    const px = fit(g, n, w, h, dpr, TAG_ROOM)
-    const hat = L.lookFor(power(n, L.s.e)).hat !== 'none'
-    let crown: Spot | null
     const a = L.anim
-    if (a) {
-      const phase = a.step.phases[a.i]
-      // The zoom eases in and out; the copies come at a steady pace, to be counted.
-      const t = Math.min(1, (now - a.t0) / durationOf(phase))
-      const at = phase.kind === 'zoom' ? ease(t) : t
-      drawPhase(g, phase, at, px, L.lookFor)
-      crown = crownIn(phase, at, hat)
-    } else {
-      drawState(g, L.s, px, L.lookFor)
-      drawFlash(g, L.s, px, 0.7 * (1 - (now - L.flash) / FLASH_MS))
-      crown = crownOf(L.s, hat)
-    }
-    // The label the shape wears: over its top, wherever that is now, and kept on the screen. Not shown while the
-    // number is changing, nor until it says the number the shape now is.
+    const phase = a?.step.phases[a.i]
+    const t = a && phase ? Math.max(0, Math.min(1, (now - a.t0) / durationOf(phase))) : 0
+    const y = paint(el, field, L.s, L.lookFor, phase, phase?.kind === 'zoom' ? ease(t) : t, now - L.flash)
     const label = tag.current
-    if (label) {
-      if (!crown || label.dataset.e !== String(L.s.e)) label.style.opacity = '0'
-      else {
-        const { ox, oy } = place(n, w, h, TAG_ROOM)
-        const [tw, th] = [label.offsetWidth, label.offsetHeight]
-        const x = Math.max(4, Math.min(w - tw - 4, ox + crown.x * px - tw / 2))
-        const y = Math.max(0, oy - crown.y * px - 6 - th)
-        label.style.transform = `translate(${x}px, ${y}px)`
-        label.style.opacity = '1'
-      }
-    }
-  }, [n])
+    if (!label) return
+    const hat = L.lookFor(power(n, L.s.e)).hat !== 'none'
+    const top = y - label.offsetHeight - (hat ? 28 : 6)
+    const changing = phase && phase.kind !== 'zoom'
+    label.style.opacity = changing || label.dataset.e !== String(L.s.e) || top < -4 ? '0' : '1'
+    label.style.transform = 'translate(-50%, ' + Math.max(0, top) + 'px)'
+  }, [n, paint])
 
   // One loop while something moves; still otherwise.
   useEffect(() => {
@@ -294,6 +282,7 @@ function Play({ n, lookFor, onBack }: { n: number; lookFor: LookFor; onBack: () 
           setSaid(a.step.says)
           setCounting(null)
           setBusy(false)
+          sound.current?.finish(a.step.to)
           playClips(clipsOf(a.step.answer))
         } else if (phase.kind !== 'zoom') {
           const stood = standing(phase, Math.min(1, (now - a.t0) / durationOf(phase)))
@@ -303,7 +292,7 @@ function Play({ n, lookFor, onBack }: { n: number; lookFor: LookFor; onBack: () 
             // (A hundred copies in two seconds: not a pop for each.)
             if (now - L.lastPop > 70) {
               L.lastPop = now
-              play('pop', 0.35)
+              sound.current?.copy(phase, stood)
             }
           }
         }
@@ -315,6 +304,7 @@ function Play({ n, lookFor, onBack }: { n: number; lookFor: LookFor; onBack: () 
     const el = canvas.current
     const ro = new ResizeObserver(() => draw(clock()))
     if (el) ro.observe(el)
+    if (arena.current) ro.observe(arena.current)
     return () => {
       ro.disconnect()
       cancelAnimationFrame(L.raf)
@@ -331,14 +321,15 @@ function Play({ n, lookFor, onBack }: { n: number; lookFor: LookFor; onBack: () 
     const step = stepOf(s, op)
     if (!step) return
     live.current.anim = { step, i: 0, t0: clock(), stood: 0 }
-    // (Only a step's first part is ever a zoom.)
-    if (step.phases[0].kind === 'zoom') play('whoosh', 0.5)
+    sound.current?.begin(step.phases[0])
     setBusy(true)
     setSaid(null)
     if (!live.current.raf) live.current.raf = requestAnimationFrame(live.current.tick)
   }
   const again = () => {
     live.current.anim = null
+    live.current.flash = -FLASH_MS
+    sound.current?.reset()
     live.current.s = start(n)
     setS(start(n))
     setBusy(false)
@@ -346,7 +337,10 @@ function Play({ n, lookFor, onBack }: { n: number; lookFor: LookFor; onBack: () 
     setCounting(null)
     draw(clock())
   }
-  const sayRung = useCallback((e: number) => playClips(clipsOf(power(n, e))), [n])
+  const sayRung = useCallback((e: number) => {
+    sound.current?.duck()
+    playClips(clipsOf(power(n, e)))
+  }, [n])
 
   const value = power(n, s.e)
   // Below one, the decimal is the figure, and the fraction comes after it, fainter.
@@ -369,7 +363,8 @@ function Play({ n, lookFor, onBack }: { n: number; lookFor: LookFor; onBack: () 
   )
 
   return (
-    <div className="h-dvh w-full flex flex-col overflow-hidden select-none bg-violet-50 text-slate-900">
+    <div className="pw-stage h-dvh w-full flex flex-col overflow-hidden select-none text-slate-900">
+      <canvas ref={canvas} aria-hidden="true" />
       <div className="flex items-start gap-2 p-2">
         <button type="button" onClick={onBack} className="w-12 h-12 rounded-full bg-white/90 shadow text-2xl font-bold shrink-0" aria-label="Back">
           ←
@@ -379,7 +374,7 @@ function Play({ n, lookFor, onBack }: { n: number; lookFor: LookFor; onBack: () 
           <button
             type="button"
             data-now
-            onClick={() => playClips(clipsOf(value))}
+            onClick={() => sayRung(s.e)}
             className="max-w-full px-4 h-14 [@media(max-height:480px)]:h-10 rounded-2xl bg-white/90 shadow font-black tabular-nums text-slate-800 whitespace-nowrap overflow-hidden text-ellipsis active:scale-95 transition-transform"
             style={{ fontSize: fitted(now.length, 'min(2.25rem, 5.5dvh)') }}
             aria-label="Say the number"
@@ -395,7 +390,7 @@ function Play({ n, lookFor, onBack }: { n: number; lookFor: LookFor; onBack: () 
                 data-said={counting ? undefined : ''}
                 data-counting={counting ? '' : undefined}
                 disabled={!!counting}
-                onClick={() => said && say(said)}
+                onClick={() => { sound.current?.duck(); if (said) say(said) }}
                 className={`max-w-full h-10 px-3 rounded-xl shadow-sm font-black tabular-nums whitespace-nowrap overflow-hidden text-ellipsis ${counting ? 'bg-white/70 text-violet-600' : 'bg-white/90 text-slate-700 active:scale-95 transition-transform'}`}
                 style={{ fontSize: fitted(sentence(line).length, '1.125rem') }}
                 aria-label="The sum"
@@ -411,14 +406,13 @@ function Play({ n, lookFor, onBack }: { n: number; lookFor: LookFor; onBack: () 
       </div>
 
       {/* A tap on the shape is × n too. */}
-      <div className="flex-1 min-h-0 relative" onClick={() => press('×')}>
-        <canvas ref={canvas} className="absolute inset-0 w-full h-full touch-none" />
+      <div className="flex-1 min-h-0 relative" ref={arena} onClick={() => press('×')}>
         {/* The label the shape wears, as a Numberblock wears its number: its power, and the number under it. Put in its place as the shape is drawn. */}
         <div
           ref={tag}
           data-tag
           data-e={s.e}
-          className="absolute left-0 top-0 opacity-0 pointer-events-none px-2.5 py-1 rounded-xl bg-white/90 shadow-sm flex flex-col items-center gap-0.5 leading-none font-black tabular-nums whitespace-nowrap transition-opacity duration-150"
+          className="absolute left-1/2 top-0 opacity-0 pointer-events-none px-2.5 py-1 rounded-xl bg-white/90 shadow-sm flex flex-col items-center gap-0.5 leading-none font-black tabular-nums whitespace-nowrap transition-opacity duration-150"
         >
           <span className="text-violet-600 text-xl leading-none">{written(n, s.e)}</span>
           <span className="text-slate-800 leading-none" style={{ fontSize: `max(11px, min(1.5rem, calc((100vw - 2rem) / ${(shown(value).length * 0.6).toFixed(1)})))` }}>
@@ -429,7 +423,14 @@ function Play({ n, lookFor, onBack }: { n: number; lookFor: LookFor; onBack: () 
 
       <div className="flex flex-col items-center gap-2 pb-3 pt-1">
         <Ladder n={n} e={s.e} onSay={sayRung} />
-        <div className="flex items-center justify-center gap-4">
+        <div className="pw-ops flex items-center justify-center gap-4">
+          <button className="pw-sound" aria-label="Music and effects" aria-pressed={effects}
+            onClick={() => setEffects(!effects)}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor" />
+              <path d={effects ? 'M16 8q4 4 0 8M19 5q7 7 0 14' : 'M16 9l6 6m0-6-6 6'} />
+            </svg>
+          </button>
           {opButton('÷', 'bg-sky-500')}
           {opButton('×', 'bg-violet-600')}
         </div>
@@ -461,7 +462,7 @@ function App({ services }: GameProps) {
   const [playing, setPlaying] = useState<number | null>(null)
   // The back button leaves a number for the page of numbers, and that page for home.
   useEffect(() => services.onBack(() => (playing !== null ? (setPlaying(null), true) : false)), [services, playing])
-  if (playing !== null) return <Play n={playing} lookFor={lookFor} onBack={() => setPlaying(null)} />
+  if (playing !== null) return <Play storage={storage} n={playing} lookFor={lookFor} onBack={() => setPlaying(null)} />
   return (
     <Choose
       last={last}

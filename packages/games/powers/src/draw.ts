@@ -329,12 +329,12 @@ const bodyOf = (s: State): Body => {
   return { kind: d.cols === 1 && d.rows > 1 ? 'tower' : 'square', cols, rows, left: 0n }
 }
 
-function features(ctx: CanvasRenderingContext2D, s: State, lookFor: LookFor, alpha = 1) {
+export function features(ctx: CanvasRenderingContext2D, s: State, lookFor: LookFor, alpha = 1, wave = 0) {
   if (alpha <= 0) return
   const value = power(s.n, s.e)
   ctx.save()
   ctx.globalAlpha *= alpha
-  drawFeatures(ctx, value.den === 1n ? value.num : 1n, bodyOf(s), [], lookFor(value), 0)
+  drawFeatures(ctx, value.den === 1n ? value.num : 1n, bodyOf(s), [], lookFor(value), wave)
   ctx.restore()
 }
 
