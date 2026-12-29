@@ -46,7 +46,7 @@ export default defineConfig({
       },
       workbox: {
         // Cache all static assets
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,mp3}'],
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,mp3}', 'games/cuberain/sky-*.webp'],
         // LavaBlocks carries Rapier's WASM (~2.1 MB) and Proximal carries its 7.5k-video vector catalog (~5.3 MB).
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
         // Runtime caching for API calls (if needed later)

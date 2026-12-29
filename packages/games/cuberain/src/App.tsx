@@ -15,6 +15,8 @@ import {
   type RainSetId,
   type StageThemeId,
 } from '@renderblocks/kernel'
+import { Concert, ConcertCard } from './concert/Concert'
+import { sideOf } from './concert/sequence'
 
 /** Live 2.5D animated preview canvas used on both Set cards and Range cards. */
 function PreviewCanvas({
@@ -99,6 +101,7 @@ function CustomRangeKeypad({
   const [fromStr, setFromStr] = useState(String(min))
   const [toStr, setToStr] = useState(String(Math.min(max, min + 9)))
   const [base, setBase] = useState<number>(bases?.[0] ?? 2)
+  const [replace, setReplace] = useState(true)
 
   const fromNum = fromStr ? Number(fromStr) : NaN
   const toNum = toStr ? Number(toStr) : NaN
@@ -113,6 +116,7 @@ function CustomRangeKeypad({
     const cur = activeField === 'from' ? fromStr : toStr
     const setCur = activeField === 'from' ? setFromStr : setToStr
     if (k === '⌫') {
+      setReplace(false)
       setCur(cur.slice(0, -1))
       return
     }
@@ -120,8 +124,9 @@ function CustomRangeKeypad({
       if (preview) onLaunch(preview)
       return
     }
-    if (cur.length >= maxDigits) return
-    setCur(cur === '0' ? k : cur + k)
+    if (!replace && cur.length >= maxDigits) return
+    setCur(replace || cur === '0' ? k : cur + k)
+    setReplace(false)
   }
 
   return (
@@ -172,7 +177,7 @@ function CustomRangeKeypad({
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
-            onClick={() => setActiveField('from')}
+            onClick={() => { setActiveField('from'); setReplace(true) }}
             className={`rounded-2xl p-2.5 text-center border-2 ${
               activeField === 'from'
                 ? 'bg-slate-800 border-sky-400 ring-2 ring-sky-400/40'
@@ -184,7 +189,7 @@ function CustomRangeKeypad({
           </button>
           <button
             type="button"
-            onClick={() => setActiveField('to')}
+            onClick={() => { setActiveField('to'); setReplace(true) }}
             className={`rounded-2xl p-2.5 text-center border-2 ${
               activeField === 'to'
                 ? 'bg-slate-800 border-sky-400 ring-2 ring-sky-400/40'
@@ -296,6 +301,7 @@ function RangeCard({
  * Stage 3: Full-screen Watch Mode with Chaos/Rain Curve Slider & toggleable non-truncated voice labels
  */
 export default function CubeRainApp({ services }: GameProps) {
+  const [concert, setConcert] = useState<number | null>(null)
   const [selectedSetId, setSelectedSetId] = useState<RainSetId | null>(null)
   const [activeRange, setActiveRange] = useState<RainRange | null>(null)
   const [showKeypad, setShowKeypad] = useState(false)
@@ -307,6 +313,7 @@ export default function CubeRainApp({ services }: GameProps) {
 
   // Android hardware/gesture Back: Watch Mode -> Range Picker -> Set Picker -> Home
   useEffect(() => {
+    if (concert !== null) return
     return services.onBack(() => {
       if (showKeypad) {
         setShowKeypad(false)
@@ -322,7 +329,7 @@ export default function CubeRainApp({ services }: GameProps) {
       }
       return false
     })
-  }, [services, showKeypad, activeRange, selectedSetId])
+  }, [services, showKeypad, activeRange, selectedSetId, concert])
 
   const openSet = (id: RainSetId) => {
     setSelectedSetId(id)
@@ -336,6 +343,13 @@ export default function CubeRainApp({ services }: GameProps) {
     setLastRangeId(range.id)
     services.storage.set('lastRange', range.id)
   }
+
+  if (concert !== null) {
+    return <Concert services={services} initial={concert} colors={designerColors} close={() => setConcert(null)} />
+  }
+  const concertCard = (
+    <ConcertCard last={sideOf(Number(services.storage.get('concertSide')))} launch={setConcert} colors={designerColors} />
+  )
 
   // Stage 3: Watch Mode
   if (activeRange) {
@@ -358,7 +372,7 @@ export default function CubeRainApp({ services }: GameProps) {
 
     return (
       <div
-        className="min-h-dvh w-full bg-linear-to-b from-slate-900 via-sky-950 to-indigo-950 text-white flex flex-col select-none"
+        className="h-dvh overflow-hidden w-full bg-linear-to-b from-slate-900 via-sky-950 to-indigo-950 text-white flex flex-col select-none"
         data-cuberain-set-page={selectedSet.id}
       >
         <header className="shrink-0 flex items-center justify-between gap-3 px-4 pt-4 pb-2 max-w-5xl w-full mx-auto">
@@ -388,7 +402,8 @@ export default function CubeRainApp({ services }: GameProps) {
           </button>
         </header>
 
-        <main className="flex-1 overflow-y-auto px-4 py-3 pb-8 max-w-5xl w-full mx-auto flex flex-col gap-6">
+        <main className="flex-1 min-h-0 overflow-y-auto px-4 py-3 pb-8 max-w-5xl w-full mx-auto flex flex-col gap-6">
+          {selectedSet.id === 'cubes' && concertCard}
           {/* Core Ranges */}
           <section>
             <h2 className="text-xs font-black uppercase tracking-wider text-sky-300 mb-2.5 px-1">
@@ -476,7 +491,7 @@ export default function CubeRainApp({ services }: GameProps) {
   // Stage 1: Set Selector Launcher (7 Band Families)
   return (
     <div
-      className="min-h-dvh w-full bg-linear-to-b from-slate-900 via-sky-950 to-indigo-950 text-white flex flex-col select-none"
+      className="h-dvh overflow-hidden w-full bg-linear-to-b from-slate-900 via-sky-950 to-indigo-950 text-white flex flex-col select-none"
       data-cuberain-launcher
     >
       <header className="shrink-0 flex items-center justify-between gap-3 px-4 pt-4 pb-2 max-w-5xl w-full mx-auto">
@@ -499,7 +514,8 @@ export default function CubeRainApp({ services }: GameProps) {
         <div className="w-12" />
       </header>
 
-      <main className="flex-1 overflow-y-auto px-4 py-3 pb-8 max-w-5xl w-full mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 content-start">
+      <main className="flex-1 min-h-0 overflow-y-auto px-4 py-3 pb-8 max-w-5xl w-full mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 content-start">
+        {concertCard}
         {RAIN_SETS.map((set) => {
           const sampleRange = set.ranges[0]
           const showcase =

@@ -113,3 +113,4 @@ export {
   readDesignerColors,
 } from './cuberain/draw'
 export { CubeRainStage } from './cuberain/CubeRainStage'
+export { bands as placeBands, bandParts as placeBandParts } from './cuberain/nbColor'

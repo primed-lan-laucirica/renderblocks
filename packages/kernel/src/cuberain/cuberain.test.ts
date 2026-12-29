@@ -49,6 +49,14 @@ describe('Cube Raining — Designer place-value colour progression', () => {
 })
 
 describe('Cube Raining — mathematically exact block counts across all 7 sets', () => {
+  it('plays every requested cube in a custom range, including the old gaps after 20', () => {
+    const cubes = buildCustomRange('cubes', 10_000, 1)!.characters
+    expect(cubes).toHaveLength(10_000)
+    expect(cubes.every((c, i) => c.value === (i + 1) ** 3 && c.cols === i + 1 &&
+      c.rows === c.cols && c.depth === c.cols)).toBe(true)
+    expect(cubes.at(-1)?.value).toBe(1_000_000_000_000)
+  })
+
   it('gives factorials exact block counts (3! = 2×3 = 6, 4! = 4×6 = 24, 5! = 10×12 = 120, 6! = 24×30 = 720)', () => {
     const factRange = RAIN_SET_BY_ID.factorials.ranges[0].characters
     const byNotation = Object.fromEntries(factRange.map((c) => [c.notation, c]))

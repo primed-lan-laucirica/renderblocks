@@ -1027,7 +1027,7 @@ export function buildCustomRange(
   const hi = clamp(Math.max(rawFrom, rawTo))
   if (!Number.isFinite(lo) || !Number.isFinite(hi)) return null
 
-  const nums = sampleSpan(lo, hi, 20)
+  const nums = setId === 'cubes' ? seq(lo, hi) : sampleSpan(lo, hi, 20)
   let characters: RainCharacter[] = []
   let badge = `${fmtVal(lo)}–${fmtVal(hi)}`
 
