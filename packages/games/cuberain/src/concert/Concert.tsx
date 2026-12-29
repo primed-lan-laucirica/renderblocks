@@ -4,6 +4,7 @@ import { ConcertAudio, type SoundPrefs } from './audio'
 import { Icon, Jump } from './Controls'
 import { advance, chapter, label, LIMIT, reduce, reveal, start } from './sequence'
 import { stage } from './stage'
+import { weatherFor, weatherLayer } from './weather'
 import './concert.css'
 
 type Colors = Record<number, string>
@@ -42,6 +43,14 @@ export function Concert({ services, initial, close, colors }: GameProps & {
   const [shown, setShown] = useState(-1)
   const [opened, setOpened] = useState(-1)
   const [jumping, setJumping] = useState(false)
+  const [override, setOverride] = useState<number | null>(null)
+  const weather = override ?? weatherFor(n)
+  const sky = useRef<HTMLCanvasElement>(null)
+  const atmosphere = useRef<ReturnType<typeof weatherLayer> | null>(null)
+  const forecast = useRef({ weather, manual: false })
+  useEffect(() => {
+    forecast.current = { weather, manual: override !== null }
+  }, [weather, override])
   const [options, setOptions] = useState<SoundPrefs>(() => ({
     music: storage.get('concertMusic') !== 'off',
     voice: storage.get('concertVoice') !== 'off',
@@ -51,7 +60,7 @@ export function Concert({ services, initial, close, colors }: GameProps & {
   const sound = useRef<ConcertAudio | null>(null)
   const clock = useRef({ time: 0, total: 0, touch: 0 })
   const press = useRef<{ id: number; peelAt: number; peeling: boolean } | null>(null)
-  const { start: first, end, world } = chapter(n)
+  const { start: first, end } = chapter(n)
   const visible = shown === serial
   const peeling = opened === serial
   const answer = label(n ** 3)
@@ -66,6 +75,7 @@ export function Concert({ services, initial, close, colors }: GameProps & {
 
   useEffect(() => {
     draw.current = stage(canvas.current!, colors)
+    atmosphere.current = weatherLayer(sky.current!)
     // Audio may be unavailable on older WebViews. The visual sequence still plays.
     try {
       if (typeof AudioContext !== 'undefined') sound.current = new ConcertAudio()
@@ -76,6 +86,7 @@ export function Concert({ services, initial, close, colors }: GameProps & {
       sound.current?.close()
       sound.current = null
       draw.current = null
+      atmosphere.current = null
     }
   }, [colors])
 
@@ -93,7 +104,10 @@ export function Concert({ services, initial, close, colors }: GameProps & {
     press.current = null
     sound.current?.playCues(n, from < n, from > n)
     // Rebuilding the layer leaves the current voice and its completion time intact.
-    if (announce) sound.current?.say(n, reveal + 0.12)
+    if (announce) {
+      sound.current?.startNumber(n)
+      sound.current?.say(n, reveal + 0.12)
+    }
   }, [n, from, serial, announce, storage])
 
   // Freeze the audio context and the animation together. An Android app switch
@@ -141,6 +155,8 @@ export function Concert({ services, initial, close, colors }: GameProps & {
       if (document.hidden) return
       const t = clock.current
       t.total += delta
+      const { weather, manual } = forecast.current
+      atmosphere.current?.(t.total, weather, manual)
       const previous = t.time
       t.time += delta
       t.touch = Math.max(0, t.touch - delta * 2.8)
@@ -154,12 +170,13 @@ export function Concert({ services, initial, close, colors }: GameProps & {
           setOpened(serial)
         }
         const rewind = Math.max(0, reveal - (t.time - finger.peelAt) * 1.75)
-        draw.current?.(n, n - 1, rewind, t.total, pulse, 0, true)
+        draw.current?.(n, n - 1, rewind, t.total, pulse, 0, true, weather)
         return
       }
-      draw.current?.(n, from, t.time, t.total, pulse, t.touch)
+      draw.current?.(n, from, t.time, t.total, pulse, t.touch, false, weather)
       if (finger) return
       const type = advance(turn, t.time, audio?.busy ?? false)
+      if (type === 'elapsed' && audio?.playingCue) return
       if (type) dispatch({ type })
     }
     document.addEventListener('visibilitychange', sync)
@@ -202,9 +219,10 @@ export function Concert({ services, initial, close, colors }: GameProps & {
 
   return (
     <main className="cc" data-concert-side={n} data-playing={auto} onPointerDown={() => { if (!jumping) sound.current?.resume() }}>
-      {[0, 1, 2, 3].map(i => (
-        <div key={i} className={'cc-sky cc-sky-' + i} style={{ opacity: i === world ? 1 : 0 }} />
-      ))}
+      <div className="cc-sky cc-sky-0" />
+      <div className="cc-sky cc-storm" style={{ opacity: Math.min(1, weather / 91),
+        transitionDuration: override === null ? '1.35s' : '80ms' }} />
+      <canvas className="cc-sky cc-weather" ref={sky} aria-hidden="true" />
       <header className="cc-toolbar">
         <button className="cc-key" aria-label="Leave Cube Concert" onClick={close}><Icon name="back" /></button>
         <button className="cc-key cc-map" aria-label="Jump to a cube" onClick={() => setJumping(true)}>
@@ -233,6 +251,20 @@ export function Concert({ services, initial, close, colors }: GameProps & {
         onContextMenu={e => e.preventDefault()} onClick={e => { if (e.detail === 0) cue() }}>
         <canvas ref={canvas} aria-hidden="true" />
       </button>
+      <div className="cc-forecast" role="group" aria-label="Weather">
+        <svg viewBox="0 0 24 24" aria-hidden="true" stroke="#ffdc6b" strokeWidth="2" strokeLinecap="round">
+          <circle cx="12" cy="12" r="4.5" fill="#ffdc6b" />
+          <path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2" />
+        </svg>
+        <input type="range" min="0" max="100" value={weather} aria-label="Storm intensity"
+          aria-valuetext={weather + '% ' + (override === null ? 'automatic' : 'manual')}
+          onChange={e => setOverride(e.currentTarget.valueAsNumber)} />
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="#c4dafa">
+          <path d="M5 15a5 5 0 1 1 1-10 6.5 6.5 0 0 1 12 2 4 4 0 1 1 1 8h-2l-2-4h-5l-3 4Z" />
+          <path fill="#ffdc6b" d="M11 11h5l-3 5h3l-8 8 2-6H7Z" />
+        </svg>
+        <button aria-pressed={override === null} aria-label="Automatic weather" onClick={() => setOverride(null)}>Auto</button>
+      </div>
       <footer className="cc-foot">
         <div className="cc-steps" aria-hidden="true">
           {Array.from({ length: 10 }, (_, i) => <i key={i} className={i + first === n ? 'here' : i + first < n ? 'done' : ''} />)}

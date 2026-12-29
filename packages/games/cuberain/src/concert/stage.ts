@@ -130,7 +130,7 @@ export function stage(canvas: HTMLCanvasElement, designerColors: Record<number, 
     return surface
   }
 
-  return (n: number, from: number, time: number, clock: number, pulse: number, touch: number, peeling = false) => {
+  return (n: number, from: number, time: number, clock: number, pulse: number, touch: number, peeling = false, weather = 0) => {
     const w = canvas.clientWidth, h = canvas.clientHeight
     if (!w || !h) return
     const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(1_800_000 / (w * h)))
@@ -147,12 +147,12 @@ export function stage(canvas: HTMLCanvasElement, designerColors: Record<number, 
     c.lineCap = 'round'
     const world = chapter(n).world
     const accent = accents[world]
-    rain(c, width / scale, height / scale, clock, world)
-    lights(c, n, pulse, time)
+    if (weather < 65) rain(c, width / scale, height / scale, clock, world)
+    if (weather < 65) lights(c, n, pulse, time)
     platform(c, accent, pulse, Math.abs(Math.sin(pulse * Math.PI)))
     performer(c, n, from, texture, time, pulse, accent, touch, peeling)
-    burst(c, time - reveal, n)
-    if (n % 100 === 0) {
+    if (weather < 65) burst(c, time - reveal, n)
+    if (weather < 65 && n % 100 === 0) {
       burst(c, time - reveal - 1.5, n)
       if (n % 1000 === 0) burst(c, time - reveal - 3, n)
     }

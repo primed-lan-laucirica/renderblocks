@@ -1,5 +1,8 @@
 import { numberToClips } from '@renderblocks/kernel'
-import { beat, reveal } from './sequence'
+import { bandCue, beat, reveal } from './sequence'
+
+declare const __CUBE_BAND__: boolean
+const band = typeof __CUBE_BAND__ !== 'undefined' && __CUBE_BAND__
 
 const music = '/games/cuberain/music/'
 const cues = [[0, 0.58], [0.58, 0.65], [1.23, 1.58]] as const
@@ -10,7 +13,8 @@ export type SoundPrefs = typeof prefs
  * and three Foley cues stay decoded. Nothing in the concert interrupts kernel speech. */
 export class ConcertAudio {
   private ctx = new AudioContext()
-  private song = new Audio(music + 'sky-parade.mp3')
+  private song = new Audio()
+  private songDeadline = 0
   private level = this.ctx.createGain()
   private sounds = new Map<string, Promise<AudioBuffer>>()
   private turn = this.ctx.createGain()
@@ -24,7 +28,10 @@ export class ConcertAudio {
 
   constructor() {
     this.ctx.createMediaElementSource(this.song).connect(this.level).connect(this.ctx.destination)
-    this.song.loop = true
+    if (!band) {
+      this.song.src = music + 'sky-parade.mp3'
+      this.song.loop = true
+    }
     this.level.gain.value = 0
     this.turn.connect(this.ctx.destination)
     this.voice.connect(this.ctx.destination)
@@ -41,15 +48,28 @@ export class ConcertAudio {
     return task
   }
 
-  /** In beat units, matching the 120 BPM recording, even through loop seams. */
+  /** Each numbered edit starts its own dance clock. */
   pulse(seconds: number) {
-    return (this.song.paused ? seconds : this.song.currentTime) / beat
+    return (this.song.paused ? seconds : this.song.currentTime) / (band ? 60 / 140 : beat)
+  }
+
+  startNumber(n: number) {
+    if (!band) return
+    this.song.src = '/games/cuberain/band/' + bandCue(n) + '.mp3'
+    this.song.load()
+    this.songDeadline = this.ctx.currentTime + 14
+    this.resume()
+  }
+
+  get playingCue() {
+    return band && this.options.music && !this.song.paused && !this.song.ended &&
+      !this.song.error && this.ctx.currentTime < this.songDeadline
   }
 
   resume() {
     if (this.stopped || document.hidden) return
     if (this.ctx.state !== 'running') void this.ctx.resume().catch(() => {})
-    if (this.song.paused && this.options.music) void this.song.play().catch(() => {})
+    if (this.song.src && this.song.paused && !this.song.ended && this.options.music) void this.song.play().catch(() => {})
   }
 
   suspend() {
@@ -69,10 +89,11 @@ export class ConcertAudio {
     const now = this.ctx.currentTime
     const gain = this.level.gain
     gain.cancelScheduledValues(now)
-    gain.setTargetAtTime(this.options.music ? 0.42 : 0, now, 0.05)
+    const normal = band ? 0.78 : 0.42
+    gain.setTargetAtTime(this.options.music ? normal : 0, now, 0.05)
     if (this.options.music && this.speakingUntil > now) {
-      gain.setTargetAtTime(0.13, Math.max(now, this.speakingFrom - 0.12), 0.04)
-      gain.setTargetAtTime(0.42, this.speakingUntil, 0.14)
+      gain.setTargetAtTime(band ? 0.36 : 0.13, Math.max(now, this.speakingFrom - 0.12), 0.04)
+      gain.setTargetAtTime(normal, this.speakingUntil, 0.14)
     }
   }
 
@@ -131,7 +152,7 @@ export class ConcertAudio {
         const source = this.ctx.createBufferSource()
         source.buffer = buffer
         const amp = this.ctx.createGain()
-        amp.gain.value = volume
+        amp.gain.value = band ? volume * 0.36 : volume
         source.connect(amp).connect(output)
         source.playbackRate.value = rate
         source.start(start + at, ...cues[which])

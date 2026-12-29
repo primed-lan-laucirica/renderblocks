@@ -82,9 +82,70 @@
   transition: opacity 1.2s ease;
 }
 .cc-sky-0 { background-image: url('/games/cuberain/sky-0.webp'); }
-.cc-sky-1 { background-image: url('/games/cuberain/sky-1.webp'); }
-.cc-sky-2 { background-image: url('/games/cuberain/sky-2.webp'); }
-.cc-sky-3 { background-image: url('/games/cuberain/sky-3.webp'); }
+.cc-storm { background-image: url('/games/cuberain/sky-storm.webp'); }
+.cc-weather { width: 100%; height: 100%; pointer-events: none; }
+.cc-forecast {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 5px 4px 12px;
+  margin-bottom: 1.2dvh;
+  background: #171c43ee;
+  border-radius: 30px;
+  border: 1.5px solid #d5ecff91;
+  box-shadow: 0 3px 10px #080e2d52;
+}
+.cc-forecast svg { width: 24px; height: 24px; }
+.cc-forecast input {
+  appearance: none;
+  cursor: pointer;
+  width: min(42vw, 210px);
+  height: 44px;
+  border-radius: 22px;
+  background: linear-gradient(90deg, #ffd865, #7edafd, #877bff) center / 100% 8px no-repeat;
+}
+.cc-forecast input::-webkit-slider-thumb {
+  appearance: none;
+  width: 27px;
+  height: 27px;
+  border-radius: 100%;
+  background: #fff;
+  border: 3px solid #97eefd;
+  box-shadow: 0 2px 4px #11144099;
+}
+.cc-forecast button {
+  min-width: 56px;
+  height: 44px;
+  border-radius: 24px;
+  color: #e6efff;
+  background: #40446e;
+  font-size: 15px;
+}
+.cc-forecast button[aria-pressed="true"] { background: #87ffec; color: var(--night); }
+@media (orientation: landscape) {
+  .cc-forecast {
+    position: absolute;
+    left: max(2vw, env(safe-area-inset-left));
+    top: 53%;
+    transform: translateY(-50%);
+    flex-direction: column;
+    padding: 10px 3px 4px;
+    gap: 4px;
+  }
+  .cc-forecast svg:first-child { order: 2; }
+  .cc-forecast button { order: 3; }
+  .cc-forecast input {
+    order: 1;
+    writing-mode: vertical-lr;
+    direction: rtl;
+    width: 48px;
+    height: clamp(68px, 27dvh, 206px);
+    background: linear-gradient(#877bff, #7edafd, #ffd865) center / 8px 100% no-repeat;
+  }
+}
+@media (orientation: portrait) and (max-height: 700px) {
+  .cc .cc-steps { display: none; }
+}
 .cc-toolbar, .cc-row, .cc-controls, .cc-steps, .cc-sum {
   display: flex;
   align-items: center;

@@ -2,6 +2,7 @@
 export const LIMIT = 10_000
 export const beat = 0.5
 export const reveal = 1.5
+export const bandCue = (side: number) => (side - 1) % 30 + 1
 export const label = (value: number) => value.toLocaleString('en-US')
 export const sideOf = (value: number) => Number.isFinite(value) ? Math.min(LIMIT, Math.max(1, Math.round(value))) : 1
 

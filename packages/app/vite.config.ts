@@ -2,6 +2,12 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+// Optional local soundtrack for a private APK. Only the 30 numbered edits
+// are bundled. A normal build ships the original concert score.
+const bandDir = process.env.RENDERBLOCKS_CUBE_BAND_DIR
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -10,6 +16,17 @@ export default defineConfig({
     allowedHosts: ['.ngrok-free.dev', '.ngrok.io'],
   },
   plugins: [
+    bandDir && {
+      name: 'cube-band-private-audio',
+      apply: 'build',
+      config: () => ({ define: { __CUBE_BAND__: 'true' } }),
+      buildStart() {
+        for (let n = 1; n <= 30; n++) {
+          this.emitFile({ type: 'asset', fileName: 'games/cuberain/band/' + n + '.mp3',
+            source: readFileSync(join(bandDir, n + '.mp3')) })
+        }
+      },
+    },
     react(),
     tailwindcss(),
     VitePWA({

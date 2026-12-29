@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { advance, chapter, duration, LIMIT, reduce, shell, start } from './sequence'
+import { advance, bandCue, chapter, duration, LIMIT, reduce, shell, start } from './sequence'
+import { weatherFor } from './weather'
 import { before } from './skin'
 
 describe('Cube Concert', () => {
+  it('keeps a cue tied to its number and builds the storm independently of the soundtrack', () => {
+    expect([1, 10, 19, 20, 30, 31, 60, LIMIT].map(bandCue)).toEqual([1, 10, 19, 20, 30, 1, 30, 10])
+    expect([1, 4, 5, 8, 10, 11, 20, 21, 31, LIMIT].map(weatherFor)).toEqual([0, 30, 40, 70, 90, 91, 100, 100, 100, 100])
+  })
+
   it('visits every side from 1 to 10,000 on autoplay, then rests on one trillion', () => {
     let turn = start(1)
     const seen: number[] = []
