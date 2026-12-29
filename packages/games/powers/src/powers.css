@@ -59,3 +59,13 @@
   .pw-stage [data-now] { height: 36px; }
   .pw-stage [data-said], .pw-stage [data-counting] { height: 32px; }
 }
+/* Keep a long decimal and its exact fraction together in the answer panel. */
+@media (max-width: 640px) {
+  .pw-stage [data-long-decimal] {
+    padding-inline: 2px;
+    white-space: nowrap;
+    font-size: clamp(9px, calc((100vw - 146px) / 19), min(21px, 4dvh)) !important;
+    line-height: 1.12;
+  }
+  .pw-stage [data-long-decimal] [data-fraction] { display: block; }
+}

@@ -1,4 +1,4 @@
-import { numberToClips } from '@renderblocks/kernel'
+import { NumberReader, reading } from '@renderblocks/kernel'
 import { bandCue, beat, reveal } from './sequence'
 
 declare const __CUBE_BAND__: boolean
@@ -18,10 +18,7 @@ export class ConcertAudio {
   private level = this.ctx.createGain()
   private sounds = new Map<string, Promise<AudioBuffer>>()
   private turn = this.ctx.createGain()
-  private voice = this.ctx.createGain()
-  private speakingFrom = 0
-  private speakingUntil = 0
-  private request = 0
+  private reader = new NumberReader(this.ctx)
   private options = prefs
   private stopped = false
   private abort = new AbortController()
@@ -34,7 +31,6 @@ export class ConcertAudio {
     }
     this.level.gain.value = 0
     this.turn.connect(this.ctx.destination)
-    this.voice.connect(this.ctx.destination)
     void this.load(music + 'sky-cues.mp3').catch(() => {})
   }
 
@@ -79,7 +75,7 @@ export class ConcertAudio {
 
   configure(options: SoundPrefs) {
     this.options = options
-    if (!options.voice) this.cancelVoice()
+    if (!options.voice) this.reader.stop()
     if (!options.music) this.song.pause()
     this.turn.gain.value = options.music ? 1 : 0
     this.mix()
@@ -91,50 +87,20 @@ export class ConcertAudio {
     gain.cancelScheduledValues(now)
     const normal = band ? 0.78 : 0.42
     gain.setTargetAtTime(this.options.music ? normal : 0, now, 0.05)
-    if (this.options.music && this.speakingUntil > now) {
-      gain.setTargetAtTime(band ? 0.36 : 0.13, Math.max(now, this.speakingFrom - 0.12), 0.04)
-      gain.setTargetAtTime(normal, this.speakingUntil, 0.14)
+    if (this.options.music && this.reader.until > now) {
+      gain.setTargetAtTime(band ? 0.36 : 0.13, Math.max(now, this.reader.from - 0.12), 0.04)
+      gain.setTargetAtTime(normal, this.reader.until, 0.14)
     }
   }
 
-  private cancelVoice() {
-    this.request++
-    this.voice.disconnect()
-    this.voice = this.ctx.createGain()
-    this.voice.connect(this.ctx.destination)
-    this.speakingUntil = 0
-    this.mix()
-  }
-
   get busy() {
-    return this.options.voice && this.ctx.state === 'running' && this.speakingUntil > this.ctx.currentTime
+    return this.options.voice && this.ctx.state === 'running' && this.reader.until > this.ctx.currentTime
   }
 
   say(value: number, delay = 0, places = 0) {
-    this.cancelVoice()
     if (!this.options.voice) return
-    const request = this.request
-    const due = this.ctx.currentTime + delay
-    // Failed or stalled assets can't hold playback indefinitely.
-    this.speakingUntil = due + 3
-    const words = numberToClips(value, places)
-    void Promise.all(words.map(name => this.load('/games/shared/number/' + name + '.mp3')))
-      .then(buffers => {
-        if (request !== this.request || this.stopped || this.ctx.currentTime > this.speakingUntil) return
-        let time = Math.max(this.ctx.currentTime, due)
-        this.speakingFrom = time
-        for (const buffer of buffers) {
-          const word = this.ctx.createBufferSource()
-          word.buffer = buffer
-          word.connect(this.voice)
-          word.start(time)
-          time += buffer.duration
-        }
-        this.speakingUntil = time + 0.22
-        this.mix()
-      }).catch(() => {
-        if (request === this.request) this.cancelVoice()
-      })
+    this.reader.speak(reading(value, places), delay, () => this.mix())
+    this.mix()
   }
 
   /** Schedule all impacts from one origin. A jump disconnects even future cues. */
@@ -171,7 +137,7 @@ export class ConcertAudio {
   close() {
     this.stopped = true
     this.abort.abort()
-    this.request++
+    this.reader.close()
     this.song.pause()
     this.song.removeAttribute('src')
     this.song.load()

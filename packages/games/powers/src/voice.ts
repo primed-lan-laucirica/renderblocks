@@ -1,4 +1,4 @@
-import { numberToClips } from '@renderblocks/kernel'
+import { numberToClips, decimalReading, reading } from '@renderblocks/kernel'
 import { decimal, type Value } from './rules'
 
 /**
@@ -12,4 +12,11 @@ export function clipsOf(v: Value): string[] {
   if (!d) return numberToClips(v.num)
   const [whole, digits] = d.text.replace('…', '').split('.')
   return [...numberToClips(BigInt(whole.replace(/,/g, ''))), 'point', ...[...digits].flatMap((x) => numberToClips(BigInt(x)))]
+}
+
+/** Use the exact same decimal string as the display, including leading zeros.
+ * The visible fraction is a second representation, never a speech prompt. */
+export function quickClips(v: Value): string[] {
+  const d = decimal(v)
+  return d ? decimalReading(d.text) : reading(v.num)
 }

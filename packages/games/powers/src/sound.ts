@@ -1,3 +1,4 @@
+import { NumberReader } from '@renderblocks/kernel'
 import { formOf, type Phase, type State } from './rules'
 
 declare const __CUBE_BAND__: boolean
@@ -13,6 +14,7 @@ const clips = {
 
 export class PowersSound {
   private ctx = new AudioContext()
+  private reader = new NumberReader(this.ctx)
   private bus = this.ctx.createGain()
   private music = new Audio()
   private songGain = this.ctx.createGain()
@@ -49,6 +51,12 @@ export class PowersSound {
     node.start(0, offset, length ?? buffer.duration)
   }
 
+  speak(names: string[]) {
+    this.duck()
+    if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => {})
+    this.reader.speak(names)
+  }
+
   begin(p: Phase) {
     if (!this.enabled) return
     this.setEnabled(true)
@@ -83,17 +91,20 @@ export class PowersSound {
   }
 
   reset() {
+    this.reader.stop()
     this.music.pause()
     this.music.removeAttribute('src')
     this.music.load()
   }
 
   hide() {
+    this.reader.stop()
     this.music.pause()
     void this.ctx.suspend().catch(() => {})
   }
 
   close() {
+    this.reader.close()
     this.abort.abort()
     this.reset()
     void this.ctx.close().catch(() => {})

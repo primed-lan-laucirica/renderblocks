@@ -6,7 +6,7 @@ import { LAND_MS, theater } from './stage'
 import { PowersSound } from './sound'
 import './powers.css'
 import { fmt, maxE, MAX_BASE, MIN_BASE, MIN_E, partWay, power, sentence, shown, start, stepOf, written, type Phase, type Says, type State, type Step } from './rules'
-import { clipsOf } from './voice'
+import { clipsOf, quickClips } from './voice'
 
 /** His Designer looks, by number (from the shared "designs" record), as Sneeze² reads them. */
 function looksFrom(raw: string | null): Map<string, Look> {
@@ -24,7 +24,11 @@ function looksFrom(raw: string | null): Map<string, Look> {
 
 // --- Sound --------------------------------------------------------------------------------------------
 
-const say = (s: Says) => playClips(s.flatMap((t) => (typeof t === 'string' ? (OPERATOR_CLIP[t] ? [OPERATOR_CLIP[t]] : []) : clipsOf(t))))
+function say(player: PowersSound | null, tokens: Says) {
+  const clips = tokens.flatMap(t => typeof t === 'string' ? [OPERATOR_CLIP[t]] : (player ? quickClips(t) : clipsOf(t)))
+  if (player) player.speak(clips)
+  else playClips(clips)
+}
 
 // --- Time ---------------------------------------------------------------------------------------------
 
@@ -283,7 +287,7 @@ function Play({ n, lookFor, onBack, storage }: { n: number; lookFor: LookFor; on
           setCounting(null)
           setBusy(false)
           sound.current?.finish(a.step.to)
-          playClips(clipsOf(a.step.answer))
+          say(sound.current, [a.step.answer])
         } else if (phase.kind !== 'zoom') {
           const stood = standing(phase, Math.min(1, (now - a.t0) / durationOf(phase)))
           if (stood !== a.stood) {
@@ -338,8 +342,7 @@ function Play({ n, lookFor, onBack, storage }: { n: number; lookFor: LookFor; on
     draw(clock())
   }
   const sayRung = useCallback((e: number) => {
-    sound.current?.duck()
-    playClips(clipsOf(power(n, e)))
+    say(sound.current, [power(n, e)])
   }, [n])
 
   const value = power(n, s.e)
@@ -374,6 +377,7 @@ function Play({ n, lookFor, onBack, storage }: { n: number; lookFor: LookFor; on
           <button
             type="button"
             data-now
+            data-long-decimal={below && now.length > 24 ? true : undefined}
             onClick={() => sayRung(s.e)}
             className="max-w-full px-4 h-14 [@media(max-height:480px)]:h-10 rounded-2xl bg-white/90 shadow font-black tabular-nums text-slate-800 whitespace-nowrap overflow-hidden text-ellipsis active:scale-95 transition-transform"
             style={{ fontSize: fitted(now.length, 'min(2.25rem, 5.5dvh)') }}
@@ -390,7 +394,7 @@ function Play({ n, lookFor, onBack, storage }: { n: number; lookFor: LookFor; on
                 data-said={counting ? undefined : ''}
                 data-counting={counting ? '' : undefined}
                 disabled={!!counting}
-                onClick={() => { sound.current?.duck(); if (said) say(said) }}
+                onClick={() => { if (said) say(sound.current, said) }}
                 className={`max-w-full h-10 px-3 rounded-xl shadow-sm font-black tabular-nums whitespace-nowrap overflow-hidden text-ellipsis ${counting ? 'bg-white/70 text-violet-600' : 'bg-white/90 text-slate-700 active:scale-95 transition-transform'}`}
                 style={{ fontSize: fitted(sentence(line).length, '1.125rem') }}
                 aria-label="The sum"
