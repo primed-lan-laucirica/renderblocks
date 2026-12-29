@@ -26,6 +26,11 @@ export function Angle({ stage, speak, next, solve }: Props) {
   const matched = value === target
   const tip = polar(center, length * unit, value)
   const mark = polar(center, 154, target)
+  // Center the reading between the rays. A narrow wedge cannot fit the
+  // digits, so tuck them just below the fixed ray instead of hiding the turn.
+  const readingAt = value < 60 || (length === 3 && value < 85)
+    ? { x: center.x + 32, y: center.y + 35 }
+    : polar(center, 68 - 18 * clamp((value - 90) / 75, 0, 1), value / 2)
   function change(n: number) {
     setValue(n)
     if (n === target && !matched) solve()
@@ -57,6 +62,7 @@ export function Angle({ stage, speak, next, solve }: Props) {
         return <circle key={i} cx={p.x} cy={p.y} r="3.2" fill="#fff7df"/>
       })}
       <Dot p={center}/>
+      <Label p={readingAt} size={27} color="#94ffdc">{value}°</Label>
       <g transform={'translate(' + xy(tip) + ') rotate(' + (-value - 90) + ')'}>
         <circle r="25" className="geo-pulse" fill="#ffb649"/><Rocket/>
       </g>
