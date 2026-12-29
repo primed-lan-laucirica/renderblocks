@@ -7,6 +7,7 @@ import { timesModule } from '@renderblocks/times/module'
 import { divideModule } from '@renderblocks/divide/module'
 import { calendarModule } from '@renderblocks/calendar/module'
 import { base10Module } from '@renderblocks/base10/module'
+import { geometryModule } from '@renderblocks/geometry/module'
 import { graphModule } from '@renderblocks/graph/module'
 import { numlineModule } from '@renderblocks/numline/module'
 import { giftedModule } from '@renderblocks/gifted/module'
@@ -38,6 +39,7 @@ export const games: GameModule[] = [
   timesModule,
   divideModule,
   calendarModule,
+  geometryModule,
   graphModule,
   numlineModule,
   giftedModule,
