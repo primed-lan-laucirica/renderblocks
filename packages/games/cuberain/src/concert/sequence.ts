@@ -36,21 +36,24 @@ export interface Turn {
   auto: boolean
   queued: boolean
   ended: boolean
+  announce: boolean
   serial: number
 }
 export function start(n: number, auto = true): Turn {
-  return { from: sideOf(n), n: sideOf(n), auto, queued: false, ended: false, serial: 0 }
+  return { from: sideOf(n), n: sideOf(n), auto, queued: false, ended: false, announce: true, serial: 0 }
 }
 
 export type Action =
   | { type: 'jump'; n: number }
-  | { type: 'toggle' | 'back' | 'next' | 'queue' | 'replay' | 'ready' | 'elapsed' }
+  | { type: 'toggle' | 'back' | 'next' | 'queue' | 'rebuild' | 'replay' | 'ready' | 'elapsed' }
 
 export function reduce(t: Turn, action: Action): Turn {
   const land = (n: number, from: number) => ({ ...start(n, t.auto), from, serial: t.serial + 1 })
   switch (action.type) {
     case 'jump': return land(action.n, sideOf(action.n))
-    case 'replay': return land(t.n, t.n === 1 ? 1 : t.n - 1)
+    case 'rebuild':
+    case 'replay':
+      return { ...land(t.n, Math.max(1, t.n - 1)), announce: action.type === 'replay' }
     case 'toggle':
       if (!t.auto && t.n === LIMIT) return { ...land(1, 1), auto: true }
       return { ...t, auto: !t.auto, queued: false }

@@ -117,14 +117,13 @@ export class ConcertAudio {
   }
 
   /** Schedule all impacts from one origin. A jump disconnects even future cues. */
-  enter(n: number, growing: boolean, shrinking: boolean) {
+  playCues(n: number, growing: boolean, shrinking: boolean) {
     this.turn.disconnect()
     this.turn = this.ctx.createGain()
     this.turn.connect(this.ctx.destination)
     this.turn.gain.value = this.options.music ? 1 : 0
     const output = this.turn
     const start = this.ctx.currentTime
-    this.say(n, reveal + 0.12)
     void this.load(music + 'sky-cues.mp3').then(buffer => {
       if (this.stopped || output !== this.turn) return
       const play = (which: number, at: number, volume: number, rate: number) => {

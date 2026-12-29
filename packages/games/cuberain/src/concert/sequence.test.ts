@@ -35,6 +35,16 @@ describe('Cube Concert', () => {
     expect(reduce(paused, { type: 'elapsed' })).toBe(paused)
   })
 
+  it('rebuilds a held cube without repeating speech, even after multiple holds', () => {
+    const first = reduce(start(19), { type: 'rebuild' })
+    const again = reduce(first, { type: 'rebuild' })
+    expect(first).toMatchObject({ n: 19, from: 18, serial: 1, announce: false })
+    expect(again).toMatchObject({ n: 19, from: 18, serial: 2, announce: false })
+    expect(advance(again, 8, true)).toBeNull()
+    expect(reduce(again, { type: 'replay' })).toMatchObject({ n: 19, announce: true })
+    expect(reduce(again, { type: 'elapsed' })).toMatchObject({ n: 20, announce: true })
+  })
+
   it('keeps manual control through jumps, layer replay and a step in either direction', () => {
     const initial = start(-2, false)
     expect(reduce(initial, { type: 'back' })).toBe(initial)

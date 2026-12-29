@@ -38,7 +38,7 @@ export function Concert({ services, initial, close, colors }: GameProps & {
 }) {
   const { storage } = services
   const [turn, dispatch] = useReducer(reduce, initial, start)
-  const { n, from, auto, queued, serial, ended } = turn
+  const { n, from, auto, queued, serial, ended, announce } = turn
   const [shown, setShown] = useState(-1)
   const [opened, setOpened] = useState(-1)
   const [jumping, setJumping] = useState(false)
@@ -91,8 +91,10 @@ export function Concert({ services, initial, close, colors }: GameProps & {
     clock.current.time = 0
     clock.current.touch = 0
     press.current = null
-    sound.current?.enter(n, from < n, from > n)
-  }, [n, from, serial, storage])
+    sound.current?.playCues(n, from < n, from > n)
+    // Rebuilding the layer leaves the current voice and its completion time intact.
+    if (announce) sound.current?.say(n, reveal + 0.12)
+  }, [n, from, serial, announce, storage])
 
   // Freeze the audio context and the animation together. An Android app switch
   // or a long pause in the keypad must never consume a number in the background.
@@ -128,7 +130,7 @@ export function Concert({ services, initial, close, colors }: GameProps & {
     const sync = () => {
       last = performance.now()
       if (document.hidden && press.current) {
-        if (press.current.peeling) dispatch({ type: 'replay' })
+        if (press.current.peeling) dispatch({ type: 'rebuild' })
         press.current = null
       }
     }
@@ -194,7 +196,7 @@ export function Concert({ services, initial, close, colors }: GameProps & {
     const finger = press.current
     if (!finger || finger.id !== e.pointerId) return
     press.current = null
-    if (finger.peeling) dispatch({ type: 'replay' })
+    if (finger.peeling) dispatch({ type: 'rebuild' })
     else if (e.type === 'pointerup') cue()
   }
 
