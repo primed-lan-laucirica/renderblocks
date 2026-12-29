@@ -1,4 +1,6 @@
 import { performer, star, oval } from './performer'
+import { figure } from './figures'
+import type { Series, Diagram } from './catalog'
 import { skin, type Skin } from './skin'
 import { chapter, reveal } from './sequence'
 
@@ -117,7 +119,7 @@ function burst(c: Pen, t: number, n: number) {
 }
 
 /** Keep just the current pair of skins across frames and discard the older one on a step. */
-export function stage(canvas: HTMLCanvasElement, designerColors: Record<number, string>) {
+export function stage(canvas: HTMLCanvasElement, designerColors: Record<number, string>, series: Series) {
   const c = canvas.getContext('2d')!
   const cache = new Map<number, Skin>()
   function texture(n: number) {
@@ -130,6 +132,8 @@ export function stage(canvas: HTMLCanvasElement, designerColors: Record<number, 
     return surface
   }
 
+  let current = 0
+  let diagram: Diagram
   return (n: number, from: number, time: number, clock: number, pulse: number, touch: number, peeling = false, weather = 0) => {
     const w = canvas.clientWidth, h = canvas.clientHeight
     if (!w || !h) return
@@ -150,7 +154,14 @@ export function stage(canvas: HTMLCanvasElement, designerColors: Record<number, 
     if (weather < 65) rain(c, width / scale, height / scale, clock, world)
     if (weather < 65) lights(c, n, pulse, time)
     platform(c, accent, pulse, Math.abs(Math.sin(pulse * Math.PI)))
-    performer(c, n, from, texture, time, pulse, accent, touch, peeling)
+    if (current !== n) {
+      current = n
+      diagram = series.at(n).diagram
+    }
+    if (diagram.kind === 'cube') {
+      const previous = series.id === 'cubes' ? from : peeling ? Math.max(1, diagram.side - 1) : diagram.side
+      performer(c, diagram.side, previous, texture, time, pulse, accent, touch, peeling)
+    } else figure(c, diagram, n, time, pulse, touch)
     if (weather < 65) burst(c, time - reveal, n)
     if (weather < 65 && n % 100 === 0) {
       burst(c, time - reveal - 1.5, n)

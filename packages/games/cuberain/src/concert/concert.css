@@ -7,57 +7,61 @@
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
 }
+.cc-library {
+  height: 100dvh;
+  overflow-y: auto;
+  color: white;
+  background: radial-gradient(ellipse at top, #244c80, #13193e 72%);
+  font-weight: 900;
+  user-select: none;
+  padding: max(12px, env(safe-area-inset-top)) 4vw 40px;
+}
+.cc-library header, .cc-library main { max-width: 1024px; margin: auto; }
+.cc-library header { display: grid; grid-template-columns: 48px auto 48px; align-items: center; text-align: center; }
+.cc-library header button { background: #fff; color: #20254e; font-size: 24px; height: 48px; border-radius: 50%; }
+.cc-library h1 { font-size: clamp(22px, 4vw, 38px); letter-spacing: -.04em; }
+.cc-library h2 { margin: 1.3rem 0 .6rem; color: #a1fcff; font-size: clamp(16px, 2.6vw, 23px); }
+.cc-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(10px, 1.5vw, 18px); align-items: start; }
 .cc-card {
-  position: relative;
-  flex: none;
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  border: 2px solid #a1fcff;
-  border-radius: 1.6rem;
-  background: linear-gradient(90deg, #142a69a1, #11154355, #1f11421a),
-    url('/games/cuberain/sky-2.webp') center 53% / cover;
-  box-shadow: 0 5px 0 #225288, 0 8px 24px #080d3e7a;
+  --edge: #96ffff;
+  --sky: url('/games/cuberain/sky-2.webp');
+  border: 2px solid var(--edge);
+  border-radius: 22px;
+  background: #222552;
+  box-shadow: 0 4px 0 #090e2b85;
   overflow: hidden;
 }
-.cc-start {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: clamp(5px, 2vw, 28px);
-  text-align: left;
-  padding: 8px clamp(12px, 2vw, 24px);
-  text-shadow: 0 3px #21194f, 0 2px 10px #201352;
-}
-.cc-start canvas {
-  display: block;
-  width: clamp(68px, 13vw, 136px);
-  height: clamp(78px, 13vw, 136px);
-}
-.cc-start b, .cc-start small { display: block; line-height: 1.14; }
-.cc-start b { font-size: clamp(19px, 4.4vw, 38px); letter-spacing: -.045em; }
-.cc-start small { margin-top: .4em; font-size: clamp(15px, 2.8vw, 22px); color: #bcfff7; }
-.cc-start i, .cc-resume {
+.cc-card:nth-child(4n+2) { --edge: #ffc3e7; --sky: url('/games/cuberain/sky-0.webp'); }
+.cc-card:nth-child(4n+3) { --edge: #ffdd80; --sky: url('/games/cuberain/sky-1.webp'); }
+.cc-card:nth-child(4n) { --edge: #c8b9ff; --sky: url('/games/cuberain/sky-3.webp'); }
+.cc-card button {
+  width: 100%;
+  cursor: pointer;
   display: grid;
   place-items: center;
-  border: 2px solid #fff6c4;
-  background: linear-gradient(#ffec8c, #ffbf35);
-  color: #212043;
-  box-shadow: 0 4px 0 #ac5a2c, 0 5px 14px #44214755;
-  border-radius: 999px;
+  position: relative;
+  min-height: 44px;
+  font-size: clamp(14px, 1.95vw, 21px);
+  line-height: 1.15;
 }
-.cc-start i { margin-left: auto; width: clamp(44px, 7vw, 66px); aspect-ratio: 1; }
-.cc-resume { padding: .65rem 1rem; margin-right: 1rem; color: #fff; background: #242053; box-shadow: none; }
-.cc button, .cc-card button { cursor: pointer; }
+.cc-card button:first-child {
+  background: linear-gradient(0deg, #19183f 0%, #201949e6 23%, transparent 60%), var(--sky) center / cover;
+  padding: 3px 0 12px;
+}
+.cc-card canvas { width: 100%; height: clamp(104px, 14vw, 155px); }
+.cc-card b { letter-spacing: -.025em; text-shadow: 0 2px 4px #141032; }
+.cc-card small { font-size: .8em; color: var(--edge); margin-top: .28em; }
+.cc-card i { position: absolute; top: 8px; right: 8px; border-radius: 50%; background: #ffdb62; padding: 6px; color: #352359; box-shadow: 0 2px #9f5621; }
+.cc-card svg { width: 16px; height: 16px; }
+.cc-card button:nth-child(2) { background: var(--edge); color: #171d43; font-size: clamp(13px, 1.7vw, 18px); }
+.cc button { cursor: pointer; }
 .cc button:focus-visible, .cc-card button:focus-visible { outline: 4px solid #fef08a; outline-offset: -4px; }
 .cc button:disabled { cursor: default; }
-.cc-start:active i, .cc-resume:active, .cc-key:active, .cc-jump button:active { transform: scale(.93); }
-@media (max-width: 620px) {
-  .cc-card { flex-direction: column; }
-  .cc-start { width: 100%; }
-  .cc-resume { width: calc(100% - 1.5rem); margin: 0 0 .75rem; }
+.cc-card button:active, .cc-key:active, .cc-jump button:active { transform: scale(.93); }
+@media (max-width: 740px) {
+  .cc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cc-card canvas { height: clamp(114px, 28vw, 150px); }
 }
-
 .cc {
   --night: #171c43;
   --cream: #fffdf4;
@@ -246,7 +250,7 @@
   .cc-toolbar button:first-child { margin-right: auto; }
   .cc-map { position: absolute; top: max(17dvh, calc(var(--key) + 12px)); left: auto; right: 0; translate: none; margin: 0; }
   .cc-equation { position: relative; padding: 0 .65em .35em; }
-  .cc-sum { max-width: 61vw; font-size: min(8.4dvh, 4.6vw) !important; }
+  .cc-sum { max-width: 61vw; font-size: min(8.4dvh, 4.6vw, var(--fit)) !important; }
   .cc-factors { font-size: 13px; }
   .cc-foot { margin-top: -3dvh; position: relative; }
   .cc-steps { display: none; }
@@ -293,4 +297,12 @@
   .cc-shortcuts button:last-child { grid-column: span 2; }
   .cc-shortcuts button { min-height: 44px; }
   .cc-pad button, .cc-pad output { min-height: clamp(44px, 7.8dvh, 60px); }
+}
+.cc-row .cc-range { width: auto; font-size: 15px; padding: 0 .75em; border-radius: 20px; color: #9efcef; }
+.cc-shortcuts button { font-size: clamp(13px, 2.7vw, 20px); }
+.cc-map { max-width: calc(100vw - 165px); line-height: 1.03; }
+@media (orientation: landscape) and (max-height: 590px) {
+  .cc-map { max-width: 23vw; font-size: 13px; }
+  .cc-map svg { display: none; }
+  .cc-factors { max-width: 57vw; }
 }

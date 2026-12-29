@@ -33,7 +33,7 @@ export function star(c: Pen, x: number, y: number, r: number, fill: string) {
   c.fill()
 }
 
-function visor(c: Pen, n: number, pulse: number, hit: number, accent: string) {
+export function visor(c: Pen, n: number, pulse: number, hit: number, accent: string) {
   const gleam = c.createLinearGradient(0, 26, 0, 72)
   gleam.addColorStop(0, '#465981')
   gleam.addColorStop(0.45, '#172043')
@@ -68,7 +68,7 @@ function visor(c: Pen, n: number, pulse: number, hit: number, accent: string) {
   c.stroke()
 }
 
-function ear(c: Pen, x: number, y: number, sign: number, pulse: number, accent: string) {
+export function ear(c: Pen, x: number, y: number, sign: number, pulse: number, accent: string) {
   c.save()
   c.translate(x, y)
   c.scale(sign, 1)

@@ -2,43 +2,50 @@ import { useEffect, useReducer, useRef, useState, type PointerEvent } from 'reac
 import type { GameProps } from '@renderblocks/kernel'
 import { ConcertAudio, type SoundPrefs } from './audio'
 import { Icon, Jump } from './Controls'
-import { advance, chapter, label, LIMIT, reduce, reveal, start } from './sequence'
+import { answerOf, type Series } from './catalog'
+import { advance, chapter, reduce, reveal, start } from './sequence'
 import { stage } from './stage'
 import { weatherFor, weatherLayer } from './weather'
 import './concert.css'
 
 type Colors = Record<number, string>
 
-// Render a still on the launcher, alongside the other seven animated canvases.
-export function ConcertCard({ last, launch, colors }: { last: number; launch: (n: number) => void; colors: Colors }) {
+export function ConcertCard({ series, last, launch, colors }: {
+  series: Series; last: number; launch: (n: number) => void; colors: Colors
+}) {
+  const cube = series.id === 'cubes'
   const preview = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const canvas = preview.current!
-    const draw = stage(canvas, colors)
-    const paint = () => draw(3, 3, 3, 2, 1.2, 0)
+    const draw = stage(canvas, colors, series)
+    const paint = () => draw(series.sample, series.sample, 3, 2, 1.2, 0)
     paint()
     const observer = new ResizeObserver(paint)
     observer.observe(canvas)
     return () => observer.disconnect()
-  }, [colors])
+  }, [colors, series])
 
   return (
-    <section className="cc-card">
-      <button className="cc-start" onClick={() => launch(1)} aria-label="Play Cube Concert from 1 cubed">
+    <article className="cc-card" data-series={series.id}>
+      <button className={cube ? 'cc-start' : 'cc-play'} onClick={() => launch(1)}
+        aria-label={cube ? 'Play Cube Concert from 1 cubed' : 'Play ' + series.title}>
         <canvas ref={preview} aria-hidden="true" />
-        <span><b>Cube Concert</b><small>1³ – {label(LIMIT)}³</small></span>
+        <b>{series.title}</b>
+        <small>{series.index(1)} – {series.index(series.limit)}</small>
         <i><Icon name="play" /></i>
       </button>
-      {last > 1 && <button className="cc-resume" onClick={() => launch(last)}>Resume {label(last)}³</button>}
-    </section>
+      {last > 1 && <button className={cube ? 'cc-resume' : 'cc-continue'} onClick={() => launch(last)}>
+        Resume {series.index(last)}
+      </button>}
+    </article>
   )
 }
 
-export function Concert({ services, initial, close, colors }: GameProps & {
-  initial: number; close: () => void; colors: Colors
+export function Concert({ services, initial, close, colors, series }: GameProps & {
+  series: Series; initial: number; close: () => void; colors: Colors
 }) {
   const { storage } = services
-  const [turn, dispatch] = useReducer(reduce, initial, start)
+  const [turn, dispatch] = useReducer(reduce, initial, at => start(at, true, series.limit))
   const { n, from, auto, queued, serial, ended, announce } = turn
   const [shown, setShown] = useState(-1)
   const [opened, setOpened] = useState(-1)
@@ -60,12 +67,18 @@ export function Concert({ services, initial, close, colors }: GameProps & {
   const sound = useRef<ConcertAudio | null>(null)
   const clock = useRef({ time: 0, total: 0, touch: 0 })
   const press = useRef<{ id: number; peelAt: number; peeling: boolean } | null>(null)
-  const { start: first, end } = chapter(n)
+  const page = chapter(n)
+  const first = Math.max(turn.first, page.start)
+  const end = Math.min(turn.limit, page.end)
+  const cube = series.id === 'cubes'
+  const item = cube ? 'cube' : 'number'
   const visible = shown === serial
   const peeling = opened === serial
-  const answer = label(n ** 3)
-  const base = label(n)
-  const restarting = n === LIMIT && !auto
+  const term = series.at(n)
+  const { value, places, base } = term
+  const answer = answerOf(term)
+  const detail = peeling ? term.held : term.detail
+  const restarting = n === turn.limit && !auto
 
   useEffect(() => services.onBack(() => {
     if (jumping) setJumping(false)
@@ -74,7 +87,7 @@ export function Concert({ services, initial, close, colors }: GameProps & {
   }), [services, close, jumping])
 
   useEffect(() => {
-    draw.current = stage(canvas.current!, colors)
+    draw.current = stage(canvas.current!, colors, series)
     atmosphere.current = weatherLayer(sky.current!)
     // Audio may be unavailable on older WebViews. The visual sequence still plays.
     try {
@@ -88,7 +101,7 @@ export function Concert({ services, initial, close, colors }: GameProps & {
       draw.current = null
       atmosphere.current = null
     }
-  }, [colors])
+  }, [colors, series])
 
   useEffect(() => {
     storage.set('concertMusic', options.music ? 'on' : 'off')
@@ -98,7 +111,7 @@ export function Concert({ services, initial, close, colors }: GameProps & {
   }, [options, storage, ended])
 
   useEffect(() => {
-    storage.set('concertSide', String(n))
+    storage.set(series.key, String(n))
     clock.current.time = 0
     clock.current.touch = 0
     press.current = null
@@ -106,9 +119,9 @@ export function Concert({ services, initial, close, colors }: GameProps & {
     // Rebuilding the layer leaves the current voice and its completion time intact.
     if (announce) {
       sound.current?.startNumber(n)
-      sound.current?.say(n, reveal + 0.12)
+      sound.current?.say(value, reveal + 0.12, places)
     }
-  }, [n, from, serial, announce, storage])
+  }, [n, from, serial, announce, storage, series, value, places])
 
   // Freeze the audio context and the animation together. An Android app switch
   // or a long pause in the keypad must never consume a number in the background.
@@ -192,7 +205,7 @@ export function Concert({ services, initial, close, colors }: GameProps & {
     setOptions(next)
     if (name === 'voice' && next.voice) {
       sound.current?.configure(ended ? { ...next, music: false } : next)
-      sound.current?.say(n, Math.max(0, reveal - clock.current.time))
+      sound.current?.say(value, Math.max(0, reveal - clock.current.time), places)
     }
   }
 
@@ -201,8 +214,7 @@ export function Concert({ services, initial, close, colors }: GameProps & {
     dispatch({ type: 'queue' })
   }
 
-  // On a hold the same seven pieces fly apart. Releasing rebuilds this cube,
-  // never skipping the next. Pointer capture keeps a wandering finger in control.
+  // Pointer capture keeps the hold active even if the finger drifts.
   const down = (e: PointerEvent<HTMLButtonElement>) => {
     if (!e.isPrimary || e.button !== 0) return
     e.currentTarget.setPointerCapture(e.pointerId)
@@ -218,16 +230,16 @@ export function Concert({ services, initial, close, colors }: GameProps & {
   }
 
   return (
-    <main className="cc" data-concert-side={n} data-playing={auto} onPointerDown={() => { if (!jumping) sound.current?.resume() }}>
+    <main className="cc" data-concert-side={n} data-series={series.id} data-playing={auto} onPointerDown={() => { if (!jumping) sound.current?.resume() }}>
       <div className="cc-sky cc-sky-0" />
       <div className="cc-sky cc-storm" style={{ opacity: Math.min(1, weather / 91),
         transitionDuration: override === null ? '1.35s' : '80ms' }} />
       <canvas className="cc-sky cc-weather" ref={sky} aria-hidden="true" />
       <header className="cc-toolbar">
-        <button className="cc-key" aria-label="Leave Cube Concert" onClick={close}><Icon name="back" /></button>
-        <button className="cc-key cc-map" aria-label="Jump to a cube" onClick={() => setJumping(true)}>
+        <button className="cc-key" aria-label={'Leave ' + series.title} onClick={close}><Icon name="back" /></button>
+        <button className="cc-key cc-map" aria-label={'Jump to a ' + item} onClick={() => setJumping(true)}>
           <Icon name="jump" />
-          <span>{label(first)}³ – {label(end)}³</span>
+          <span>{cube ? series.index(first) + ' – ' + series.index(end) : series.title}</span>
         </button>
         {(['voice', 'music'] as const).map(key => (
           <button key={key} className="cc-key" onClick={() => toggle(key)}
@@ -237,16 +249,15 @@ export function Concert({ services, initial, close, colors }: GameProps & {
         ))}
       </header>
       <button className="cc-equation" aria-label="Hear this answer again" disabled={!visible || !options.voice}
-        onClick={() => { clock.current.touch = 1; sound.current?.say(n) }}>
-        <span className="cc-sum" style={{ fontSize: 'min(' + 154 / (answer.length + base.length + 4) + 'vw, 8.4dvh, 84px)' }}>
-          <span>{base}³</span><span className="cc-equals">=</span>
+        onClick={() => { clock.current.touch = 1; sound.current?.say(value, 0, places) }}>
+        <span className="cc-sum" style={{ fontSize: 'min(' + 143 / (answer.length + base.length + 4) + 'vw, 8.4dvh, 84px)',
+          '--fit': 92 / (answer.length + base.length + 4) + 'vw' } as React.CSSProperties}>
+          <span>{base}</span><span className="cc-equals">=</span>
           {visible ? <strong key={serial}>{answer}</strong> : <span className="cc-wait">···</span>}
         </span>
-        <span className="cc-factors">
-          {peeling ? label(n - 1) + '³ + ' + label(n ** 3 - (n - 1) ** 3) : [base, base, base].join(' × ')}
-        </span>
+        <span className="cc-factors" style={{ fontSize: 'min(' + 122 / (detail.length + 1) + 'vw, clamp(13px, 2.9dvh, 28px))' }}>{detail}</span>
       </button>
-      <button className="cc-scene" aria-label="Tap for next cube or hold to take the layer apart"
+      <button className="cc-scene" aria-label={cube ? 'Tap for next cube or hold to take the layer apart' : 'Tap for next number or hold to explore'}
         onPointerDown={down} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up}
         onContextMenu={e => e.preventDefault()} onClick={e => { if (e.detail === 0) cue() }}>
         <canvas ref={canvas} aria-hidden="true" />
@@ -267,27 +278,27 @@ export function Concert({ services, initial, close, colors }: GameProps & {
       </div>
       <footer className="cc-foot">
         <div className="cc-steps" aria-hidden="true">
-          {Array.from({ length: 10 }, (_, i) => <i key={i} className={i + first === n ? 'here' : i + first < n ? 'done' : ''} />)}
+          {Array.from({ length: end - first + 1 }, (_, i) => <i key={i} className={i + first === n ? 'here' : i + first < n ? 'done' : ''} />)}
         </div>
         <div className="cc-controls">
-          <button className="cc-key" disabled={n === 1} onClick={() => dispatch({ type: 'back' })} aria-label="Previous cube">
+          <button className="cc-key" disabled={n === turn.first} onClick={() => dispatch({ type: 'back' })} aria-label={'Previous ' + item}>
             <Icon name="previous" />
           </button>
-          <button className="cc-key" aria-label="Replay this cube" onClick={() => dispatch({ type: 'replay' })}>
+          <button className="cc-key" aria-label={'Replay this ' + item} onClick={() => dispatch({ type: 'replay' })}>
             <Icon name="replay" />
           </button>
-          <button className="cc-key cc-auto" aria-label={auto ? 'Pause on this cube' : restarting ? 'Play from the beginning' : 'Play automatically'}
+          <button className="cc-key cc-auto" aria-label={auto ? 'Pause on this ' + item : restarting ? 'Play from the beginning' : 'Play automatically'}
             onClick={() => dispatch({ type: 'toggle' })}>
             <Icon name={auto ? 'pause' : 'play'} />
           </button>
           <button className={'cc-key cc-next' + (queued ? ' cc-queued' : '')}
-            aria-label={n === LIMIT ? 'Return to first cube' : 'Next cube'} onClick={() => dispatch({ type: 'next' })}>
-            <Icon name={n === LIMIT ? 'replay' : 'next'} />
+            aria-label={n === turn.limit ? 'Return to first ' + item : 'Next ' + item} onClick={() => dispatch({ type: 'next' })}>
+            <Icon name={n === turn.limit ? 'replay' : 'next'} />
           </button>
         </div>
       </footer>
-      {jumping && <Jump n={n} close={() => setJumping(false)} go={value => {
-        dispatch({ type: 'jump', n: value })
+      {jumping && <Jump n={n} series={series} close={() => setJumping(false)} go={(value, limit) => {
+        dispatch({ type: 'jump', n: value, limit: limit ?? series.limit, first: limit ? value : 1 })
         setJumping(false)
       }} />}
     </main>

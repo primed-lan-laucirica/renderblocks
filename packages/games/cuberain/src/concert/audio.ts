@@ -110,14 +110,14 @@ export class ConcertAudio {
     return this.options.voice && this.ctx.state === 'running' && this.speakingUntil > this.ctx.currentTime
   }
 
-  say(n: number, delay = 0) {
+  say(value: number, delay = 0, places = 0) {
     this.cancelVoice()
     if (!this.options.voice) return
     const request = this.request
     const due = this.ctx.currentTime + delay
     // Failed or stalled assets can't hold playback indefinitely.
     this.speakingUntil = due + 3
-    const words = numberToClips(n ** 3)
+    const words = numberToClips(value, places)
     void Promise.all(words.map(name => this.load('/games/shared/number/' + name + '.mp3')))
       .then(buffers => {
         if (request !== this.request || this.stopped || this.ctx.currentTime > this.speakingUntil) return

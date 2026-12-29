@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { label, LIMIT } from './sequence'
+import type { Series } from './catalog'
 
 const paths = {
   back: 'M21 12H3m8-8-8 8 8 8',
@@ -24,16 +24,25 @@ export function Icon({ name, off }: { name: keyof typeof paths; off?: boolean })
   )
 }
 
-const shortcuts = [1, 11, 21, 31, 41, 51, 61, 71, 81, 91, 100, 1_000, LIMIT]
-
-export function Jump({ n, go, close }: { n: number; go: (value: number) => void; close: () => void }) {
+export function Jump({ n, go, close, series }: {
+  n: number; go: (position: number, end?: number) => void; close: () => void; series: Series
+}) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [digits, setDigits] = useState('')
-  const value = Number(digits)
-  const valid = value >= 1 && value <= LIMIT
+  const [from, setFrom] = useState<number>()
+  const cube = series.id === 'cubes'
+  const title = cube ? 'Jump to a cube' : series.title
+  const value = Number(digits) - series.min + 1
+  const valid = !!digits && value >= 1 && value <= series.limit
+  const shortcuts = [1, 11, 21, 31, 41, 51, 61, 71, 81, 91, 100, 1000, 10_000, 100_000]
+    .filter(i => i < series.limit).concat(series.limit)
+  function choose(p: number) {
+    if (from === undefined) go(p)
+    else go(Math.min(from, p), Math.max(from, p))
+  }
   function press(digit: number) {
-    const next = digits + digit
-    if (Number(next) <= LIMIT && next !== '0') setDigits(next)
+    const next = digits === '0' ? String(digit) : digits + digit
+    if (Number(next) <= series.max && (next !== '0' || series.min === 0)) setDigits(next)
   }
   useEffect(() => {
     const el = dialog.current!
@@ -42,33 +51,37 @@ export function Jump({ n, go, close }: { n: number; go: (value: number) => void;
   }, [])
 
   return (
-    <dialog ref={dialog} className="cc-jump" aria-label="Jump to a cube" onCancel={close}
+    <dialog ref={dialog} className="cc-jump" aria-label={title} onCancel={close}
       onKeyDown={e => {
         if (/^[0-9]$/.test(e.key)) press(Number(e.key))
         if (e.key === 'Backspace') setDigits(digits.slice(0, -1))
         if (e.key === 'Enter' && valid) {
           e.preventDefault()
-          go(value)
+          choose(value)
         }
       }}>
       <div className="cc-row">
-        <h2>Jump to a cube</h2>
+        <h2>{title}</h2>
+        <button className="cc-range" onClick={() => {
+          setFrom(from === undefined ? (valid ? value : n) : undefined)
+          setDigits('')
+        }}>{from === undefined ? 'Set end' : series.index(from) + ' → ✕'}</button>
         <button onClick={close} aria-label="Close jump menu"><Icon name="close" /></button>
       </div>
       <div className="cc-choices">
         <div className="cc-shortcuts">
           {shortcuts.map(side => (
-            <button key={side} onClick={() => go(side)}>{label(side)}³</button>
+            <button key={side} onClick={() => choose(side)}>{series.index(side)}</button>
           ))}
         </div>
         <div className="cc-pad">
-          <output aria-label="Starting cube">{label(valid ? value : n)}³</output>
+          <output aria-label={cube ? 'Starting cube' : 'Position'}>{digits && !valid ? digits : series.index(valid ? value : n)}</output>
           {[1, 2, 3, 4, 5, 6, 7, 8, 9].map(digit => (
             <button key={digit} onClick={() => press(digit)}>{digit}</button>
           ))}
           <button aria-label="Erase digit" onClick={() => setDigits(digits.slice(0, -1))}><Icon name="clear" /></button>
           <button onClick={() => press(0)}>0</button>
-          <button aria-label="Go to cube" className="cc-go" disabled={!valid} onClick={() => go(value)}><Icon name="play" /></button>
+          <button aria-label={cube ? 'Go to cube' : 'Go to number'} className="cc-go" disabled={!valid} onClick={() => choose(value)}><Icon name="play" /></button>
         </div>
       </div>
     </dialog>
