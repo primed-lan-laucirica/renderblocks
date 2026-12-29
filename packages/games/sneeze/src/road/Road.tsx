@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { usePan } from '@renderblocks/scene/usePan'
 import type { Look } from '@renderblocks/designer/look'
+import { valley } from '../valley'
 import { drawPiece } from '../draw'
 import { drawShape } from './draw'
 import { count, DEPTH, high, type ChainId } from './chains'
@@ -100,15 +101,15 @@ interface Hung {
 
 /** The same road as Symbols' and the Story of Numbers': windows hung in turn above and below a winding line. */
 function layout(vw: number, vh: number) {
-  const h = Math.round(Math.min(vh * 0.25, 210))
+  const h = Math.round(Math.min(vh * 0.24, 202, vw * .39))
   const w = Math.round((h * 16) / 9)
-  const step = w * 0.62
+  const step = Math.max(127, w * 0.67)
   const mid = vh * 0.52
   const amp = vh * 0.045
   const period = step * 4.6
   const roadY = (x: number) => mid + amp * Math.sin((x / period) * Math.PI * 2)
   const thread = Math.max(16, vh * 0.04)
-  const start = Math.max(vw * 0.5, 400)
+  const start = vw < 800 ? vw * .5 : Math.max(vw * 0.5, 400)
   const hung: Hung[] = WINDOWS.map((win, i) => {
     const ax = start + i * step
     const ay = roadY(ax)
@@ -135,13 +136,27 @@ export function Road({ stars, lookFor, last, onOpen, onExit }: { stars: Set<Chai
     window.addEventListener('resize', on)
     return () => window.removeEventListener('resize', on)
   }, [])
+  const sceneRef = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const g = sceneRef.current?.getContext('2d')
+    if (!g) return
+    const draw = valley()
+    let frame = 0
+    const paint = (ms: number) => {
+      draw(g, size.w, size.h, size.h, ms / 1000, 0, 0)
+      frame = requestAnimationFrame(paint)
+    }
+    frame = requestAnimationFrame(paint)
+    return () => cancelAnimationFrame(frame)
+  }, [size])
   const { hung, width, roadY, titleW } = useMemo(() => layout(size.w, size.h), [size])
+  const tapped = useRef<Window | null>(null)
   const { track, cam, place, handlers } = usePan({
     width,
     viewW: size.w,
     onTap: (target) => {
       const win = target.closest('[data-window]')?.getAttribute('data-window') as Window | null | undefined
-      if (win && WINDOWS.includes(win)) onOpen(win)
+      tapped.current = win ?? null
     },
   })
   // Opening: straight to where he last was.
@@ -172,8 +187,10 @@ export function Road({ stars, lookFor, last, onOpen, onExit }: { stars: Set<Chai
   )
 
   return (
-    <div className="h-dvh w-full relative overflow-hidden select-none touch-none bg-gradient-to-b from-orange-100 to-amber-50 text-slate-900" {...handlers}>
+    <div className="sn-road h-dvh w-full relative overflow-hidden select-none touch-none bg-gradient-to-b from-orange-100 to-amber-50 text-slate-900" {...handlers}
+      onPointerDown={e => { tapped.current = null; handlers.onPointerDown(e) }}>
       <style>{`@keyframes sneeze-glow { 0%, 100% { box-shadow: 0 0 0 4px #facc15, 0 0 18px 4px #facc1588 } 50% { box-shadow: 0 0 0 4px #facc15, 0 0 34px 12px #facc15aa } }`}</style>
+      <canvas aria-hidden="true" ref={sceneRef} width={size.w} height={size.h} className="absolute inset-0 pointer-events-none" />
       <div ref={track} className="absolute left-0 top-0 h-full" style={{ width }}>
         <svg width={width} height={size.h} className="absolute left-0 top-0 pointer-events-none" aria-hidden="true">
           {stretches.map((s) => (
@@ -184,9 +201,9 @@ export function Road({ stars, lookFor, last, onOpen, onExit }: { stars: Set<Chai
           ))}
         </svg>
         {/* The title, where the road begins. */}
-        <div className="absolute flex items-end" style={{ left: 32, top: 0, height: size.h * 0.42, width: titleW }}>
+        <div className="absolute flex items-end max-[799px]:hidden" style={{ left: 32, top: 0, height: size.h * 0.42, width: titleW }}>
           <div className="font-black text-slate-700" style={{ fontSize: 'clamp(28px, min(7dvh, 8vw), 60px)', lineHeight: 1.05 }} aria-label="The sneeze road">
-            Sneeze 🤧
+            Sneeze²
           </div>
         </div>
         {/* Where each stretch begins: its name, on the road. */}
@@ -195,7 +212,7 @@ export function Road({ stars, lookFor, last, onOpen, onExit }: { stars: Set<Chai
             key={`stage-${s.name}`}
             data-stage={s.name}
             className="absolute z-[1] rounded-full px-3 py-0.5 whitespace-nowrap pointer-events-none text-white font-black text-base shadow"
-            style={{ left: i === 0 ? 32 : s.x, transform: i === 0 ? 'translateY(-50%)' : 'translate(-50%, -50%)', top: roadY(i === 0 ? 32 : s.x), background: s.colour }}
+            style={{ left: i === 0 ? 12 : s.x, transform: i === 0 ? 'translateY(-50%)' : 'translate(-50%, -50%)', top: roadY(i === 0 ? 32 : s.x), background: s.colour }}
           >
             {i + 1} · {s.name}
           </div>
@@ -211,8 +228,12 @@ export function Road({ stars, lookFor, last, onOpen, onExit }: { stars: Set<Chai
               <button
                 type="button"
                 data-window={p.win}
+                onClick={e => {
+                  // Let the tap finish here before rendering the start cards under the finger.
+                  if (tapped.current === p.win || e.detail === 0) onOpen(p.win)
+                }}
                 aria-label={`${i + 1}: ${NAMES[p.win]}${starred ? ', star earned' : ''}`}
-                className="absolute rounded-2xl bg-white p-1.5"
+                className="absolute rounded-3xl bg-white p-2"
                 style={{ left: p.x, top: p.y, width: p.w, height: p.h, border: `4px solid ${colour}`, boxShadow: glow ? undefined : '0 4px 14px rgba(120,53,15,0.25)', animation: glow ? 'sneeze-glow 1.6s ease-in-out infinite' : undefined }}
               >
                 <div className="w-full h-full pointer-events-none">
@@ -221,7 +242,7 @@ export function Road({ stars, lookFor, last, onOpen, onExit }: { stars: Set<Chai
                 {starred && <span className="absolute -top-4 -right-3 text-3xl pointer-events-none">⭐</span>}
               </button>
               {/* Its number and name, on the side away from the road. */}
-              <div className="absolute text-center whitespace-nowrap pointer-events-none font-black text-lg text-slate-700" style={{ left: p.x - 30, width: p.w + 60, top: p.above ? p.y - 32 : p.y + p.h + 6 }}>
+              <div className="sn-name absolute text-center whitespace-nowrap pointer-events-none font-black text-lg text-slate-700" style={{ left: p.x - 30, width: p.w + 60, top: p.above ? p.y - 32 : p.y + p.h + 6 }}>
                 <span className="inline-flex items-center justify-center w-7 h-7 mr-2 rounded-full text-white text-base tabular-nums" style={{ background: colour }}>
                   {i + 1}
                 </span>

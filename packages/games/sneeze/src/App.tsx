@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { numberToClips, playClips, type GameProps } from '@renderblocks/kernel'
+import { numberVoice, reading, decimalReading, type GameProps } from '@renderblocks/kernel'
 import { bounds } from '@renderblocks/designer/draw'
 import { DEFAULT_LOOK, fromDesign, type Design, type Look } from '@renderblocks/designer/look'
 import { drawPiece, LIMB, squareShape } from './draw'
-import { choices, fmt, ROUNDS, show, sizesOf, sneeze, sqrt, squaresAround, stopsOf, value, wears, type Choice, type Rule, type Sneeze } from './rules'
+import { choices, fmt, ROUNDS, show, sizesOf, sneeze, sqrt, squaresAround, stopsOf, wears, type Choice, type Rule, type Sneeze } from './rules'
 import { initPhysics, Stage, STEP, type Piece } from './sim'
-import { choo, correct, pop, sniff, squarePower, thud, wake, windup, wrong } from './sound'
+import { valley, gust, shadow } from './valley'
+import { motion, subdivision, traceCut } from './finish'
+import { SoundButton } from './SoundButton'
+import './sneeze.css'
+import { burst, say, choo, correct, pop, sniff, squarePower, thud, wake, windup, wrong } from './sound'
 import { CHAINS, hasStar, MASH_MS, startOf, type ChainId } from './road/chains'
 import { Road } from './road/Road'
 import { Starts } from './road/Starts'
@@ -33,7 +37,10 @@ function legsShare(look: Look): number {
 }
 
 /** A number of cells (100^-k blocks) as number-voice clips: 0.0036 is "zero point zero zero three six". */
-const clipsOf = (cells: bigint, k: number) => numberToClips(value(cells, k), 2 * k)
+function clipsOf(cells: bigint, k = 0) {
+  const text = show(cells, k)
+  return text.includes('.') ? decimalReading(text, numberVoice()) : reading(cells / 100n ** BigInt(k), 0, numberVoice())
+}
 
 /** The Square Club starts: 4 to 400. */
 const SQUARES = Array.from({ length: 19 }, (_, i) => BigInt(i + 2))
@@ -116,6 +123,15 @@ function App({ services }: GameProps) {
     setStart((s) => ({ side, key: (s?.key ?? 0) + 1 }))
   }
 
+  useEffect(() => services.onBack(() => {
+    if (keypad) setKeypad(false)
+    else if (start) setStart(null)
+    else if (stop) setStop(null)
+    else if (at !== 'road') setAt('road')
+    else return false
+    return true
+  }), [services, keypad, start, stop, at])
+
   if (stop)
     return <RoadPlay key={stop.key} stop={stop.id} n={stop.n} guess={guess} starred={stars.has(stop.id)} lookFor={lookFor} onStart={(n) => openStop(stop.id, n)} onGuess={onGuess} onBack={() => setStop(null)} />
 
@@ -155,7 +171,7 @@ function App({ services }: GameProps) {
   }
 
   const card = (side: bigint, top?: string) => (
-    <button key={`${top ?? ''}${side}`} type="button" onClick={() => go(side)} className="relative h-36 rounded-2xl shadow p-2 flex flex-col items-center bg-white text-slate-700 active:scale-95 transition-transform">
+    <button key={`${top ?? ''}${side}`} data-square={String(side * side)} type="button" onClick={() => go(side)} className="relative h-36 rounded-2xl shadow p-2 flex flex-col items-center bg-white text-slate-700 active:scale-95 transition-transform">
       {top && <span className="text-xs font-black text-orange-600 leading-none">{top}</span>}
       <div className="flex-1 w-full min-h-0">
         <Portrait side={side} look={lookFor(side * side)} />
@@ -167,7 +183,7 @@ function App({ services }: GameProps) {
     </button>
   )
   return (
-    <div className="h-dvh flex flex-col bg-gradient-to-b from-orange-100 to-amber-50 text-slate-900 select-none">
+    <div className="sn-select h-dvh flex flex-col bg-gradient-to-b from-orange-100 to-amber-50 text-slate-900 select-none">
       <div className="flex items-center gap-2 p-2">
         <button type="button" onClick={() => setAt('road')} className="w-12 h-12 rounded-full bg-white shadow text-2xl font-bold shrink-0" aria-label="Back">
           ←
@@ -292,13 +308,14 @@ function SizeSlider({ side, k, choice, guess, onChoice, onSliding }: { side: big
     const v = b + d * z.step
     if (v >= z.min && v <= z.max) onChoice(as(v))
   }
+  const together = z.ring !== null && z.big !== null && Math.abs(xOf(z.ring) - xOf(z.big)) < 68
   const mark = (v: bigint | null, label: string, r: Rule) =>
     v !== null && (
       <button
         type="button"
         onClick={() => onChoice(r)}
         className={`absolute -top-9 -translate-x-1/2 h-7 px-2 rounded-full text-xs font-black whitespace-nowrap shadow ${choice === r ? 'bg-orange-500 text-white' : 'bg-white text-slate-600'}`}
-        style={{ left: xOf(v) }}
+        style={{ left: together && r === 'big' ? xOf(z.ring!) + 66 : xOf(v) }}
       >
         {label}
       </button>
@@ -483,6 +500,8 @@ function Play({
     let cam: Camera | null = null
     let ph: Phase = 'ready'
     let phaseAt = 0
+    const background = valley()
+    const pose = motion()
     let punch = 0
     // A tap made while the last one was still flying.
     let queued = false
@@ -529,6 +548,7 @@ function Play({
           live.current = { ...live.current, choice: live.current.rule }
           setChoice(live.current.rule)
         }
+        burst()
         sneezedRing = r.ring
         sneezedAt = performance.now() / 1000
         setLast({ ...r.s, picked, missed })
@@ -605,7 +625,7 @@ function Play({
       const hit = [...hits].reverse().find((r) => x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1)
       if (hit) {
         wake()
-        playClips(clipsOf(hit.n, hit.k))
+        say(clipsOf(hit.n, hit.k))
         return
       }
       // On the square that's waiting (or one he dropped, even still falling): it might be picked up (to put back in its ring).
@@ -673,7 +693,8 @@ function Play({
     const frame = (now: number) => {
       if (!alive || !stage) return
       const t = now / 1000
-      acc = Math.min(0.1, acc + (now - prevNow) / 1000)
+      const dt = Math.max(0, Math.min(.1, (now - prevNow) / 1000))
+      acc = Math.min(0.1, acc + dt)
       prevNow = now
       while (acc >= STEP) {
         for (const th of stage.step()) thud(th.strength, Math.min(1, Math.log10(1 + th.size)))
@@ -719,7 +740,7 @@ function Play({
 
       const w = el.clientWidth
       const h = el.clientHeight
-      const dpr = Math.min(2, window.devicePixelRatio || 1)
+      const dpr = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(1800000 / (w * h)))
       if (el.width !== Math.round(w * dpr) || el.height !== Math.round(h * dpr)) {
         el.width = Math.round(w * dpr)
         el.height = Math.round(h * dpr)
@@ -735,19 +756,19 @@ function Play({
         x1 = Math.max(x1, p.cur.x + r)
         top = Math.max(top, p.cur.y + r)
       }
-      const needW = (x1 - x0) * 1.25
+      const needW = (x1 - x0) * (focus.length === 1 ? 1.19 : 1.14)
       const needH = top * 1.5
       // Room at the top for the buttons and the sum, at the bottom for the floor.
-      const low = ph === 'guessing' ? Math.min(0.42, 190 / h) : Math.max(0.12, Math.min(0.3, 150 / h))
+      const low = ph === 'guessing' ? Math.min(0.42, 190 / h) : Math.max(0.16, Math.min(0.34, Math.max(150, (h - w) * .45) / h))
       const want: Camera = { x: (x0 + x1) / 2, low, logScale: Math.log(Math.min(w / needW, (h * (0.92 - low)) / needH)) }
       if (!cam) cam = want
       else if (ph === 'held' || ph === 'snapping') {
         // Still while he carries it, so the ring doesn't move away from his finger.
       } else {
-        const k = 1 - Math.exp(-STEP * 60 * 0.06)
+        const k = 1 - Math.exp(-dt * (live.current.seeAll ? 5 : 4))
         cam = { x: cam.x + (want.x - cam.x) * k, low: cam.low + (want.low - cam.low) * k, logScale: cam.logScale + (want.logScale - cam.logScale) * k }
       }
-      punch *= 0.9
+      punch *= 0.9 ** (dt * 60)
       const scale = Math.exp(cam.logScale) * (1 + 0.06 * punch)
       // Screen from stage (computed in doubles, so a ten-billionth of the screen is still exact).
       const sx = (x: number) => w / 2 + (x - cam!.x) * scale
@@ -757,15 +778,7 @@ function Play({
       const sy = (y: number) => floorY - y * scale
 
       g.setTransform(dpr, 0, 0, dpr, 0, 0)
-      const sky = g.createLinearGradient(0, 0, 0, h)
-      sky.addColorStop(0, '#FFF7ED')
-      sky.addColorStop(1, '#FFEDD5')
-      g.fillStyle = sky
-      g.fillRect(0, 0, w, h)
-      g.fillStyle = '#E7D3B5'
-      g.fillRect(0, floorY, w, h - floorY)
-      g.fillStyle = '#C9AE88'
-      g.fillRect(0, floorY, w, 3)
+      background(g, w, h, floorY, t, stage.current.k, Math.max(0, 1 - (t - sneezedAt) * 1.35))
 
       const labels: { x: number; y: number; size: number; text: string; n: bigint; k: number }[] = []
       let preview: { x: number; y: number; size: number; text: string } | null = null
@@ -795,15 +808,29 @@ function Play({
               ? { ...base, eyes: 'sleepy', mouth: 'grin' }
               : base
         g.setTransform(dpr, 0, 0, dpr, 0, 0)
+        squash = pose(p, p.settled, t, squash, since)
+        shadow(g, cx, floorY, px, floorY - cy - px / 2)
+        const inhale = isCur && (ph === 'windup' || ph === 'choo' || ph === 'guessing')
+        if (inhale || p === sneezedRing) {
+          gust(g, cx, cy, px, inhale ? since : t - sneezedAt, inhale, isCur)
+        }
         g.translate(cx, cy)
         g.rotate(-angle)
         // Squash about the bottom edge.
         g.translate(0, px / 2)
-        g.scale(1 + 0.07 * squash, 1 - 0.12 * squash)
+        g.scale(1 + 0.11 * squash, 1 - 0.12 * squash)
         g.translate(0, -px / 2)
         g.scale(perBlock, -perBlock)
         g.translate(-side / 2, -side / 2)
-        drawPiece(g, p.n, p.side, p.hole, look, perBlock, 0, p.k, like)
+        const cut = inhale && ph !== 'guessing' ? stage.peek(live.current.choice) : null
+        drawPiece(g, p.n, p.side, p.hole, look, perBlock, isCur && ph === 'flying' ? Math.sin(t * 9) : 0, p.k, like, cut ? () => {
+          const core = side * Number(cut.outSide) / Number(cut.side)
+          const inset = (side - core) / 2
+          if (cut.k > p.k) subdivision(g, side, Number(cut.side), perBlock, ph === 'choo' ? 1 : since)
+          g.beginPath()
+          g.rect(inset, inset, core, core)
+          traceCut(g, perBlock, t)
+        } : undefined)
         // The square picked on the slider (or while he slides): a dashed hole where it would come out, and what it is.
         const c = live.current.choice
         if (isCur && (typeof c === 'object' || live.current.sliding) && (ph === 'ready' || ph === 'done')) {
@@ -822,7 +849,7 @@ function Play({
             preview = { x: cx, y: cy, size: Math.max(18, Math.min(56, hs * perBlock * 0.3)), text: live.current.guess ? '?' : show(s.out, s.k) }
           }
         }
-        if (px >= 14) labels.push({ x: cx, y: cy - px * 0.5 * (1 - 0.12 * squash) - (look.hat !== 'none' ? px * 0.25 : 0), size: Math.max(16, Math.min(48, 0.16 * px)), text: show(p.n, p.k), n: p.n, k: p.k })
+        if (px >= 14) labels.push({ x: cx, y: cy - px * 0.5 * (1 - 0.12 * squash) - Math.min(17, perBlock * .34, px * .09) - (look.hat !== 'none' ? px * 0.25 : 0), size: Math.max(16, Math.min(48, 0.16 * px)), text: show(p.n, p.k), n: p.n, k: p.k })
       }
       // Numberlings: plain bold black, upright, above each one.
       g.setTransform(dpr, 0, 0, dpr, 0, 0)
@@ -838,12 +865,16 @@ function Play({
         g.textBaseline = 'alphabetic'
       }
       g.textAlign = 'center'
-      g.fillStyle = '#000'
+      g.fillStyle = '#201449'
       hits = []
       ;(window as unknown as { __sneezeHits?: typeof hits }).__sneezeHits = hits
       for (const l of labels) {
         g.font = `800 ${Math.round(l.size)}px Nunito, system-ui, sans-serif`
         const y = l.y - l.size * 0.35
+        g.lineJoin = 'round'
+        g.lineWidth = Math.max(4, l.size * .19)
+        g.strokeStyle = '#ffffffe8'
+        g.strokeText(l.text, l.x, y)
         g.fillText(l.text, l.x, y)
         // A generous target round the number.
         const half = g.measureText(l.text).width / 2 + 12
@@ -884,21 +915,24 @@ function Play({
   // Right first time gets the tick.
   const right = last && last.picked !== undefined && last.picked === last.out && !last.missed
   // Decimal sums are long (0.0036 − 0.0016 = 0.0020): smaller, so a phone shows it all.
-  const long = !!last && (show(last.whole, last.k) + show(last.out, last.k) + show(last.ring, last.k)).length > 15
+  const long = last
+    ? (show(last.whole, last.k) + show(last.out, last.k) + show(last.ring, last.k)).length > 15
+    : (fmt(whole) + fmt(side) + fmt(side)).length > 15
   // The sum as shown, as number-voice clips (said only when he taps it).
   const sumClips = !last
-    ? [...numberToClips(whole), 'equals', ...numberToClips(side), 'times', ...numberToClips(side)]
+    ? [...clipsOf(whole), 'equals', ...clipsOf(side), 'times', ...clipsOf(side)]
     : flip
       ? [...clipsOf(last.out, last.k), 'plus', ...clipsOf(last.ring, last.k), 'equals', ...clipsOf(last.whole, last.k)]
       : [...clipsOf(last.whole, last.k), 'minus', ...clipsOf(last.ring, last.k), 'equals', ...clipsOf(last.out, last.k)]
 
   return (
-    <div className="h-dvh w-full relative overflow-hidden select-none bg-orange-50">
+    <div className="sn-stage h-dvh w-full relative overflow-hidden select-none bg-orange-50">
       <canvas ref={canvas} className="absolute inset-0 w-full h-full touch-none" />
       <div className="absolute top-3 left-3 flex gap-2">
         <button type="button" onClick={onBack} className="w-12 h-12 rounded-full bg-white/90 shadow text-2xl font-bold" aria-label="Back">
           ←
         </button>
+        <SoundButton />
       </div>
       <div className="absolute top-3 right-3 flex gap-2">
         <button
@@ -914,14 +948,15 @@ function Play({
         </button>
       </div>
       {/* The sum: the last sneeze. A tap says it; ⇄ turns it round (100 − 36 = 64 ⇄ 64 + 36 = 100: it lands on the square that came out). */}
-      <div className="absolute top-[4.25rem] inset-x-3 sm:inset-x-auto sm:top-3 sm:left-1/2 sm:-translate-x-1/2 sm:max-w-[calc(100%-8.5rem)] flex gap-2">
+      <div className="sn-equation absolute top-[4.25rem] inset-x-3 sm:inset-x-auto sm:top-3 sm:left-1/2 sm:-translate-x-1/2 sm:max-w-[calc(100%-16rem)] flex gap-2">
       <button
         type="button"
         onClick={() => {
           wake()
-          playClips(sumClips)
+          say(sumClips)
         }}
         className={`flex-1 min-w-0 h-14 rounded-2xl bg-white/90 shadow font-black tabular-nums sm:text-3xl ${long ? 'px-2 text-lg' : 'px-4 text-2xl'} text-slate-800 whitespace-nowrap overflow-hidden text-ellipsis active:scale-95 transition-transform`}
+        data-long={long || undefined}
         aria-label="The sum"
       >
         {sliding && next ? (

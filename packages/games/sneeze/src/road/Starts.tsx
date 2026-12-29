@@ -99,7 +99,7 @@ export function Starts({ stop, starred, guess, last, lookFor, onGuess, onPick, o
   const colour = STAGES[stageOf(stop)].colour
   const [keypad, setKeypad] = useState(false)
   return (
-    <div className="h-dvh flex flex-col bg-gradient-to-b from-orange-100 to-amber-50 text-slate-900 select-none">
+    <div className="sn-select h-dvh flex flex-col bg-gradient-to-b from-orange-100 to-amber-50 text-slate-900 select-none">
       <div className="flex items-center gap-2 p-2">
         <button type="button" onClick={onBack} className="w-12 h-12 rounded-full bg-white shadow text-2xl font-bold shrink-0" aria-label="Back">
           ←

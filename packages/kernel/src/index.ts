@@ -23,7 +23,7 @@ export {
   stopSpeech,
   OPERATOR_CLIP,
 } from './numberSpeech'
-export { NumberReader, reading, decimalReading, type NumberVoice } from './numberReader'
+export { NumberReader, numberVoice, reading, decimalReading, type NumberVoice } from './numberReader'
 
 // Shared Learning Frontier & Validation Quizlets (used by Kernel, Progress, and Proximal)
 export {

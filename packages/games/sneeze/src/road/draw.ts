@@ -4,6 +4,7 @@
  * the bottom-left corner at 0, 0, y up. No legs: these stand on the floor
  * and on each other.
  */
+import { glaze } from '../finish'
 import { drawBlocksAt, drawBody, drawFeatures } from '@renderblocks/designer/draw'
 import { colourOf, type Shape as Body } from '@renderblocks/designer/shapes'
 import type { Look } from '@renderblocks/designer/look'
@@ -51,6 +52,12 @@ function drawDeep(ctx: CanvasRenderingContext2D, s: Shape, look: Look, px: numbe
     ctx.closePath()
     ctx.fillStyle = fill
     ctx.fill()
+    if (!shade && px >= 7) {
+      ctx.save()
+      ctx.translate(...p[0])
+      glaze(ctx, px)
+      ctx.restore()
+    }
     if (shade) {
       ctx.fillStyle = shade > 0 ? `rgba(255,255,255,${shade})` : `rgba(0,0,0,${-shade})`
       ctx.fill()
@@ -149,12 +156,17 @@ export function drawShape(ctx: CanvasRenderingContext2D, s: Shape, look: Look, p
       ctx.strokeStyle = 'rgba(0,0,0,0.35)'
       ctx.strokeRect(0, 0, s.length, s[0])
     }
+    ctx.beginPath()
+    ctx.rect(0, 0, s.length, s[0])
+    glaze(ctx, px)
     return features(ctx, n, s[0], s.length, look)
   }
   // A big one (Lan, Nov 13: much higher numbers): its outline filled in its colour, ruled into blocks while they are big enough to see.
   if (count(s) > BLOCK_BY_BLOCK) drawBig(ctx, s, n, px)
   // Block by block, column by column from the left, in the number's colours.
   else drawBlocksAt(ctx, n, s.flatMap((h, x) => Array.from({ length: h }, (_, y) => ({ x, y }))), px)
+  outline(ctx, s, 0, 0, px)
+  glaze(ctx, px)
   // The face goes at the top of its tallest columns.
   const top = high(s)
   const from = s.indexOf(top)

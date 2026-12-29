@@ -1,0 +1,71 @@
+.sn-road, .sn-stage, .sn-select {
+  -webkit-tap-highlight-color: transparent;
+  font-family: "Nunito", ui-rounded, system-ui, sans-serif;
+}
+.sn-road [data-window], .sn-select [data-square], .sn-select [data-start] {
+  background: linear-gradient(150deg,#fff 45%,#edfbff);
+  border-radius: 22px;
+}
+.sn-road [data-window] { transition: scale .14s; }
+.sn-road [data-window]:active { scale: .97; }
+.sn-road .sn-name, .sn-road [aria-label="The sneeze road"] {
+  color: #271f54;
+  text-shadow: 0 2px 0 white, 0 0 8px white;
+}
+.sn-road .sn-name span { text-shadow: none; }
+.sn-select {
+  background: linear-gradient(#88ddff,#cff6ff 44%,#fff1cf);
+}
+.sn-select [data-square], .sn-select [data-start] {
+  border: 2px solid white;
+  box-shadow: 0 4px #78acd1, 0 8px 14px #1967a528;
+}
+.sn-select [data-square]:nth-child(3n+2), .sn-select [data-start]:nth-child(3n+2) {
+  background: linear-gradient(145deg,#fff 52%,#fff1c3);
+}
+.sn-select [data-square] span:last-child, .sn-select [data-start] span:last-child { color: #525789; }
+.sn-stage { background: #80d6ff; }
+.sn-stage button.rounded-full, .sn-road button.rounded-full {
+  background-color: #fff;
+  color: #332e62;
+  box-shadow: 0 4px #42639455;
+}
+.sn-stage button[aria-label="Follow the sneezer"] { background-color: #ffbf49; }
+.sn-stage .sn-audio[aria-pressed="false"] { color: #7e779f; }
+.sn-stage [aria-label="The sum"], .sn-stage [aria-label="All of them"] {
+  background: #241c54f5;
+  border: 2px solid #fff;
+  color: #fff;
+  box-shadow: 0 4px #2c215566;
+  line-height: 1.08;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
+.sn-stage [aria-label="All of them"] { color: #94ffec; }
+.sn-stage [aria-label="The sum"] .text-orange-600 { color: #ffe282; }
+.sn-stage [aria-label="The sum"] .text-emerald-600 { color: #64ffb3; }
+.sn-stage [data-label], .sn-stage [data-label-y] { color: #42365f; }
+.sn-stage [data-label].text-orange-600 { color: #b53606; }
+.sn-stage [data-step] { background-color: #fffffff0; }
+.sn-stage [data-step]:active { background: #ffdf80; }
+@media (max-width: 640px) {
+  .sn-stage [aria-label="The sum"] { padding-inline: 5px; font-size: clamp(15px,5.5vw,23px); }
+  .sn-stage [aria-label="All of them"] { font-size: 15px; }
+}
+@media (max-height: 480px) {
+  .sn-stage [aria-label="The sum"] { height: 44px; font-size: 18px; padding-inline: 6px; }
+  .sn-stage [aria-label="All of them"] { height: 34px; font-size: 14px; }
+  .sn-road .sn-name { font-size: 14px; }
+}
+.sn-stage [aria-label="The sum"][data-long] {
+  font-size: clamp(13px, 4vw, 20px);
+  padding-inline: 6px;
+  line-height: 1.04;
+}
+@media (max-width: 640px) {
+  .sn-stage [aria-label="The sum"][data-long] { font-size: clamp(12px, 3.75vw, 16px); }
+}
+@media (max-height: 480px) {
+  .sn-stage [aria-label="The sum"][data-long] { font-size: 15px; }
+}

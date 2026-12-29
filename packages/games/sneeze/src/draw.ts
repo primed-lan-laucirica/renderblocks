@@ -6,6 +6,7 @@
  * fades as the blocks get too small to see. Faces, arms, legs and hats are
  * the Designer's, so a square wears his design for its number.
  */
+import { edges, glaze } from './finish'
 import { drawBody, drawFeatures, PER_BLOCK } from '@renderblocks/designer/draw'
 import { bandColour, bands, colourOf, type Band, type Shape } from '@renderblocks/designer/shapes'
 import type { Look } from '@renderblocks/designer/look'
@@ -189,7 +190,7 @@ function drawRingFeatures(ctx: CanvasRenderingContext2D, n: bigint, side: bigint
  * 3, each of its blocks `per` cells), with a fine grid for the tenths and a
  * firmer line every ten of them, so a whole block or a tenth still shows.
  */
-function drawDecimal(ctx: CanvasRenderingContext2D, n: bigint, per: number, side: number, hole: number, look: Look, px: number, wave: number) {
+function drawDecimal(ctx: CanvasRenderingContext2D, n: bigint, per: number, side: number, hole: number, look: Look, px: number, wave: number, overlay?: () => void) {
   const bs = bands(n)
   for (let v = 0; v < Number(n); v++) {
     const { fill } = colourOf(n, BigInt(v), bs)
@@ -228,6 +229,8 @@ function drawDecimal(ctx: CanvasRenderingContext2D, n: bigint, per: number, side
   ctx.lineWidth = 2 / px
   ctx.strokeStyle = 'rgba(0,0,0,0.45)'
   ctx.stroke()
+  glaze(ctx, px)
+  overlay?.()
   if (hole) drawRingFeatures(ctx, n, BigInt(side), BigInt(hole), look, wave)
   else drawSquareFeatures(ctx, n, BigInt(side), look, wave)
 }
@@ -236,8 +239,9 @@ function drawDecimal(ctx: CanvasRenderingContext2D, n: bigint, per: number, side
  * A whole piece in its cell units: a square or a ring, with its face. `k`:
  * counted in tenths or hundredths; `wears` is the number it looks like then.
  */
-export function drawPiece(ctx: CanvasRenderingContext2D, n: bigint, side: bigint, hole: bigint, look: Look, px: number, wave = 0, k = 0, wears?: { n: bigint; per: number }) {
-  if (k > 0 && wears) return drawDecimal(ctx, wears.n, wears.per, Number(side), Number(hole), look, px, wave)
+export function drawPiece(ctx: CanvasRenderingContext2D, n: bigint, side: bigint, hole: bigint, look: Look, px: number, wave = 0, k = 0, wears?: { n: bigint; per: number }, overlay?: () => void) {
+  edges(ctx, Number(side), Number(hole), px, colourOf(wears?.n ?? n, 0n).fill)
+  if (k > 0 && wears) return drawDecimal(ctx, wears.n, wears.per, Number(side), Number(hole), look, px, wave, overlay)
   const a = Number(side)
   if (hole === 0n) drawBody(ctx, n, squareShape(side), [], px)
   else drawRingBody(ctx, n, a, Number(hole), px)
@@ -251,6 +255,9 @@ export function drawPiece(ctx: CanvasRenderingContext2D, n: bigint, side: bigint
     ctx.strokeStyle = 'rgba(0,0,0,0.3)'
     ctx.stroke()
   }
+  ringPath(ctx, a, Number(hole))
+  glaze(ctx, px)
+  overlay?.()
   if (hole === 0n) drawSquareFeatures(ctx, n, side, look, wave)
   else drawRingFeatures(ctx, n, side, hole, look, wave)
 }

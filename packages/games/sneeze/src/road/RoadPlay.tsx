@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { numberToClips, playClips } from '@renderblocks/kernel'
+import { numberVoice, reading, decimalReading } from '@renderblocks/kernel'
 import type { Look } from '@renderblocks/designer/look'
-import { choo, correct, pop, sniff, thud, wake, windup, wrong } from '../sound'
+import { valley, gust, shadow } from '../valley'
+import { motion, traceCut } from '../finish'
+import { SoundButton } from '../SoundButton'
+import { burst, say, choo, correct, pop, sniff, thud, wake, windup, wrong } from '../sound'
 import { drawShape, outline } from './draw'
-import { cellOf, choicesFor, count, DEPTH, high, labelOf, same, sidesOf, slidersOf, sneezeOf, spanOf, startOf, sumOf, trailOf, valueOf, written, type ChainId, type Fact, type Outcome, type Says, type Shape, type Sneezed, type Slider } from './chains'
+import { fmt, cellOf, choicesFor, count, DEPTH, high, labelOf, same, sidesOf, slidersOf, sneezeOf, spanOf, startOf, sumOf, trailOf, valueOf, written, type ChainId, type Fact, type Outcome, type Says, type Shape, type Sneezed, type Slider } from './chains'
 import { boxOf, RoadStage, seenBox, STEP, type RPiece } from './stage'
 import { initPhysics } from '../sim'
 
@@ -17,7 +20,13 @@ const DRAG_PX = 10
 
 const WORDS: Record<string, string> = { '+': 'plus', '−': 'minus', '×': 'times', '÷': 'dividedBy', '=': 'equals' }
 /** A sentence as number-voice clips. */
-const clipsOf = (s: Says) => s.flatMap((t) => (typeof t === 'number' ? numberToClips(t, (String(t).split('.')[1] ?? '').length) : WORDS[t] ? [WORDS[t]] : []))
+function clipsOf(s: Says) {
+  const voice = numberVoice()
+  return s.flatMap(t => {
+    if (typeof t !== 'number') return WORDS[t] ? [WORDS[t]] : []
+    return Number.isInteger(t) ? reading(t, 0, voice) : decimalReading(fmt(t), voice)
+  })
+}
 
 type Phase = 'ready' | 'windup' | 'guessing' | 'choo' | 'held' | 'snapping'
 type Pending = { kind: 'sneeze'; p: RPiece; res: Sneezed } | { kind: 'join'; res: Outcome }
@@ -237,6 +246,8 @@ export function RoadPlay({
     let cam: { x: number; y: number; low: number; logScale: number } | null = null
     let ph: Phase = 'ready'
     let phaseAt = 0
+    const background = valley()
+    const pose = motion()
     let punch = 0
     let queued = false
     let pending: Pending | null = null
@@ -293,6 +304,7 @@ export function RoadPlay({
       if (!stage || job?.kind !== 'sneeze' || !stage.pieces.includes(job.p)) return setP('ready')
       const { p, res } = job
       const right = live.current.guess && !missed
+      burst()
       const made = stage.sneeze(p, res.parts, res.back, res.factor)
       // The one that flew sneezes next.
       currentId = made[res.parts.findIndex((x) => x.fly)].id
@@ -406,7 +418,7 @@ export function RoadPlay({
       const hit = [...hits].reverse().find((r) => x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1)
       if (hit) {
         wake()
-        return playClips(clipsOf(hit.says))
+        return say(clipsOf(hit.says))
       }
       if (!stage || ph !== 'ready') return tickle()
       // On a shape (a little generously, the smallest first): a tap sneezes it, a drag carries it.
@@ -482,7 +494,8 @@ export function RoadPlay({
     const frame = (now: number) => {
       if (!alive || !stage) return
       const t = now / 1000
-      acc = Math.min(0.1, acc + (now - prevNow) / 1000)
+      const dt = Math.max(0, Math.min(.1, (now - prevNow) / 1000))
+      acc = Math.min(0.1, acc + dt)
       prevNow = now
       while (acc >= STEP) {
         for (const th of stage.step()) thud(th.strength, Math.min(1, Math.log10(1 + th.size) / 2))
@@ -527,7 +540,7 @@ export function RoadPlay({
 
       const w = el.clientWidth
       const h = el.clientHeight
-      const dpr = Math.min(2, window.devicePixelRatio || 1)
+      const dpr = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(1800000 / (w * h)))
       if (el.width !== Math.round(w * dpr) || el.height !== Math.round(h * dpr)) {
         el.width = Math.round(w * dpr)
         el.height = Math.round(h * dpr)
@@ -560,10 +573,10 @@ export function RoadPlay({
       const want = { x: (b.x0 + b.x1) / 2, y: base, low, logScale: Math.log(Math.max(0.002, fit)) }
       if (!cam) cam = want
       else if (ph !== 'held' && ph !== 'snapping' && !(ph === 'guessing' && pending?.kind === 'join')) {
-        const k = 1 - Math.exp(-STEP * 60 * 0.06)
+        const k = 1 - Math.exp(-dt * (live.current.seeAll ? 5 : 4))
         cam = { x: cam.x + (want.x - cam.x) * k, y: cam.y + (want.y - cam.y) * k, low: cam.low + (want.low - cam.low) * k, logScale: cam.logScale + (want.logScale - cam.logScale) * k }
       }
-      punch *= 0.9
+      punch *= 0.9 ** (dt * 60)
       const scale = Math.exp(cam.logScale) * (1 + 0.05 * punch)
       const floorY = h - cam.low * h + cam.y * scale
       Object.assign(view, { scale, x: cam.x, w, floorY })
@@ -572,15 +585,7 @@ export function RoadPlay({
       ;(window as unknown as { __road?: unknown }).__road = { stage, view, phase: ph }
 
       g.setTransform(dpr, 0, 0, dpr, 0, 0)
-      const sky = g.createLinearGradient(0, 0, 0, h)
-      sky.addColorStop(0, '#FFF7ED')
-      sky.addColorStop(1, '#FFEDD5')
-      g.fillStyle = sky
-      g.fillRect(0, 0, w, h)
-      g.fillStyle = '#E7D3B5'
-      g.fillRect(0, floorY, w, Math.max(0, h - floorY))
-      g.fillStyle = '#C9AE88'
-      g.fillRect(0, floorY, w, 3)
+      background(g, w, h, floorY, t, Math.ceil((cur?.k ?? 0) / 2), Math.max(0, 1 - (t - sneezed.at) * 1.35))
 
       const labels: { x: number; y: number; size: number; says: Says; sides: Says | null }[] = []
       const crowd = stage.pieces.length > 20
@@ -615,14 +620,27 @@ export function RoadPlay({
         const base = live.current.lookFor(BigInt(count(p.shape)))
         const look: Look = mine && ph !== 'ready' ? { ...base, eyes: 'sleepy', mouth: 'o' } : p.id === sneezed.id && t - sneezed.at < 0.8 ? { ...base, eyes: 'sleepy', mouth: 'grin' } : base
         g.setTransform(dpr, 0, 0, dpr, 0, 0)
+        squash = pose(p, p.settled, t, squash, since)
+        shadow(g, cx, floorY, pw, floorY - cy - phh / 2)
+        const inhale = mine && (ph === 'windup' || ph === 'choo' || ph === 'guessing')
+        if (inhale || p.id === sneezed.id) {
+          gust(g, cx, cy, Math.max(pw, phh), inhale ? since : t - sneezed.at, inhale, p === cur)
+        }
         g.translate(cx, cy)
         g.rotate(-angle)
         g.translate(0, phh / 2)
-        g.scale(1 + 0.07 * squash, 1 - 0.12 * squash)
+        g.scale(1 + 0.11 * squash, 1 - 0.12 * squash)
         g.translate(0, -phh / 2)
         g.scale(cell, -cell)
         g.translate(-p.shape.length / 2, -high(p.shape) / 2)
         drawShape(g, p.shape, look, cell)
+        if (mine && pending?.kind === 'sneeze' && ph !== 'guessing') {
+          for (const part of pending.res.parts) {
+            if (!part.fly) continue
+            outline(g, part.shape, part.x, part.y, cell)
+            traceCut(g, cell, t)
+          }
+        }
         if (p === chosen) {
           g.lineWidth = 3.5 / cell
           g.strokeStyle = 'rgba(30,41,59,0.75)'
@@ -662,20 +680,25 @@ export function RoadPlay({
       // Numberlings: plain bold black, above each one.
       g.setTransform(dpr, 0, 0, dpr, 0, 0)
       g.textAlign = 'center'
-      g.fillStyle = '#000'
+      g.fillStyle = '#201449'
       hits = []
       for (const l of labels) {
         g.font = `800 ${Math.round(l.size)}px Nunito, system-ui, sans-serif`
         const y = l.y - l.size * 0.35
         const text = written(l.says)
+        g.lineJoin = 'round'
+        g.lineWidth = Math.max(4, l.size * .19)
+        g.strokeStyle = '#ffffffe8'
+        g.strokeText(text, l.x, y)
         g.fillText(text, l.x, y)
         const half = g.measureText(text).width / 2 + 12
         if (l.sides) {
           // Its sides, small, over its number.
           g.font = `800 ${Math.round(Math.max(13, l.size * 0.55))}px Nunito, system-ui, sans-serif`
-          g.fillStyle = '#475569'
+          g.fillStyle = '#271959'
+          g.strokeText(written(l.sides), l.x, y - l.size * .95)
           g.fillText(written(l.sides), l.x, y - l.size * 0.95)
-          g.fillStyle = '#000'
+          g.fillStyle = '#201449'
         }
         hits.push({ x0: l.x - half, x1: l.x + half, y0: y - l.size - 8, y1: y + 10, says: l.says })
       }
@@ -728,12 +751,13 @@ export function RoadPlay({
   const canStep = phase === 'ready' && !!turn && !!sneezeOf(stop, turn.shape, pick ?? undefined, turn.k, last)
   const stepButton = 'pointer-events-auto w-12 h-12 rounded-full bg-white/90 shadow text-2xl font-black text-slate-600 active:scale-95 transition-transform disabled:opacity-30'
   return (
-    <div className="h-dvh w-full relative overflow-hidden select-none bg-orange-50">
+    <div className="sn-stage h-dvh w-full relative overflow-hidden select-none bg-orange-50">
       <canvas ref={canvas} className="absolute inset-0 w-full h-full touch-none" />
       <div className="absolute top-3 left-3 flex gap-2">
         <button type="button" onClick={onBack} className="w-12 h-12 rounded-full bg-white/90 shadow text-2xl font-bold" aria-label="Back">
           ←
         </button>
+        <SoundButton />
       </div>
       <div className="absolute top-3 right-3 flex gap-2 items-center">
         {starred && (
@@ -754,14 +778,15 @@ export function RoadPlay({
         </button>
       </div>
       {/* The sentence the last sneeze made. A tap says it. */}
-      <div className="absolute top-[4.25rem] inset-x-3 sm:inset-x-auto sm:top-3 sm:left-1/2 sm:-translate-x-1/2 sm:max-w-[calc(100%-9rem)] flex flex-col items-center gap-2">
+      <div className="absolute top-[4.25rem] inset-x-3 sm:inset-x-auto sm:top-3 sm:left-1/2 sm:-translate-x-1/2 sm:max-w-[calc(100%-20rem)] flex flex-col items-center gap-2">
         <button
           type="button"
           onClick={() => {
             wake()
-            playClips(clipsOf(line))
+            say(clipsOf(line))
           }}
           className="max-w-full h-14 px-4 rounded-2xl bg-white/90 shadow font-black tabular-nums text-2xl sm:text-3xl text-slate-800 whitespace-nowrap overflow-hidden text-ellipsis active:scale-95 transition-transform"
+          data-long={written(line).length > 21 || undefined}
           aria-label="The sum"
         >
           {preview ? (
@@ -779,7 +804,7 @@ export function RoadPlay({
             type="button"
             onClick={() => {
               wake()
-              playClips(clipsOf(sum))
+              say(clipsOf(sum))
             }}
             className="max-w-full h-10 px-3 rounded-xl bg-white/70 shadow-sm font-black tabular-nums text-lg text-slate-500 whitespace-nowrap overflow-hidden text-ellipsis"
             aria-label="All of them"
@@ -807,7 +832,7 @@ export function RoadPlay({
                   data-step={i + 1}
                   onClick={() => {
                     wake()
-                    playClips(clipsOf(st.says))
+                    say(clipsOf(st.says))
                   }}
                   className={`pointer-events-auto h-8 px-2 rounded-lg shadow-sm font-black tabular-nums text-sm whitespace-nowrap ${i === steps.length - 1 ? 'bg-white/90 text-slate-700' : 'bg-white/60 text-slate-500'}`}
                 >

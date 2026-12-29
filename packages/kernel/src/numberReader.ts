@@ -54,7 +54,7 @@ export function reading(value: number | bigint, places = 0, voice: NumberVoice =
 }
 
 const pause = new Set(['thousand', 'million', 'billion', 'trillion', 'quadrillion', 'quintillion',
-  'sextillion', 'septillion', 'octillion', 'nonillion', 'decillion', 'times', 'dividedBy', 'equals'])
+  'sextillion', 'septillion', 'octillion', 'nonillion', 'decillion', 'plus', 'minus', 'times', 'dividedBy', 'equals'])
 
 /** A single offline utterance at a time, independent of the music/effects bus.
  * Loading an old phrase must never interrupt a newer answer or queue stale words. */

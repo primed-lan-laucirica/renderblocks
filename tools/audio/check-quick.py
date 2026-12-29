@@ -19,7 +19,7 @@ def expected():
         thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty
         thirty forty fifty sixty seventy eighty ninety hundred thousand million
         billion trillion quadrillion quintillion sextillion septillion octillion
-        nonillion decillion point times dividedBy equals
+        nonillion decillion point plus minus times dividedBy equals
     """.split())
     for n in range(1, 101):
         names.update((f"n{n**2}", f"n{n**3}"))

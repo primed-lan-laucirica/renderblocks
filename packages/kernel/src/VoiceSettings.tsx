@@ -52,7 +52,7 @@ export function VoiceSettings({ dialog }: { dialog: RefObject<HTMLDialogElement 
         onClick={e => { if (e.target === e.currentTarget) e.currentTarget.close() }}>
         <div className="p-6 [@media(max-height:450px)]:p-3">
           <h2 id="voice-title" className="text-2xl font-extrabold">Number voice</h2>
-          <p className="mt-1 font-semibold text-slate-600">Powers and Cube Raining</p>
+          <p className="mt-1 font-semibold text-slate-600">Powers, Sneeze² and Cube Raining</p>
           <div className="mt-5 grid gap-3 [@media(max-height:450px)]:mt-2">
             {options.map(({ id, name, description }) => (
               <button key={id} type="button" aria-label={name} aria-pressed={selected === id} onClick={() => choose(id)}
