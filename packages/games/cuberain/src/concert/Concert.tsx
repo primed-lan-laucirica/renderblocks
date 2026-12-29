@@ -250,8 +250,9 @@ export function Concert({ services, initial, close, colors, series }: GameProps 
       </header>
       <button className="cc-equation" aria-label="Hear this answer again" disabled={!visible || !options.voice}
         onClick={() => { clock.current.touch = 1; sound.current?.say(value, 0, places) }}>
-        <span className="cc-sum" style={{ fontSize: 'min(' + 143 / (answer.length + base.length + 4) + 'vw, 8.4dvh, 84px)',
-          '--fit': 92 / (answer.length + base.length + 4) + 'vw' } as React.CSSProperties}>
+        <span className={'cc-sum' + (answer.length + base.length > 19 ? ' cc-long' : '')} style={{ fontSize: 'min(' + 143 / (answer.length + base.length + 4) + 'vw, 8.4dvh, 84px)',
+          '--fit': 92 / (answer.length + base.length + 4) + 'vw',
+          '--stack': 135 / (Math.max(answer.length, base.length) + 3) + 'vw' } as React.CSSProperties}>
           <span>{base}</span><span className="cc-equals">=</span>
           {visible ? <strong key={serial}>{answer}</strong> : <span className="cc-wait">···</span>}
         </span>

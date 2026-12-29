@@ -306,3 +306,12 @@
   .cc-map svg { display: none; }
   .cc-factors { max-width: 57vw; }
 }
+@media (orientation: portrait) and (max-width: 650px) {
+  .cc-long {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 0 .25em;
+    font-size: min(var(--stack), 5dvh) !important;
+  }
+  .cc-long > span:first-child { grid-column: span 2; }
+}

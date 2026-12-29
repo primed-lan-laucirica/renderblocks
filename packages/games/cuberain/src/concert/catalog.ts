@@ -149,9 +149,9 @@ export const groups = [
   { title: 'Layers', items: [
     series('shells', 'Cube shells', 1, LIMIT, 4, n => term(n ** 3 - (n - 1) ** 3, label(n) + '³ − ' + label(n - 1) + '³',
       'New blocks', times(3, n, n - 1) + ' + 1', { kind: 'shell', side: n })),
-    series('sumSquares', 'Sum of squares', 1, LIMIT, 5, n => term(pyramid(n), 'Σ k²', 'k = 1 … ' + label(n),
+    series('sumSquares', 'Sum of squares', 1, LIMIT, 5, n => term(pyramid(n), n === 1 ? '1²' : n === 2 ? '1² + 2²' : '1² + … + ' + label(n) + '²', 'Square pyramid',
       plus(pyramid(n - 1), n ** 2), { kind: 'pyramid', side: n })),
-    series('sumCubes', 'Sum of cubes', 1, LIMIT, 4, n => term(triangle(n) ** 2, 'Σ k³', 'k = 1 … ' + label(n) + '   •   ' + label(triangle(n)) + '²',
+    series('sumCubes', 'Sum of cubes', 1, LIMIT, 4, n => term(triangle(n) ** 2, n === 1 ? '1³' : n === 2 ? '1³ + 2³' : '1³ + … + ' + label(n) + '³', label(triangle(n)) + '²',
       plus(triangle(n - 1) ** 2, n ** 3), { kind: 'cubeSum', side: n })),
     series('fourth', 'Fourth powers', 1, 1000, 3, n => term(n ** 4, label(n) + '⁴', times(n ** 2, n ** 2),
       '(' + label(n) + '²)²', { kind: 'fourth', side: n }), n => label(n) + '⁴'),
@@ -177,7 +177,7 @@ export const groups = [
 // through the same concert, keypad, speech and cue clock as the main choices.
 const range = (id: string) => RAIN_SET_BY_ID.rects.ranges.find(r => r.id === 'rects:' + id)!.characters
 const mixed = ['small', 'med', 'big'].flatMap(range).sort((a, b) => a.value - b.value)
-const milestones = RAIN_SET_BY_ID.squares.ranges.find(r => r.characters.some(c => c.value === 1e10))!.characters
+const milestones = RAIN_SET_BY_ID.squares.ranges.find(r => r.id === 'squares:ratot')!.characters
 function rectangle(rows: number, cols: number) {
   return term(rows * cols, times(rows, cols), 'Area', times(rows, cols - 1) + ' + ' + label(rows),
     { kind: 'grid', rows, cols })
@@ -196,13 +196,16 @@ export const variations = [
   }, position),
   series('tinySteps', 'Decimal steps', 1, 10, 6, n => {
     const k = 11 - n
-    return term(triangle(k) / 10, 'T(' + k + ') ÷ 10', label(triangle(k)) + ' tenths',
+    return term(triangle(k) / 10, 'T(' + k + ') ÷ 10', k === 1 ? '1 tenth' : label(triangle(k)) + ' tenths',
       triangle(k - 1) / 10 + ' + ' + k / 10, { kind: 'triangle', side: k }, 1)
   }, position),
-  fractions(10, 'Powers of 0.1', 15),
+  fractions(10, 'Tenths', 15),
   powers(5, 'Powers of five', 22),
   series('milestones', 'Sneeze²', 1, milestones.length, 2, n => square(Math.round(Math.sqrt(milestones[n - 1].value))), position),
-  series('factors', 'Factor pairs', 1, 100_000, 24, n => { const t = factors(n, ''); return { ...t, base: t.detail, detail: t.held, held: '1 × ' + label(n) } }, label),
+  series('factors', 'Factor pairs', 1, 100_000, 24, n => {
+    const t = factors(n, '')
+    return { ...t, base: t.detail, detail: t.held, held: '1 × ' + label(n) }
+  }),
   series('golden', 'Golden rectangles', 2, LIMIT, 5, n => rectangle(n, Math.round(n * 1.618))),
   series('ladder', 'Fibonacci rectangles', 3, 38, 6, n => rectangle(fib[n], fib[n + 1])),
   series('mixed', 'Giant rectangles', 1, mixed.length, 3, n => {

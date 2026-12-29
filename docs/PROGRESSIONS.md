@@ -16,6 +16,22 @@ The named choices cover several equivalent ideas. Triangles sum counting numbers
 
 For each trial, note which numbers get a jump, repeat or hold, which sequences get revisited unprompted and where interest drops. Keep free play available throughout.
 
+## Where the earlier concepts live
+
+The first validation APK (1.128.0) contains Favorites. The second (1.129.0) brings the main list to 20, with ten more variations under **Decimals, factors and rectangles**. All share the concert player. Private builds use the same 30 local edits across the library, cycling by position. Public-source builds use the bundled score.
+
+| Earlier family | How to find it |
+| --- | --- |
+| Cubes | Cube Concert includes every side through 10,000. Decimal cubes runs from 1³ down to 0.1³. |
+| Squares | Squares includes all the original whole sides. Sneeze² retains the milestone ladder. Decimal squares joins both descending ranges at 0.1², ending at 0.01². |
+| Steps | Triangles has every height through 10,000. Decimal steps uses tenths, from T(10)/10 down to T(1)/10. |
+| Powers | Doubles, Triples, Powers of five and Powers of ten start at exponent zero. Halves and Tenths show negative powers of two and ten with exact digits. |
+| Factors | Factor pairs accepts the number itself through 100,000. Composites and Factor records use positions. Hold to unfold an array. |
+| Rectangles | Golden rectangles uses the short side and the original rounded ratio. Fibonacci rectangles fills in the missing pairs. Giant rectangles keeps every small, medium and large example in area order. |
+| Factorials | Factorials covers every step from 0! through 18!. |
+
+Tap a tile to start at the beginning. Use the top grid button to jump. Enter the first index, choose **Set end**, enter the last index and press play to bound a run. A single jump restores the full range. Resume saves the position independently for each tile. Dense shapes are schematic. Use the equation for exact values.
+
 ## To do
 
 Pick by ID. Keep IDs stable when promoting an entry. Distinct visual activities can share a numeric sequence.
@@ -33,7 +49,7 @@ Pick by ID. Keep IDs stable when promoting an entry. Distinct visual activities 
 ### Multiplication and powers
 
 - [ ] P008 Quadrupling
-- [ ] P009 Powers of five
+- [x] P009 Powers of five
 - [ ] P010 Powers of any chosen base
 - [ ] P011 Fifth powers
 - [ ] P012 Self powers
@@ -103,11 +119,11 @@ Pick by ID. Keep IDs stable when promoting an entry. Distinct visual activities 
 ### Fractions and roots
 
 - [ ] P063 Repeated thirding
-- [ ] P064 Tenths
+- [ ] P064 Counting by tenths (distinct from repeated division by ten)
 - [ ] P065 Reciprocals
-- [ ] P066 Decimal squares
-- [ ] P067 Decimal cubes
-- [ ] P068 Negative exponents across bases
+- [x] P066 Decimal squares
+- [x] P067 Decimal cubes
+- [ ] P068 Negative exponents beyond bases two and ten
 - [ ] P069 Square roots
 - [ ] P070 Cube roots
 - [ ] P071 Equivalent fractions
@@ -133,7 +149,7 @@ Pick by ID. Keep IDs stable when promoting an entry. Distinct visual activities 
 
 - [ ] P086 Polygons approaching a circle
 - [ ] P087 Fibonacci spiral
-- [ ] P088 Golden rectangles
+- [x] P088 Golden rectangles
 - [ ] P089 Sierpiński triangle
 - [ ] P090 Sierpiński pyramid
 - [ ] P091 Menger sponge
