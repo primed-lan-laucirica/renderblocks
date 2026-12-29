@@ -9,6 +9,7 @@ import {
   type ValidationQuizlet,
 } from './frontier/vq'
 import { VqPopup } from './frontier/VqPopup'
+import { VoiceSettings } from './VoiceSettings'
 import { HomeScreen } from './HomeScreen'
 import { createProgressLog, readAll } from './services/progress'
 import { createNamespacedStorage } from './services/storage'
@@ -23,6 +24,7 @@ export function KernelApp({ games, upcoming = [] }: KernelAppProps) {
   const [activeId, setActiveId] = useState<string | null>(null)
   const [pendingVq, setPendingVq] = useState<ValidationQuizlet | null>(null)
   const active = games.find((g) => g.id === activeId) ?? null
+  const settings = useRef<HTMLDialogElement>(null)
   const gameBackHandler = useRef<(() => boolean) | null>(null)
   const sessionStartRef = useRef<{ id: string; at: number } | null>(null)
 
@@ -55,6 +57,10 @@ export function KernelApp({ games, upcoming = [] }: KernelAppProps) {
   // gets first refusal; otherwise in a game -> home, at home -> background the app.
   useEffect(() => {
     const listener = CapacitorApp.addListener('backButton', () => {
+      if (settings.current?.open) {
+        settings.current.close()
+        return
+      }
       if (pendingVq) {
         setPendingVq(null)
         return
@@ -112,6 +118,7 @@ export function KernelApp({ games, upcoming = [] }: KernelAppProps) {
   return (
     <>
       <HomeScreen games={games} upcoming={upcoming} onSelect={openGame} />
+      <VoiceSettings dialog={settings} />
       {pendingVq && <VqPopup quizlet={pendingVq} onClose={() => setPendingVq(null)} />}
     </>
   )

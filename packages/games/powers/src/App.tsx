@@ -6,7 +6,7 @@ import { LAND_MS, theater } from './stage'
 import { PowersSound } from './sound'
 import './powers.css'
 import { fmt, maxE, MAX_BASE, MIN_BASE, MIN_E, partWay, power, sentence, shown, start, stepOf, written, type Phase, type Says, type State, type Step } from './rules'
-import { clipsOf, quickClips } from './voice'
+import { clipsOf } from './voice'
 
 /** His Designer looks, by number (from the shared "designs" record), as Sneeze² reads them. */
 function looksFrom(raw: string | null): Map<string, Look> {
@@ -25,7 +25,7 @@ function looksFrom(raw: string | null): Map<string, Look> {
 // --- Sound --------------------------------------------------------------------------------------------
 
 function say(player: PowersSound | null, tokens: Says) {
-  const clips = tokens.flatMap(t => typeof t === 'string' ? [OPERATOR_CLIP[t]] : (player ? quickClips(t) : clipsOf(t)))
+  const clips = tokens.flatMap(t => typeof t === 'string' ? [OPERATOR_CLIP[t]] : clipsOf(t, player?.voice))
   if (player) player.speak(clips)
   else playClips(clips)
 }

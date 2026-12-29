@@ -57,7 +57,7 @@ export function HomeScreen({ games, upcoming, onSelect }: HomeScreenProps) {
         initial={{ opacity: 0, y: -24 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ type: 'spring', bounce: 0.4 }}
-        className="shrink-0 text-4xl font-extrabold tracking-tight text-slate-700 drop-shadow-sm"
+        className="shrink-0 text-[clamp(1.5rem,7.6vw,2.25rem)] leading-10 font-extrabold tracking-tight text-slate-700 drop-shadow-sm"
       >
         Render<span className="text-accent-pink">Blocks</span>
       </motion.h1>

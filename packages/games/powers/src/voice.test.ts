@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fmt, MAX_BASE, MIN_BASE, MIN_E, power, shown } from './rules'
-import { clipsOf, quickClips } from './voice'
+import { clipsOf } from './voice'
 
 describe('the voice', () => {
   it('says a whole number as it is', () => {
@@ -21,6 +21,7 @@ describe('the voice', () => {
 })
 
 describe('the offline narrator', () => {
+  const quickClips = (v: ReturnType<typeof power>) => clipsOf(v, 'quick')
   it('reads only the displayed decimal for every negative power, preserving leading zeros', () => {
     const names = 'zero one two three four five six seven eight nine'.split(' ')
     for (let n = MIN_BASE; n <= MAX_BASE; n++) {
@@ -31,6 +32,7 @@ describe('the offline narrator', () => {
           ? '0.' + words[0].slice(1)
           : words.map(w => w === 'point' ? '.' : names.indexOf(w)).join('')
         expect(heard).toBe(shown(v).replace('…', ''))
+        expect(clipsOf(v)).toEqual([...heard].map(d => d === '.' ? 'point' : names[Number(d)]))
         expect(fmt(v)).toBe('1/' + (BigInt(n) ** BigInt(-e)).toLocaleString('en-US'))
       }
     }

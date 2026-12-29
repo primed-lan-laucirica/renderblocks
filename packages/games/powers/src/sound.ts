@@ -51,6 +51,10 @@ export class PowersSound {
     node.start(0, offset, length ?? buffer.duration)
   }
 
+  get voice() {
+    return this.reader.voice
+  }
+
   speak(names: string[]) {
     this.duck()
     if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => {})

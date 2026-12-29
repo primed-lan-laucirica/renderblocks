@@ -99,7 +99,7 @@ export class ConcertAudio {
 
   say(value: number, delay = 0, places = 0) {
     if (!this.options.voice) return
-    this.reader.speak(reading(value, places), delay, () => this.mix())
+    this.reader.speak(reading(value, places, this.reader.voice), delay, () => this.mix())
     this.mix()
   }
 
