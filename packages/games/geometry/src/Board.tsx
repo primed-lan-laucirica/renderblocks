@@ -3,10 +3,11 @@ import { center, lengthText, polar, xy, type Point } from './math'
 
 export function Board({ children, label, drag }: {
   children: ReactNode, label: string,
-  drag: (p: Point, start: Point, phase: 'down' | 'move' | 'up') => void
+  drag?: (p: Point, start: Point, phase: 'down' | 'move' | 'up') => void
 }) {
   const active = useRef<{ id: number, start: Point } | null>(null)
   function track(e: PointerEvent<SVGSVGElement>) {
+    if (!drag) return
     const el = e.currentTarget
     const matrix = el.getScreenCTM()
     if (!matrix) return

@@ -6,12 +6,14 @@ import { angles, lengths, triangles, shapes } from './math'
 import { Polygon, Shapes } from './Shapes'
 import { Foundations, Rule } from './Foundations'
 import { rules } from './rules'
+import { Sequences, SequencePlay } from './SequencePlay'
+import { activities, initial } from './sequences'
 import './geometry.css'
 
-const rooms = ['Angle','Length','Triangle','Shapes','Foundations'] as const
-type Room = typeof rooms[number] | 'Explorer' | 'Polygon' | 'Rule'
+const rooms = ['Angle','Length','Triangle','Shapes','Foundations','Sequences'] as const
+type Room = typeof rooms[number] | 'Explorer' | 'Polygon' | 'Rule' | 'Sequence'
 const stages = { Angle: angles, Triangle: triangles, Length: lengths, Polygon: shapes, Rule: rules,
-  Explorer: [], Shapes: [], Foundations: [] }
+  Sequences: [], Sequence: activities, Explorer: [], Shapes: [], Foundations: [] }
 
 function Illustration({ name }: { name: Room }) {
   const start={x:47,y:105}
@@ -36,6 +38,11 @@ function Illustration({ name }: { name: Room }) {
     {name==='Shapes' && <>
       <path d="M41 31H119V109H41Z" stroke="#70e7ff" fill="#3296ee80"/>
       <path d="M137 24L181 57L164 110H110L93 57Z" stroke="#ffe58a" fill="#ffa3418c"/>
+    </>}
+    {name==='Sequences' && <>
+      <path d="M14 93L37 50L60 93Z" stroke="#8addff" fill="#4696ed55"/>
+      <path d="M76 93V43H126V93Z" stroke="#79ffcd" fill="#30d7a944"/>
+      <path d="M167 35L198 58L186 93H148L136 58Z" stroke="#ffcf74" fill="#ffab4155"/>
     </>}
     {name==='Foundations' && <>
       <circle cx="105" cy="80" r="44" stroke="#69ffdb" strokeDasharray="4 8" strokeWidth="3"/>
@@ -74,6 +81,7 @@ function Explorer({ open }: { open: (name:Room)=>void }) {
 
 export default function App({ services }: GameProps) {
   const [room, setRoom] = useState<Room>('Explorer')
+  const [sequences, setSequences] = useState(() => activities.map(({id})=>initial(id)))
   const [stage, setStage] = useState(0)
   const [sound, enable] = useState(() => services.storage.get('sound')!=='off')
   const player = useRef<{ctx:AudioContext, reader:NumberReader} | null>(null)
@@ -87,7 +95,7 @@ export default function App({ services }: GameProps) {
   }
   function back() {
     if (room==='Explorer') return false
-    open(room==='Polygon'?'Shapes':room==='Rule'?'Foundations':'Explorer')
+    open(room==='Sequence'?'Sequences':room==='Polygon'?'Shapes':room==='Rule'?'Foundations':'Explorer')
     return true
   }
   useEffect(() => services.onBack(back))
@@ -119,12 +127,12 @@ export default function App({ services }: GameProps) {
     if (room==='Polygon') speak(((Number(shapes[stage]) || 4)-2)*180)
   }
   const next = () => stage+1<total ? open(room,stage+1) : open(room==='Angle'?'Length':
-    room==='Length'?'Triangle':room==='Triangle'?'Shapes':room==='Polygon'?'Shapes':'Explorer')
+    room==='Length'?'Triangle':room==='Triangle'?'Shapes':room==='Sequence'?'Sequences':room==='Polygon'?'Shapes':'Explorer')
   const props={stage, next, solve, speak}
   return <main className="geo">
     <header>
       <button aria-label="Back" onClick={() => {if (!back()) services.exitToHome()}}>←</button>
-      <h1>{room==='Polygon'?'Shapes':room==='Rule'?'Foundations':room}</h1>
+      <h1>{room==='Sequence'?'Sequences':room==='Polygon'?'Shapes':room==='Rule'?'Foundations':room}</h1>
       {total>0 && <div className="geo-row">
         <button disabled={!stage} aria-label="Previous stage" onClick={() => open(room,stage-1)}>‹</button>
         <span>{stage+1} / {total}</span>
@@ -143,6 +151,9 @@ export default function App({ services }: GameProps) {
     </header>
     <div key={room+stage} className="geo-body">
       {room==='Explorer' && <Explorer open={open}/>}
+      {room==='Sequences' && <Sequences pick={i=>open('Sequence',i)}/>}
+      {room==='Sequence' && <SequencePlay index={stage} state={sequences[stage]} sound={sound}
+        update={change=>setSequences(old=>old.map((item,i)=>i===stage ? {...item,...change} : item))}/>}
       {room==='Angle' && <Angle {...props}/>}
       {room==='Length' && <Length {...props}/>}
       {room==='Triangle' && <Triangle {...props}/>}
