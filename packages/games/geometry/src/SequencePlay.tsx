@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Journey } from './JourneyStage'
-import type { Hop } from './journey'
+import type { Hop } from '@renderblocks/scene/journey'
 import { Figure } from './Figures'
 import { activities, initial, measure, type Sequence } from './sequences'
 

@@ -1,5 +1,5 @@
 import { Dot, Label, Line, Sector } from './Board'
-import { smooth } from './journey'
+import { smooth } from '@renderblocks/scene/journey'
 import { center, degrees, points, polar, regular, xy, type Point } from './math'
 import { halfText, magnification, revolution, route, type Operation, type Sequence } from './sequences'
 

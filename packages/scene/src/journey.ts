@@ -1,13 +1,10 @@
-import { clamp } from './math'
+import { clamp, smooth } from './ease'
+export { smooth }
 
 export type Hop = { from: number, to: number }
 export const RELEASE = 220 // burst in choo3.mp3
 export const TOUCHDOWN = RELEASE + 740
 export const DURATION = TOUCHDOWN + 330
-export const smooth = (x: number) => {
-  const t = clamp(x,0,1)
-  return t*t*(3-2*t)
-}
 
 // The camera starts after the launch. The same path runs left for a sniff.
 // Distances on the trail are in steps, vertical offsets are in figure heights.

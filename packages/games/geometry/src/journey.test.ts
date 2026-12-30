@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { DURATION, layout, motion, RELEASE, TOUCHDOWN } from './journey'
+import { DURATION, layout, motion, RELEASE, TOUCHDOWN } from '@renderblocks/scene/journey'
 import { revolution } from './sequences'
 
 it.each([1,-1])('winds up, flies, then settles one step in direction %i',direction=>{

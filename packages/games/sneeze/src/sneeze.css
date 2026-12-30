@@ -8,7 +8,7 @@
 }
 .sn-road [data-window] { transition: scale .14s; }
 .sn-road [data-window]:active { scale: .97; }
-.sn-road .sn-name, .sn-road [aria-label="The sneeze road"] {
+.sn-road .sn-name, .sn-road .sn-title {
   color: #fff;
   text-shadow: 0 2px 1px #131d3c, 0 0 6px #131d3c;
   -webkit-text-stroke: 3px #162344;

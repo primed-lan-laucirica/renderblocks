@@ -107,6 +107,9 @@ importers:
       '@renderblocks/drill':
         specifier: workspace:*
         version: link:../drill
+      '@renderblocks/fractions':
+        specifier: workspace:*
+        version: link:../games/fractions
       '@renderblocks/gifted':
         specifier: workspace:*
         version: link:../games/gifted
@@ -350,6 +353,28 @@ importers:
         specifier: ^19.2.0
         version: 19.2.7(react@19.2.7)
 
+  packages/games/fractions:
+    dependencies:
+      '@renderblocks/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@renderblocks/scene':
+        specifier: workspace:*
+        version: link:../../scene
+      '@renderblocks/sneeze':
+        specifier: workspace:*
+        version: link:../sneeze
+      react:
+        specifier: ^19.2.0
+        version: 19.2.7
+      react-dom:
+        specifier: ^19.2.0
+        version: 19.2.7(react@19.2.7)
+    devDependencies:
+      vitest:
+        specifier: ^5.0.1
+        version: 5.0.1(@types/node@24.13.2)(vite@7.3.5(@types/node@24.13.2)(jiti@2.7.0)(lightningcss@1.32.0)(terser@5.48.0))
+
   packages/games/gifted:
     dependencies:
       '@renderblocks/kernel':
@@ -377,6 +402,9 @@ importers:
       '@renderblocks/kernel':
         specifier: workspace:*
         version: link:../../kernel
+      '@renderblocks/scene':
+        specifier: workspace:*
+        version: link:../../scene
       react:
         specifier: ^19.2.0
         version: 19.2.7

@@ -5,6 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./road": "./src/road/WindowRoad.tsx",
+    "./backdrop": "./src/backdrop.ts",
+    "./sound": "./src/sound.ts",
     "./module": "./src/module.ts"
   },
   "scripts": {

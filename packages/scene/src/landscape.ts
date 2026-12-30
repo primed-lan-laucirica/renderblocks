@@ -107,7 +107,7 @@ function scenery(g:Pen,{w,h,spacing}:Layout,camera:number) {
   })
 }
 
-function platform(g:Pen,x:number,y:number,r:number,active:number,n:number) {
+function platform(g:Pen,x:number,y:number,r:number,active:number,label:string) {
   const rim=active>.5?'#6fffe1':'#86adf5'
   oval(g,x,y+r*.12,r,r*.19,'#08163b')
   g.fillStyle='#0b224e'
@@ -120,9 +120,8 @@ function platform(g:Pen,x:number,y:number,r:number,active:number,n:number) {
     const a=i*tau/18
     oval(g,x+Math.cos(a)*r*.95,y+Math.sin(a)*r*.16,r*.014,r*.014,'#e5faff')
   }
-  if(n<0) return
   const fs=Math.min(23,Math.max(12,r*.145))
-  const width=Math.max(fs*2.2,fs*(1+String(n).length*.65))
+  const width=Math.max(fs*2.2,fs*(1+label.length*.65))
   g.fillStyle='#10234d'
   g.strokeStyle=rim
   g.lineWidth=1.8
@@ -134,10 +133,11 @@ function platform(g:Pen,x:number,y:number,r:number,active:number,n:number) {
   g.textAlign='center'
   g.textBaseline='middle'
   g.fillStyle=active>.5?'#ffde83':'#bee1ff'
-  g.fillText(String(n),x,y+r*.165+1)
+  g.fillText(label,x,y+r*.165+1)
 }
 
-export function landscape(el:HTMLCanvasElement, view:Layout, frame:Motion, max:number) {
+export function landscape(el:HTMLCanvasElement, view:Layout, frame:Motion, max:number,
+  label:(n:number)=>string=String, background?:(g:Pen)=>void) {
   const {w,h,x,floor,size,spacing,rise}=view
   const g=el.getContext('2d')
   if(!g || !w || !h) return
@@ -146,7 +146,8 @@ export function landscape(el:HTMLCanvasElement, view:Layout, frame:Motion, max:n
   if(el.height!==Math.round(h*dpr)) el.height=Math.round(h*dpr)
   g.setTransform(dpr,0,0,dpr,0,0)
   const {camera,position,arc,flight,land,inhale}=frame
-  scenery(g,view,camera)
+  if(background) background(g)
+  else scenery(g,view,camera)
   const cx=x+(position-camera)*spacing
   const cy=floor-size*(.48+frame.lift)
   const halo=g.createRadialGradient(cx,cy,0,cx,cy,size*.55)
@@ -168,7 +169,7 @@ export function landscape(el:HTMLCanvasElement, view:Layout, frame:Motion, max:n
       }
     }
     const far=rise ? .14 : .195
-    platform(g,sx,y,size*(far+(.411-far)*active),active,n)
+    platform(g,sx,y,size*(far+(.411-far)*active),active,label(n))
   }
   // The burst stays at the take-off point. A trail follows the travelling
   // construction and a second spray fans out at ground contact.

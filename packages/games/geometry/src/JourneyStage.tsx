@@ -1,7 +1,7 @@
 import { memo, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { Figure } from './Figures'
-import { DURATION, RELEASE, TOUCHDOWN, layout, motion, smooth, type Hop } from './journey'
-import { landscape } from './landscape'
+import { DURATION, RELEASE, TOUCHDOWN, layout, motion, smooth, type Hop } from '@renderblocks/scene/journey'
+import { landscape } from '@renderblocks/scene/landscape'
 import type { Operation, Sequence } from './sequences'
 
 const Model = memo(function Model({id, step, angle, length, fraction=1, mini=false}: Sequence & {
