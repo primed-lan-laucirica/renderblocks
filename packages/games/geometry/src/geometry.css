@@ -87,7 +87,7 @@
 .geo-work strong { color:var(--mint) }
 .geo-work button.geo-value { font-size:clamp(36px,5vw,62px); line-height:1.14; background:#072443; color:var(--mint); min-width:3.4em }
 .geo-work button.geo-units { color:var(--gold); min-width:7em }
-.geo-work button.geo-sum { opacity:1; color:#d7ecff }
+.geo-work button.geo-sum { color:var(--mint); max-width:100%; text-wrap:balance }
 .geo-rules section { margin:24px 0 }
 .geo-rules h2 { font-size:24px; color:var(--gold); margin-bottom:12px }
 .geo-rules p { margin:8px 0 16px }

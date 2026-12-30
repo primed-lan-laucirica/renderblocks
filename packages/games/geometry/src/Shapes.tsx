@@ -1,12 +1,14 @@
 import { useRef, useState } from 'react'
 import { Board, Dot, Label, Lengths, Line, Sector } from './Board'
-import { bearing, center, clamp, degrees, dist, interior, movable, shapeName, points, polar, rectangle, regular, shapes, type Shape, type Point } from './math'
+import { bearing, center, clamp, degrees, dist, interior, movable, shapeName, points, rectangle, regular, shapes, type Shape, type Point } from './math'
+import { angleSum, cornerLabels } from './polygon'
 
 export function Shapes({ pick }: { pick: (n: Shape) => void }) {
   return <div className="geo-list">{shapes.map(shape => {
     const rect = shape==='rectangle'
     const n = rect ? 4 : shape
     const ps = rect ? rectangle() : regular(n)
+    const total = (n-2)*180
     return <button key={shape} onClick={() => pick(shape)}>
       <svg viewBox="0 0 400 400">
         <polygon points={points(ps)} stroke="#98dcff" strokeWidth="11" fill="#49c1ff26"/>
@@ -14,7 +16,8 @@ export function Shapes({ pick }: { pick: (n: Shape) => void }) {
         <Label p={center} size={76}>{n}</Label>
       </svg>
       <b>{rect ? "Rectangle" : shapeName(n)}</b>
-      <small>{degrees(180 - 360 / n)} each</small>
+      <small>{total % n ? degrees(total/n) + ' each · ' + total + '° total'
+        : n + ' × ' + total/n + '° = ' + total + '°'}</small>
     </button>
   })}</div>
 }
@@ -33,6 +36,8 @@ export function Polygon({ shape, next, solve, speak }: {
   const grabbed = useRef(-1)
   const closed = sides === n
   const done = pieces === n-2
+  const labels = cornerLabels(ps)
+  const sum = angleSum(labels.map(label => label.text))
   const each = 180 - 360/n
   const total = (n-2)*180
   const changed = !rect && ps.some((p,i) => dist(p, original[i]) > .001)
@@ -80,17 +85,25 @@ export function Polygon({ shape, next, solve, speak }: {
       {ps.map((p,i) => <Dot p={p} key={i} hot={i === (closed ? focus : (sides+1)%n)}
         color={closed ? i===focus ? '#ffab39' : '#79dfff' : i === (sides+1)%n ? '#ffab39' : i<=sides ? '#4df3bd' : '#6488ad'}/>)}
       {n<=6 && <Lengths ps={ps} count={sides}/>}
-      {closed && !changed && !pieces && <Label p={polar(center, n===3 ? 0 : 12, 270)} size={32}>{degrees(each)}</Label>}
+      <g className="geo-angles">
+        {labels.map((label,i) => {
+          const built = closed || (i > 0 && i < sides)
+          const color = !built ? '#bad3ef' : i === focus ? '#ffcd75' : '#82ffda'
+          return <g key={i} opacity={built ? 1 : .72}>
+            {label.leader && <Line a={ps[i]} b={label} color={color} width={1.5}/>}
+            <Label p={label} color={color} size={label.size}>{label.text}</Label>
+          </g>
+        })}
+      </g>
     </Board>
     <section>
       <h2>{!closed ? sides + ' / ' + n + ' sides' : changed ? n + '-sided shape' : shapeNameForBuild}</h2>
       <p>{!closed ? shapeNameForBuild + ' · Follow the dots.' : 'Drag any corner. What stays the same?'}</p>
+      <button className="geo-sum" onClick={() => speak(total)}>{sum}</button>
       {closed && <>
-        <strong style={{color:'#ffc26c'}}>{changed ? 'This corner ' + degrees(interior(ps,focus)) : degrees(each) + ' each'}</strong>
-        <button className="geo-sum" disabled={!pieces} onClick={() => speak((pieces || n-2)*180)}>
-          {pieces ? pieces + ' × 180° = ' + pieces*180 + '°' : 'All corners = ?'}
-        </button>
-        {done && <strong>{rect ? '4 × 90° = 360°' : changed ? 'Total ' + total + '°' : total + '° ÷ ' + n + ' ' + (each%1 ? '≈ ' : '= ') + degrees(each).replace('≈ ', '')}</strong>}
+        {changed && <strong style={{color:'#ffc26c'}}>This corner {degrees(interior(ps,focus))}</strong>}
+        {pieces > 0 && <span>{pieces} × 180° = {pieces*180}°</span>}
+        {done && !changed && <strong>{rect ? '4 × 90° = 360°' : total + '° ÷ ' + n + ' ' + (each%1 ? '≈ ' : '= ') + degrees(each).replace('≈ ', '')}</strong>}
       </>}
       <div className="geo-row">
         {!done && <button className="geo-go" onClick={add}>{!closed ? '+ Side' : '+ Triangle'}</button>}

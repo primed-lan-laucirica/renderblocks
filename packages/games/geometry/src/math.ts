@@ -38,7 +38,7 @@ export function shapeName(n:number) {
   return n === 3 ? 'Equilateral triangle' : n === 4 ? 'Square' : 'Regular ' + names[n-3].toLowerCase()
 }
 export const sizes = names.map((_, i) => i + 3)
-export function regular(n: number, r = n === 4 ? Math.SQRT2*100 : n === 3 ? 240 / Math.sqrt(3) : 139) {
+export function regular(n: number, r = n === 4 ? Math.SQRT2*100 : n === 3 ? 240 / Math.sqrt(3) : n === 6 ? 7*unit : 139) {
   return Array.from({ length: n }, (_, i) =>
     polar(center, r, 90 + (n % 2 === 0 ? 180 / n : 0) + i * 360 / n))
 }
@@ -55,7 +55,7 @@ export function rectangle(w = 14, h = 8) {
 export const unit = 20
 export function lengthText(a: Point, b: Point) {
   const value = dist(a,b)/unit
-  const tenth = Math.round(value*10)/10
+  const tenth = Math.round(value*10 + 1e-9)/10
   return (Math.abs(value-tenth) > 1e-7 ? '≈' : '') + tenth
 }
 
