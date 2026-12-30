@@ -34,7 +34,7 @@ export function revolution(step: number, angle: number) {
   const wedges = []
   for (let i = Math.floor(start/angle); i < step; i++) {
     const from = Math.max(i*angle-start, 0)
-    wedges.push({ index:i, from, size:(i+1)*angle-start-from })
+    wedges.push({ index:i, from, size:Math.min(total,(i+1)*angle)-start-from })
   }
   return { total, turns:Math.floor(total/360), wedges }
 }

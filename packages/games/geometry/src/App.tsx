@@ -132,7 +132,7 @@ export default function App({ services }: GameProps) {
   return <main className="geo">
     <header>
       <button aria-label="Back" onClick={() => {if (!back()) services.exitToHome()}}>←</button>
-      <h1>{room==='Sequence'?'Sequences':room==='Polygon'?'Shapes':room==='Rule'?'Foundations':room}</h1>
+      <h1>{room==='Sequence'?activities[stage].name:room==='Polygon'?'Shapes':room==='Rule'?'Foundations':room}</h1>
       {total>0 && <div className="geo-row">
         <button disabled={!stage} aria-label="Previous stage" onClick={() => open(room,stage-1)}>‹</button>
         <span>{stage+1} / {total}</span>
