@@ -191,13 +191,26 @@
 .geo button.geo-traveller:active:not(:disabled) { box-shadow:none }
 .geo button.geo-traveller:disabled { opacity:1 }
 .geo-sequence .geo-row { gap:6px }
-.geo-sequence select {
-  min-height:44px; padding:4px 10px; background:#102848; border:1px solid #6496be;
-  color:#d9f1ff; font-weight:800; border-radius:13px; cursor:pointer; text-align:center;
+.geo-slider { flex:1 1 0; min-width:0; max-width:390px; --accent:var(--gold) }
+.geo-slider.geo-step { flex:.72 1 0; min-width:108px; --accent:#86deff }
+.geo-slider label { flex:1; min-width:0; text-align:center; white-space:nowrap }
+.geo-slider b { color:var(--accent); font-weight:900 }
+.geo-slider input {
+  appearance:none; display:block; margin:0; width:100%; height:44px; cursor:pointer;
+  color:var(--accent); touch-action:none;
+  background:linear-gradient(currentColor,currentColor) left center no-repeat,
+    linear-gradient(#38577c,#38577c) left center no-repeat;
 }
-.geo-sequence .geo-row select { min-width:6.5em; color:var(--gold) }
+.geo-slider input::-webkit-slider-thumb {
+  appearance:none; width:28px; height:28px; border-radius:50%; background:var(--accent);
+  border:3px solid #fff; box-shadow:0 2px 5px #03132d;
+}
+.geo-slider input::-moz-range-thumb {
+  width:22px; height:22px; border-radius:50%; background:var(--accent);
+  border:3px solid #fff; box-shadow:0 2px 5px #03132d;
+}
+.geo-slider input:active { filter:brightness(1.2) }
 .geo-sequence button.geo-go { padding:.55em 1.3em; font-size:1.2em }
-.geo-sequence [aria-label="Jump to step"] { font-size:.85em }
 .geo-draw { stroke-dasharray:1; animation:geo-stroke .32s ease-out }
 .geo-grow { transform-box:fill-box; transform-origin:left; animation:geo-grow .32s ease-out }
 @keyframes geo-stroke { from { stroke-dashoffset:1 } }
@@ -208,12 +221,17 @@
   .geo-sequence section { gap:7px 10px; font-size:15px }
   .geo-sequence .geo-row { gap:4px }
   .geo-sequence .geo-row button { padding:5px 8px; min-width:41px }
-  .geo-sequence select { padding:4px }
+}
+@media (orientation:portrait) and (min-width:701px) {
+  .geo-slider:not(.geo-step) { flex-basis:44%; max-width:none }
+  .geo-slider.geo-step { flex-basis:36% }
 }
 @media (max-width:700px) {
   .geo-sequence .geo-actions { order:2 }
+  .geo-slider:not(.geo-step) { flex-basis:100%; max-width:none }
+  .geo-slider.geo-step { flex:1 1 108px }
+  .geo-actions:first-child + .geo-step { min-width:170px }
   .geo-sequence section { padding-block:7px 11px; gap:9px 6px }
-  .geo-sequence .geo-row select { min-width:0; width:92px }
   .geo-sequence .geo-row button { min-width:37px; padding:4px 6px }
   .geo-sequence .geo-actions button { min-width:43px }
   .geo-reading { flex-direction:column; gap:3px; font-size:18px }
@@ -223,9 +241,9 @@
   .geo-reading { flex-direction:row; padding:3px; font-size:15px }
   .geo-sequence section { gap:4px; padding:5px 3px 9px; font-size:14px }
   .geo-sequence .geo-row button { min-width:36px }
-  .geo-sequence .geo-row select { width:92px }
   .geo-sequence {grid-template-rows:auto minmax(138px,1fr) auto}
-  .geo-sequence select { min-height:40px }
+  .geo-slider:not(.geo-step) { flex:1 1 0 }
+  .geo-slider.geo-step { flex:.72 1 0; min-width:90px }
   .geo-sequence button.geo-go { padding:4px 14px }
 }
 @media(prefers-reduced-motion:reduce) {

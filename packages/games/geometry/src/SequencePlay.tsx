@@ -14,18 +14,42 @@ export function Sequences({ pick }: { pick: (i:number)=>void }) {
     </button>)}</div>
 }
 
-function Setting({ angle=false, value, set }: {angle?:boolean,value:number,set:(v:number)=>void}) {
-  const label = angle ? 'Turn' : 'Length'
-  const max = angle ? 180 : 15
-  const presets = angle ? [1,5,10,15,18,20,24,30,36,40,45,60,72,90,108,120,135,144,150,160,180]
-    : Array.from({length:max},(_,i)=>i+1)
-  if (!presets.includes(value)) presets.push(value)
-  return <div className="geo-row">
-    <button aria-label={'Decrease '+label} disabled={value===1} onClick={()=>set(value-1)}>−</button>
-    <select aria-label={label} value={value} onChange={e=>set(Number(e.target.value))}>
-      {presets.sort((a,b)=>a-b).map(n=><option key={n} value={n}>{label} {n}{angle?'°':''}</option>)}
-    </select>
-    <button aria-label={'Increase '+label} disabled={value===max} onClick={()=>set(value+1)}>+</button>
+// Give the first twenty constructions room to be picked individually, even
+// on journeys that go up to 10,000. Short journeys stay linear throughout.
+function stepPosition(n:number) {
+  return n<=20 ? n : 20 + 20*Math.log10(n/20)
+}
+
+function Slider({ label, value, max, set, polygon=false }: {
+  label:'Turn'|'Length'|'Step', value:number, max:number, set:(n:number)=>void, polygon?:boolean
+}) {
+  const step=label==='Step'
+  const graduated=step && max>40
+  const min=step ? 0 : 1
+  const position=graduated ? stepPosition(value) : value
+  const end=graduated ? stepPosition(max) : max
+  const display=value+(label==='Turn'?'°':polygon?' · '+(value+3)+' sides':'')
+  function change(pos:number) {
+    const next=graduated && pos>20 ? Math.round(20*10**((pos-20)/20)) : Math.round(pos)
+    if (next!==value) set(next)
+  }
+  return <div className={'geo-row geo-slider'+(step?' geo-step':'')}>
+    {!step && <button aria-label={'Decrease '+label} disabled={value===min} onClick={()=>set(value-1)}>−</button>}
+    <label>
+      <span>{label} <b>{display}</b></span>
+      <input type="range" aria-label={step?'Jump to step':label} aria-valuetext={display}
+        min={min} max={end} step={graduated?'any':1} value={position}
+        style={{backgroundSize:100*(position-min)/(end-min)+'% 8px, 100% 8px'}}
+        onChange={e=>change(e.currentTarget.valueAsNumber)}
+        onKeyDown={e=>{
+          if (!graduated) return
+          const delta=['ArrowRight','ArrowUp'].includes(e.key) ? 1 : ['ArrowLeft','ArrowDown'].includes(e.key) ? -1 : 0
+          if (!delta) return
+          e.preventDefault()
+          set(Math.max(0,Math.min(max,value+delta)))
+        }}/>
+    </label>
+    {!step && <button aria-label={'Increase '+label} disabled={value===max} onClick={()=>set(value+1)}>+</button>}
   </div>
 }
 
@@ -40,8 +64,6 @@ export function SequencePlay({ index, state, update, sound }: {
   const impact=useRef<HTMLAudioElement>(null)
   const choo=useRef<HTMLAudioElement>(null)
   const sniff=useRef<HTMLAudioElement>(null)
-  const jumps=id==='polygon' ? [0,1,2,3,5,7,9,17,47,97,497,997] :
-    [0,1,2,3,4,5,10,20,50,100,360,500,1000,5000,10000].filter(n=>n<=max)
   function play(clip:HTMLAudioElement|null, volume:number) {
     if (!sound || !clip) return
     clip.currentTime=0
@@ -85,17 +107,14 @@ export function SequencePlay({ index, state, update, sound }: {
       onRelease={()=>play(whoosh.current,.21)} onLand={()=>play(impact.current,.32)}
       onFinish={finish} advance={()=>advance(1)}/>
     <section>
-      {(id==='angle'||id==='draw'||id==='rotate') && <Setting angle value={angle} set={v=>jump({angle:v})}/>}
-      {(id==='draw'||id==='move'||id==='add') && <Setting value={length} set={v=>jump({length:v})}/>}
+      {(id==='angle'||id==='draw'||id==='rotate') && <Slider label="Turn" max={180} value={angle} set={v=>jump({angle:v})}/>}
+      {(id==='draw'||id==='move'||id==='add') && <Slider label="Length" max={15} value={length} set={v=>jump({length:v})}/>}
       <div className="geo-row geo-actions">
         <button aria-label="Undo step" disabled={!step} onClick={()=>advance(-1)}>↶</button>
         <button className="geo-go" disabled={step===max} onClick={()=>advance(1)}>Sneeze!</button>
         <button aria-label="Reset steps" disabled={!step} onClick={()=>jump({step:0})}>↺</button>
       </div>
-      <select aria-label="Jump to step" value={step} onChange={e=>jump({step:Number(e.target.value)})}>
-        {[...new Set([...jumps,step,max])].sort((a,b)=>a-b).map(n =>
-          <option key={n} value={n}>Step {n}{id==='polygon'?' · '+(n+3)+' sides':''}</option>)}
-      </select>
+      <Slider label="Step" value={step} max={max} polygon={id==='polygon'} set={v=>jump({step:v})}/>
     </section>
   </div>
 }
