@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Compare } from './Compare'
 import { Board, Dot, Label, Line, Sector } from './Board'
 import { bearing, center, clamp, dist, lengthText, points, polar, xy, type Point } from './math'
 import { family, rules } from './rules'
@@ -72,13 +73,6 @@ function diagram(i:number, p:Point) {
         <Label p={pt(200,345)}>{!slope ? 'Parallel' : slope>0 ? 'Meet on the right →' : '← Meet on the left'}</Label>
       </>
     }
-    case 5:
-    case 11:
-      return ['CD','AB','EF'].map((id,j) => <g key={id}>
-        {bar(pt(50,100+j*100),pt(50+20*count,100+j*100),j===1?gold:aqua)}
-        {j===1 && <Dot p={pt(50+20*count,200)} hot/>}
-        {mark(pt(200,100+j*100),id+' = '+count,-25)}
-      </g>)
     case 6:
     case 7:
     case 9: {
@@ -178,6 +172,7 @@ function diagram(i:number, p:Point) {
 
 export function Rule({ stage, next }: { stage:number, next:()=>void }) {
   const [p,set] = useState(pt(274,104))
+  if (stage === 5 || stage === 11) return <Compare stage={stage} next={next}/>
   const [title,hint,rule] = rules[stage]
   return <div className="geo-work">
     <Board label={title} drag={v => set(v)}>{diagram(stage,p)}</Board>

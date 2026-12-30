@@ -141,3 +141,28 @@
 @media (prefers-reduced-motion: reduce) {
   .geo * { animation:none }
 }
+
+.geo-pairs {
+  display:grid;
+  gap:6px;
+  width:min(100%, 13em);
+}
+.geo-pairs>div {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:.5em;
+  padding:.3em .85em;
+  background:#112c50;
+  border-radius:14px;
+  border:1.5px solid #466588;
+  font-size:1.1em;
+}
+.geo-pairs svg { width:1em; height:1em }
+.geo-pairs>div.geo-equal { color:#5af497; border-color:#36c980; background:#0e3d3c }
+.geo-compare section { gap:clamp(6px,1.7dvh,16px) }
+@media (max-height:620px), (orientation:portrait) {
+  .geo-pairs { grid-template-columns:repeat(3, 1fr); width:min(100%, 430px) }
+  .geo-pairs>div { flex-direction:column; gap:3px; padding:.35em .1em; font-size:1em }
+  .geo-compare section { gap:6px }
+}
