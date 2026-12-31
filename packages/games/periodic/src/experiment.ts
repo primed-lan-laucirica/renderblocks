@@ -1,9 +1,9 @@
-import { atom, type Atom } from './elements'
+import { atom, elements, type Atom } from './elements'
 import { isotopeData } from './isotopeData'
 import { ionSymbol, maxElectrons, withElectrons } from './ions'
 import { biggestStep, trail, unitName, type Step } from './steps'
 
-export type Experiment = Step | {unit:'neutrons',size:number} | {unit:'electrons',size:number}
+export type Experiment = Step | {unit:'protons',size:number} | {unit:'neutrons',size:number} | {unit:'electrons',size:number}
 export type Mode = Experiment['unit']
 export type Jump = {from:Atom,to:Atom,step:Experiment,dir:1|-1,wind:number}
 
@@ -18,9 +18,31 @@ const lifetimes=isotopeData.map(([first,...entries])=>{
 })
 export const halfLife=(el:Atom)=>lifetimes[el.z-1].get(el.mass)
 
+// Isotones share a neutron count. The electron count also stays fixed here,
+// so at a different Z the same collection of electrons has a new charge.
+function supports(el:Atom,other:Atom) {
+  return el.electrons<=maxElectrons(other) && lifetimes[other.z-1].has(other.z+neutrons(el))
+}
+
+function changeProtons(el:Atom,z:number) {
+  if(z===el.z) return el
+  const other=atom(z)
+  if(!other || !supports(el,other)) return
+  return withElectrons({...other,mass:z+neutrons(el)},el.electrons)
+}
+
+// A useful prompt at the edge of the available data, e.g. H-1 has no
+// heavier partner at zero neutrons. No counter ever changes automatically.
+export function protonHint(el:Atom) {
+  const blocked=elements.some(other=>other.z!==el.z && lifetimes[other.z-1].has(other.z+neutrons(el)))
+  return blocked?'Try fewer electrons':'Try changing neutrons'
+}
+
 export function choices(el:Atom,mode:Mode) {
-  if(mode==='neutrons') {
-    const deltas=Array.from(lifetimes[el.z-1].keys(),a=>Math.abs(a-el.mass))
+  if(mode==='neutrons' || mode==='protons') {
+    const deltas=mode==='neutrons'
+      ? Array.from(lifetimes[el.z-1].keys(),a=>Math.abs(a-el.mass))
+      : elements.filter(other=>supports(el,other)).map(other=>Math.abs(other.z-el.z))
     return Array.from(new Set(deltas)).filter(n=>n>0).sort((a,b)=>a-b)
   }
   const limit=mode==='electrons'?Math.max(el.electrons,maxElectrons(el)-el.electrons):biggestStep(el.z,mode)
@@ -28,6 +50,7 @@ export function choices(el:Atom,mode:Mode) {
 }
 
 export function amountLabel(step:Experiment) {
+  if(step.unit==='protons') return step.size===1?'proton':'protons'
   if(step.unit==='neutrons') return step.size===1?'neutron':'neutrons'
   if(step.unit==='electrons') return step.size===1?'electron':'electrons'
   return unitName(step)
@@ -52,6 +75,9 @@ function neighbors(at:(offset:number)=>Atom|undefined) {
 }
 
 export function journey(origin:Atom,step:Experiment) {
+  if(step.unit==='protons') {
+    return neighbors(offset=>changeProtons(origin,origin.z+step.size*offset))
+  }
   if(step.unit==='neutrons') {
     const entries=lifetimes[origin.z-1]
     return neighbors(offset=>{

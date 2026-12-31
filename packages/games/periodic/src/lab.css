@@ -67,3 +67,19 @@
   .pt-labtools { flex-wrap:wrap; column-gap:1.6vw; row-gap:.7vh }
   .pt-labtools .pt-shells { flex:0 0 100%; order:-1 }
 }
+
+.pt-p[aria-pressed=true] { background:#762f4b; box-shadow:inset 0 0 0 2.5px #ffadac }
+.pt-identity { gap:.38em; padding:.3em; min-height:0 }
+.pt-identity button { background:#ffffff0f; border-radius:.81em; padding:.54em .08em .48em; width:100%; font-size:.87em }
+.pt-identity .pt-math { margin-top:.29em; gap:.19em; flex-wrap:nowrap; font-size:.91em }
+.pt-identity .pt-math b { font-size:1.13em }
+.pt-identity .pt-math strong { flex:0 0 auto; font-size:1.35em }
+@media(max-aspect-ratio:11/10) {
+  .pt-identity { grid-template-columns:1fr 1fr; grid-template-rows:auto; font-size:min(4.13vw,29px) }
+  .pt-identity .pt-math { font-size:.96em; gap:.13em }
+  .pt-identity button { padding:.46em .08em }
+}
+@media(max-width:640px) and (orientation:portrait) {
+  .pt-play[data-mode='protons'] .pt-modes button { padding:0 .55em }
+  .pt-play[data-mode='protons'] .pt-modes { font-size:3.61vw }
+}

@@ -1,21 +1,20 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { numberVoice, reading, type GameProps } from '@renderblocks/kernel'
+import type { GameProps } from '@renderblocks/kernel'
 import { say, setEffects, silence, sniff, wake, windup } from '@renderblocks/sneeze/sound'
 import { Picture } from './Picture'
+import { chargeWords, digits, label, word } from './speech'
 import { pictures } from './pictures'
 import { Chart, Back } from './Chart'
 import { Stage } from './Stage'
-import { Action, Charge, Isotope, LabTools } from './Lab'
+import { Action, Charge, Identity, Isotope, LabTools, type View } from './Lab'
 import type { Particle } from './model'
 import { charge, hasShells } from './ions'
-import { amountLabel, choices, journey, neutrons, quantity, type Experiment, type Jump } from './experiment'
+import { amountLabel, choices, journey, neutrons, protonHint, quantity, type Experiment, type Jump } from './experiment'
 import { columnHeading, type Step, type Unit } from './steps'
 import { atom, resume, type Atom } from './elements'
 import './periodic.css'
 import './pictures.css'
 import './lab.css'
-
-const word=(z:number)=>'/games/periodic/voice/'+z
 
 function Speaker({sound,toggle}:{sound:boolean,toggle:()=>void}) {
   return <button className="pt-tools" aria-label="Sound" aria-pressed={sound} onClick={toggle}>
@@ -26,7 +25,7 @@ function Speaker({sound,toggle}:{sound:boolean,toggle:()=>void}) {
   </button>
 }
 
-function Counts({el,active,select}:{el:Atom,active:Particle,select:(k:Particle,n:number,name:string)=>void}) {
+function Counts({el,active,select}:{el:Atom,active:Particle|null,select:(k:Particle,n:number,name:string)=>void}) {
   const counters:{k:Particle,mark:string,n:number,label:string}[]=[
     {k:'p',mark:'+',n:el.z,label:'Proton'},
     {k:'n',mark:'',n:neutrons(el),label:'Neutron'},
@@ -64,10 +63,6 @@ function PictureStory({el,close,read}:{el:Atom,close:()=>void,read:()=>void}) {
 }
 
 type PlayProps=GameProps & {z:number,back:()=>void,visit:(z:number)=>void}
-const digits=(n:number)=>reading(n,0,numberVoice())
-const label=(name:string)=>'/games/periodic/labels/'+name
-
-const chargeWords=(q:number)=>q>0?[label('positive'),...digits(q)]:digits(q)
 
 function Play({services,z,visit,back}:PlayProps) {
   const {storage}=services
@@ -75,8 +70,9 @@ function Play({services,z,visit,back}:PlayProps) {
   const [jump,setJump]=useState<Jump|null>(null)
   const [amount,setAmount]=useState<Experiment>({unit:'elements',size:1})
   const [story,setStory]=useState(false)
-  const [spread,setSpread]=useState(false)
-  const [pairs,setPairs]=useState(true)
+  const [views,setViews]=useState<Record<'protons'|'neutrons'|'electrons',View>>({
+    protons:'Nucleus',neutrons:'Nucleus',electrons:'Pairs',
+  })
   const [el,setEl]=useState(()=>atom(z))
   // The displayed atom changes on touchdown. The cursor anticipates every
   // tap already in the queue, so fast gestures never lose a step.
@@ -85,9 +81,10 @@ function Play({services,z,visit,back}:PlayProps) {
   const saved=useRef<Step>({unit:'elements',size:1})
   const mode=amount.unit
   const electron=mode==='electrons'
-  const lab=mode==='neutrons'||electron
+  const proton=mode==='protons'
+  const lab=mode==='neutrons'||electron||proton
   const diagram=!electron || hasShells(el)
-  const balance=electron && (pairs || !diagram)
+  const view=lab?(diagram?views[mode]:'Pairs'):'Shells'
   const route=journey(cursor,amount)
   const options=choices(cursor,mode)
   const left=route.at(-1),right=route.at(1)
@@ -104,7 +101,8 @@ function Play({services,z,visit,back}:PlayProps) {
     setJump(null)
     setEl(initial)
     setCursor(initial)
-    setAmount(saved.current)
+    const {unit,size}=saved.current
+    setAmount({unit,size:choices(initial,unit).includes(size)?size:1})
   }
 
   useEffect(()=>services.onBack(()=>{
@@ -128,22 +126,20 @@ function Play({services,z,visit,back}:PlayProps) {
   }
   function particle(k:Particle,n:number,name:string) {
     if(jump) return
-    if(k==='p' && lab) leave()
-    if(k!=='p') {
-      const unit=k==='n'?'neutrons':'electrons'
-      if(!lab) saved.current=amount
-      if(mode!==unit) setAmount({unit,size:choices(el,unit)[0]??1})
-    }
+    const unit=k==='n'?'neutrons':k==='p'?'protons':'electrons'
+    if(!lab) saved.current=amount
+    if(mode!==unit) setAmount({unit,size:choices(el,unit)[0]??1})
     read([...digits(n),label(name.toLowerCase())])
   }
   function settle(dest:Atom) {
     setEl(dest)
-    if(!lab) visit(dest.z)
+    if(!lab || proton) visit(dest.z)
     if(queue.current.length) return
     if(electron) {
       const q=charge(dest)
       read(q?[label('charge'),...chargeWords(q)]:[label('neutral')])
-    } else read(lab?[word(dest.z),...digits(dest.mass)]:[word(dest.z)])
+    } else if(proton) read([...digits(dest.z),word(dest.z)])
+    else read(lab?[word(dest.z),...digits(dest.mass)]:[word(dest.z)])
   }
   function start(next?:Jump) {
     if(!next) return setJump(null)
@@ -170,6 +166,9 @@ function Play({services,z,visit,back}:PlayProps) {
     else start(next)
   }
 
+  const readMass=()=>read([...digits(el.z),'plus',...digits(neutrons(el)),'equals',...digits(el.mass)])
+  const readCharge=()=>read([...digits(el.z),'minus',...digits(el.electrons),'equals',...chargeWords(charge(el))])
+  const section=proton?'Protons':electron?'Charge':'Isotopes'
   return <main className="pt pt-play" style={{'--family':el.color} as CSSProperties} data-z={el.z} data-mode={mode} data-mass={el.mass} data-electrons={el.electrons}>
     <header className="pt-bar">
       <Back go={back} label="Table"/>
@@ -178,7 +177,7 @@ function Play({services,z,visit,back}:PlayProps) {
           <b className="pt-z">{el.z}</b><strong>{el.symbol}</strong>
         </button>
         <button aria-label={'Read '+el.name} onClick={()=>read(lab?[word(el.z),...digits(el.mass)]:[word(el.z)])}>
-          <h1>{el.name}</h1><span>{lab?(electron?'Charge · ':'Isotopes · ')+el.symbol+'-'+el.mass:el.family}</span>
+          <h1>{el.name}</h1><span>{lab?section+' · '+el.symbol+'-'+el.mass:el.family}</span>
         </button>
       </div>
       <Speaker sound={sound} toggle={()=>{
@@ -190,12 +189,13 @@ function Play({services,z,visit,back}:PlayProps) {
       }}/>
     </header>
     <div className="pt-scene">
-      <Stage step={amount} paused={story} el={el} spread={mode==='neutrons' && spread} balance={balance} jump={jump} sound={sound} advance={()=>step(1)}
+      <Stage step={amount} paused={story} el={el} spread={view==='Line up'} balance={view==='Pairs'} jump={jump} sound={sound} advance={()=>step(1)}
         land={()=>{ if(jump) settle(jump.to) }} finish={()=>start(queue.current.shift())}/>
       {story ? <PictureStory el={el} close={()=>{setStory(false);silence()}} read={openStory}/> : <>
-        <Counts el={el} active={electron?'e':lab?'n':'p'} select={particle}/>
-        {electron ? <Charge el={el} read={()=>read([...digits(el.z),'minus',...digits(el.electrons),'equals',...chargeWords(charge(el))])}/>
-          : lab ? <Isotope el={el} read={()=>read([...digits(el.z),'plus',...digits(neutrons(el)),'equals',...digits(el.mass)])}/>
+        <Counts el={el} active={electron?'e':proton?'p':lab?'n':null} select={particle}/>
+        {proton ? <Identity el={el} mass={readMass} net={readCharge}/>
+          : electron ? <Charge el={el} read={readCharge}/>
+          : lab ? <Isotope el={el} read={readMass}/>
           : <div className="pt-object">
             <button className="pt-look" aria-label={'Explore '+pictures[el.symbol][0]} onClick={openStory}>
               <Picture z={el.z}/>
@@ -206,8 +206,8 @@ function Play({services,z,visit,back}:PlayProps) {
       </>}
     </div>
     <footer>
-      {lab ? <LabTools leave={leave} el={el} electron={electron} diagram={diagram} spread={electron?balance:spread}
-        toggle={()=>electron?setPairs(!pairs):setSpread(!spread)}/> : <div className="pt-footrow">
+      {lab ? <LabTools leave={leave} el={el} proton={proton} electron={electron} diagram={diagram} view={view}
+        choose={next=>setViews({...views,[mode]:next})}/> : <div className="pt-footrow">
         <div className="pt-modes" role="group" aria-label="Move through the table">
           <button aria-label="Count elements" aria-pressed={amount.unit==='elements'} onClick={()=>choose('elements')}>→ Count</button>
           <button aria-label="Follow column" aria-pressed={amount.unit==='rows'} onClick={()=>choose('rows')}>↕ {columnHeading(el.z)}</button>
@@ -223,7 +223,7 @@ function Play({services,z,visit,back}:PlayProps) {
           <input type="range" aria-label="Step size" min="1" max={options.length} value={options.indexOf(amount.size)+1}
             disabled={options.length===1} aria-valuetext={amount.size+' '+unit}
             onChange={e=>setAmount({...amount,size:options[e.currentTarget.valueAsNumber-1]})}/>
-        </label> : <span className="pt-only">One isotope listed<br/>{el.symbol}-{el.mass}</span>}
+        </label> : <span className="pt-only">{proton?protonHint(el):<>One isotope listed<br/>{el.symbol}-{el.mass}</>}</span>}
         <Action dir={1} current={current} destination={right && quantity(right,mode)} step={step}/>
       </div>
     </footer>

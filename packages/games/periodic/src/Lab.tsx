@@ -33,6 +33,20 @@ export function Charge({el,read}:{el:Atom,read:()=>void}) {
   </button>
 }
 
+type IdentityProps={el:Atom,mass:()=>void,net:()=>void}
+export function Identity({el,mass,net}:IdentityProps) {
+  return <div className="pt-result pt-identity">
+    <button aria-label="Read mass equation" onClick={mass}>
+      Mass number
+      <div className="pt-math"><b>{el.z}</b> + <b>{neutrons(el)}</b> = <strong key={el.mass}>{el.mass}</strong></div>
+    </button>
+    <button className="pt-charge" aria-label="Read charge equation" onClick={net}>
+      Net charge
+      <div className="pt-math"><b>{el.z}</b> − <b>{el.electrons}</b> = <strong key={el.z}>{signed(charge(el))}</strong></div>
+    </button>
+  </div>
+}
+
 type ActionProps={dir:1|-1,current:number,destination?:number,step:(dir:1|-1)=>void}
 export function Action({dir,current,destination,step}:ActionProps) {
   const name=dir===1?'Sneeze':'Sniff'
@@ -45,19 +59,17 @@ export function Action({dir,current,destination,step}:ActionProps) {
   </button>
 }
 
-type LabProps={leave:()=>void,spread:boolean,toggle:()=>void,electron:boolean,diagram:boolean,el:Atom}
-export function LabTools({leave,spread,toggle,electron,diagram,el}:LabProps) {
+export type View='Nucleus'|'Line up'|'Shells'|'Pairs'
+type LabProps={leave:()=>void,view:View,choose:(v:View)=>void,proton:boolean,electron:boolean,diagram:boolean,el:Atom}
+export function LabTools({leave,view,choose,proton,electron,diagram,el}:LabProps) {
+  const views:View[]=electron?['Shells','Pairs']:proton?['Nucleus','Line up','Pairs']:['Nucleus','Line up']
   return <div className="pt-footrow pt-labtools">
     <button className="pt-leave" aria-label="Back to elements" onClick={leave}>← Elements</button>
     <div className="pt-modes" role="group" aria-label={electron?'Charge view':'Nucleus view'}>
-      <button aria-pressed={!spread} disabled={!diagram} onClick={()=>{if(spread) toggle()}}>
-        {electron?'Shells':'Nucleus'}
-      </button>
-      <button aria-pressed={spread} onClick={()=>{if(!spread) toggle()}}>
-        {electron?'Pairs':'Line up'}
-      </button>
+      {views.map(name=><button key={name} aria-pressed={name===view} disabled={name==='Shells' && !diagram}
+        onClick={()=>choose(name)}>{name}</button>)}
     </div>
-    {electron && !spread && <div className="pt-shells" aria-label="Electron shells">
+    {electron && view==='Shells' && <div className="pt-shells" aria-label="Electron shells">
       {el.shells.length?el.shells.map((count,i)=><b key={i}>{count}</b>):<span>No electrons</span>}
     </div>}
   </div>

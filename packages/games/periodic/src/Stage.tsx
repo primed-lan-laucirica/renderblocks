@@ -57,7 +57,7 @@ export function Stage({el,step,spread,balance,paused,jump,sound,advance,land,fin
     const dt=now && lensState.last?Math.min(.16,(now-lensState.last)/460):now?0:1
     lensState.last=now
     const toward=(v:number,on:boolean)=>on?Math.min(1,v+dt):Math.max(0,v-dt)
-    lensState.zoom=toward(lensState.zoom,stride.unit==='neutrons')
+    lensState.zoom=toward(lensState.zoom,stride.unit==='neutrons' || stride.unit==='protons')
     lensState.lines=toward(lensState.lines,spread)
     lensState.pairs=toward(lensState.pairs,balance)
     const focus=smooth(lensState.zoom),lines=smooth(lensState.lines),pairs=smooth(lensState.pairs)
