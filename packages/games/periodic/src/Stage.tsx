@@ -2,14 +2,16 @@ import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, type Point
 import { burst, choo, pop, thud } from '@renderblocks/sneeze/sound'
 import { DURATION, RELEASE, TOUCHDOWN, layout, motion, smooth, type Hop } from '@renderblocks/scene/journey'
 import { landscape } from '@renderblocks/scene/landscape'
-import { atom, maxZ } from './elements'
+import { atom } from './elements'
+import { trail, type Step } from './steps'
 import { transition } from './model'
 import { drawAtom } from './atom'
 import { sky } from './sky'
 
-export type Jump = Hop & { wind:number }
+export type Jump = Hop & { wind:number, step:Step }
 type Props = {
   z:number
+  step:Step
   paused:boolean
   jump:Jump|null
   sound:boolean
@@ -18,35 +20,47 @@ type Props = {
   finish:()=>void
 }
 
-export function Stage({z,paused,jump,sound,advance,land,finish}:Props) {
+export function Stage({z,step,paused,jump,sound,advance,land,finish}:Props) {
   const canvas=useRef<HTMLCanvasElement>(null)
   const target=useRef<HTMLButtonElement>(null)
   const view=useRef(layout(0,0))
   const repaint=useRef(true)
+  // One screen of travel, regardless of how many atomic numbers a hop spans.
+  const world=useRef(z)
   const turn=useRef({yaw:0,pitch:0})
   const touch=useRef({x:0,y:0,id:-1,moved:false})
   const from=jump?.from??z,to=jump?.to??z
+  const stride=jump?.step??step
+  const route=useMemo(()=>trail(from,stride),[from,stride])
+  const direction=Math.sign(to-from)
+  const previous=Math.min(0,direction)-1
   const sequence=useMemo(()=>transition(atom(from),atom(to)),[from,to])
   const before=useMemo(()=>{
-    const el=atom(Math.min(from,to)-1)
+    const el=atom(route.at(previous))
     return el ? transition(el,el) : null
-  },[from,to])
+  },[route,previous])
   const takeoff=useEffectEvent(()=>sound ? choo(BigInt(from))*1000 : RELEASE)
   const launch=useEffectEvent(()=>{ if(sound) burst() })
   const touchdown=useEffectEvent(()=>{
     if(sound) { thud(.73,.34);pop(.33) }
     land()
   })
-  const done=useEffectEvent(finish)
+  const done=useEffectEvent(()=>{
+    world.current+=direction
+    finish()
+  })
 
   const paint=useEffectEvent((now:number,elapsed:number)=>{
     const el=canvas.current,btn=target.current
     const {w,h,x,floor,size,spacing,rise}=view.current
     if(!el || !btn || !w || !h) return
-    const frame=motion({from,to},elapsed)
+    const frame=motion({from:0,to:direction},elapsed)
     const {camera,position,lift,tilt,squash,fraction}=frame
     const t=now/1000
-    landscape(el,view.current,frame,maxZ,n=>n+' '+atom(n).symbol,g=>sky(g,w,h,camera*spacing,t),1)
+    landscape(el,view.current,frame,route.high,i=>{
+      const n=route.at(i)
+      return n+' '+atom(n).symbol
+    },g=>sky(g,w,h,(world.current+camera)*spacing,t),route.low)
     const g=el.getContext('2d')
     if(!g) return
     const r=size*frame.size/2
@@ -54,18 +68,18 @@ export function Stage({z,paused,jump,sound,advance,land,finish}:Props) {
     // Only the previous landing retains a small model. Adjacent number
     // markers are landmarks, never skip buttons.
     const preview=r*(rise?.26:.33)
-    if(before && Math.abs(before.a.z-camera)<1.48) {
+    if(before && Math.abs(previous-camera)<1.48) {
       g.save()
-      g.translate(x+(before.a.z-camera)*spacing,floor-rise-preview)
+      g.translate(x+(previous-camera)*spacing,floor-rise-preview)
       drawAtom(g,before,preview,1,t,turn.current)
       g.restore()
     }
     if(jump && fraction>.01) {
-      const lower=Math.min(from,to)
+      const lower=Math.min(0,direction)
       const tiny=preview*fraction
       g.save()
       g.translate(x+(lower-camera)*spacing,floor-rise*smooth(Math.abs(lower-camera))-tiny)
-      drawAtom(g,sequence,tiny,from===lower?0:1,t,turn.current)
+      drawAtom(g,sequence,tiny,lower===0?0:1,t,turn.current)
       g.restore()
     }
     g.save()
@@ -131,7 +145,7 @@ export function Stage({z,paused,jump,sound,advance,land,finish}:Props) {
       media.removeEventListener('change',change)
       cancelAnimationFrame(handle)
     }
-  },[jump,paused,from,to])
+  },[jump,paused,from,to,stride])
 
   const down=(e:PointerEvent<HTMLButtonElement>)=>{
     if(!e.isPrimary) return

@@ -5,7 +5,8 @@ import { Picture } from './Picture'
 import { pictures } from './pictures'
 import { Chart, Back } from './Chart'
 import { Stage, type Jump } from './Stage'
-import { atom, maxZ, resume, type Atom } from './elements'
+import { biggestStep, columnHeading, trail, unitName, type Step, type Unit } from './steps'
+import { atom, resume, type Atom } from './elements'
 import './periodic.css'
 import './pictures.css'
 
@@ -58,10 +59,17 @@ function Play({services,z,visit,back,story,setStory}:PlayProps) {
   const {storage}=services
   const [sound,toggle]=useState(()=>storage.get('sound')!=='off')
   const [jump,setJump]=useState<Jump|null>(null)
-  const [preview,setPreview]=useState<number|null>(null)
-  const target=useRef(z)
-  const slide=useRef(false)
-  const el=atom(preview??z)
+  const [amount,setAmount]=useState<Step>({unit:'elements',size:1})
+  const [cursor,setCursor]=useState(z)
+  const queue=useRef<Jump[]>([])
+  const el=atom(z)
+  const route=trail(cursor,amount)
+  const limit=biggestStep(cursor,amount.unit)
+  const left=route.at(-1),right=route.at(1)
+  const unit=unitName(amount)
+  function choose(mode:Unit) {
+    if(mode!==amount.unit) setAmount({unit:mode,size:1})
+  }
 
   useEffect(()=>{
     const hide=()=>{ if(document.hidden) silence() }
@@ -77,46 +85,33 @@ function Play({services,z,visit,back,story,setStory}:PlayProps) {
   }
   function settle(n:number) {
     visit(n)
-    if(n===target.current) read([word(n)])
+    if(!queue.current.length) read([word(n)])
   }
-  function start(at:number,soon=false) {
-    const dir=Math.sign(target.current-at)
-    if(!dir) return setJump(null)
+  function start(next?:Jump) {
+    if(!next) return setJump(null)
     if(sound) {
-      if(dir>0) windup(BigInt(at))
-      else sniff(BigInt(at))
+      if(next.to>next.from) windup(BigInt(next.from))
+      else sniff(BigInt(next.from))
     }
-    setJump({from:at,to:at+dir,wind:dir>0 ? soon ? 210 : 520 : 0})
+    setJump(next)
   }
   function openStory() {
-    if(jump || slide.current) return
+    if(jump) return
     setStory(true)
     read(['/games/periodic/facts/'+el.z])
   }
   function step(dir:number) {
-    const next=target.current+dir
-    if(slide.current || next<1 || next>maxZ) return
+    const to=route.at(dir)
+    if(!to) return
     if(story) { setStory(false);silence() }
-    target.current=next
     if(sound) wake()
-    if(jump) return
-    if(window.matchMedia('(prefers-reduced-motion: reduce)').matches) settle(next)
-    else start(z)
-  }
-  function scrub(n:number) {
-    silence()
-    setJump(null)
-    setStory(false)
-    target.current=n
-    if(slide.current) setPreview(n)
-    else settle(n)
-  }
-  function commit() {
-    slide.current=false
-    if(preview!==null) {
-      setPreview(null)
-      settle(target.current)
-    }
+    // Capture the exact destination on each tap. A subsequent gesture on the
+    // slider must never redirect an in-flight or already queued sneeze.
+    const next:Jump={from:cursor,to,step:amount,wind:dir>0 ? jump ? 210 : 520 : 0}
+    setCursor(to)
+    if(jump) queue.current.push(next)
+    else if(window.matchMedia('(prefers-reduced-motion: reduce)').matches) settle(to)
+    else start(next)
   }
 
   return <main className="pt pt-play" style={{'--family':el.color} as CSSProperties} data-z={el.z}>
@@ -135,8 +130,8 @@ function Play({services,z,visit,back,story,setStory}:PlayProps) {
       }}/>
     </header>
     <div className="pt-scene">
-      <Stage paused={story} z={el.z} jump={jump} sound={sound} advance={()=>step(1)}
-        land={()=>{ if(jump) settle(jump.to) }} finish={()=>{ if(jump) start(jump.to,true) }}/>
+      <Stage step={amount} paused={story} z={el.z} jump={jump} sound={sound} advance={()=>step(1)}
+        land={()=>{ if(jump) settle(jump.to) }} finish={()=>start(queue.current.shift())}/>
       {story ? <PictureStory el={el} close={()=>{setStory(false);silence()}} read={openStory}/> : <>
         <Counts el={el} read={n=>read(reading(n,0,numberVoice()))}/>
         <div className="pt-object">
@@ -149,19 +144,28 @@ function Play({services,z,visit,back,story,setStory}:PlayProps) {
       </>}
     </div>
     <footer>
-      <div className="pt-shells" aria-label="Electron shells">
-        <span>{el.z>=103?'Predicted shells':'Electron shells'}</span>
-        {el.shells.map((count,i)=><b key={i}>{count}</b>)}
+      <div className="pt-footrow">
+        <div className="pt-modes" role="group" aria-label="Move through the table">
+          <button aria-label="Count elements" aria-pressed={amount.unit==='elements'} onClick={()=>choose('elements')}>→ Count</button>
+          <button aria-label="Follow column" aria-pressed={amount.unit==='rows'} onClick={()=>choose('rows')}>↕ {columnHeading(el.z)}</button>
+        </div>
+        <div className="pt-shells" aria-label="Electron shells">
+          <span>{el.z>=103?'Predicted shells':'Electron shells'}</span>
+          {el.shells.map((count,i)=><b key={i}>{count}</b>)}
+        </div>
       </div>
       <div className="pt-controls">
-        <button className="pt-sniff" aria-label="Sniff" disabled={!jump && el.z===1} onClick={()=>step(-1)}>Sniff! <b>−1</b></button>
-        <label>Atomic number <b>{el.z}</b>
-          <input type="range" aria-label="Atomic number" min="1" max={maxZ} value={el.z}
-            aria-valuetext={el.z+' '+el.name} onPointerDown={()=>{slide.current=true}}
-            onChange={e=>scrub(e.currentTarget.valueAsNumber)}
-            onPointerUp={commit} onLostPointerCapture={commit} onPointerCancel={commit} onBlur={commit}/>
+        <button className="pt-sniff" aria-label="Sniff" disabled={!left} onClick={()=>step(-1)}>
+          Sniff! <b>{left?'−'+(cursor-left):'—'}</b>
+        </button>
+        <label>Step <b>{amount.size}</b> {unit}
+          <input type="range" aria-label="Step size" min="1" max={limit} value={amount.size}
+            disabled={limit===1} aria-valuetext={amount.size+' '+unit}
+            onChange={e=>setAmount({unit:amount.unit,size:e.currentTarget.valueAsNumber})}/>
         </label>
-        <button className="pt-sneeze" aria-label="Sneeze" disabled={!jump && el.z===maxZ} onClick={()=>step(1)}>Sneeze! <b>+1</b></button>
+        <button className="pt-sneeze" aria-label="Sneeze" disabled={!right} onClick={()=>step(1)}>
+          Sneeze! <b>{right?'+'+(right-cursor):'—'}</b>
+        </button>
       </div>
     </footer>
   </main>

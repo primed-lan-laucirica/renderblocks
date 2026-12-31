@@ -90,6 +90,7 @@ export function drawAtom(g:Pen,tr:Transition,radius:number,step:number,clock:num
   // Rotate actual 3D coordinates and perspective-project before sorting.
   for(const kind of ['p','n'] as const) {
     const layer0=start[kind],layer1=end[kind]
+    const batch=Math.abs(layer0.length-layer1.length)
     for(let i=0;i<Math.max(layer0.length,layer1.length);i++) {
       const old=layer0[i], next=layer1[i], p=old??next, q=next??old
       const weight=!old ? u : !next ? 1-u : 1
@@ -98,11 +99,16 @@ export function drawAtom(g:Pen,tr:Transition,radius:number,step:number,clock:num
       const x=mix(p.x*k0,q.x*k1,u), y=mix(p.y*k0,q.y*k1,u), z=mix(p.z*k0,q.z*k1,u)
       const z1=z*cy-x*sy, depth=y*sx+z1*cx
       const f=1/(1-depth/(core*4))
-      const d=(1-weight)**1.6*radius
+      const d=(1-weight)**1.25*radius
       const side=kind==='p'?1:-1
       const light=4*weight*(1-weight)
-      balls.push({kind,x:(x*cy+z*sy)*f+side*d*(1+i%3*.15),y:(y*cx-z1*sx)*f-d*(.63+.22*(i%4)),
-        z:depth+light*radius,r:(mix(k0,k1,u)*start.r*f+light*radius*.06)*Math.min(1,weight*5),light})
+      // Fan large groups out in two curved streams instead of stacking
+      // hundreds of full-sized beads at a single entry point.
+      const angle=batch>3?(i*2.4)%2.6-1.3:-.7
+      const distance=d*(.89+.16*(i%3))
+      const glow=light/Math.max(1,Math.sqrt(batch/3))
+      balls.push({kind,x:(x*cy+z*sy)*f+side*distance*Math.cos(angle),y:(y*cx-z1*sx)*f+distance*Math.sin(angle),
+        z:depth+light*radius,r:(mix(k0,k1,u)*start.r*f+glow*radius*.06)*Math.min(1,weight*5),light:glow})
     }
   }
   g.save()
@@ -134,12 +140,12 @@ export function drawAtom(g:Pen,tr:Transition,radius:number,step:number,clock:num
     const r=radius*mix(ring(first.level,sizeA),ring(second.level,sizeB),u)
     const dx=Math.cos(angle)*r,dy=Math.sin(angle)*r*flatten
     const z=r*Math.sin(angle)*Math.sqrt(1-flatten*flatten)
-    const x=dx*cos-dy*sin-(1-alpha)*radius*.94
-    const y=dx*sin+dy*cos-(1-alpha)*radius*.8
+    const x=dx*cos-dy*sin-(1-alpha)*radius*.49
+    const y=dx*sin+dy*cos+(1-alpha)*radius*.33
     const outer=(u<.5 ? first.level===sizeA-1 : second.level===sizeB-1)
     const limit=Math.PI*r*.9/mix(first.count,second.count,u)
     const s=Math.min(limit,radius*mix(.13/Math.sqrt(sizeA),.13/Math.sqrt(sizeB),u))
-    const light=4*alpha*(1-alpha)
+    const light=4*alpha*(1-alpha)/Math.max(1,Math.sqrt(Math.abs(b.z-a.z)/3))
     balls.push({kind:'e',x,y,z,r:(s*(outer?1:.8)*(1+z*.16/radius)+light*radius*.045)*Math.min(1,alpha*4),light:outer?.25+light:light})
   }
   balls.sort((l,r)=>l.z-r.z)
