@@ -119,6 +119,14 @@
 .pt-title button { text-align:left }
 .pt-title h1 { font-size:1em; color:#fff; font-weight:1000; letter-spacing:-.035em }
 .pt-title span { display:block; font-size:.51em; color:var(--family); margin-top:.23em; letter-spacing:.005em }
+.pt-flight { display:grid; justify-items:center; align-content:center; height:max(1.84em,36px); white-space:nowrap }
+.pt-flight small { color:#c3d9ff; font-size:max(.47em,10px); font-weight:800 }
+.pt-flight [role=math] { display:flex; align-items:center; gap:.25em; font-size:min(1.11em,6vw); line-height:1.18; letter-spacing:-.04em }
+.pt-flight b,.pt-flight strong { font-weight:1000 }
+.pt-flight .pt-plus { color:#ffda76 }
+.pt-flight .pt-minus { color:#b9c8ff }
+.pt-flight strong { padding:0 .18em; border-radius:.24em; color:#7dffeb }
+.pt-flight[data-landed=true] strong { background:#7dffeb; color:#0b1437 }
 .pt-scene { position:relative; overflow:hidden; isolation:isolate; min-height:0; container-type:size }
 .pt-space,.pt-space canvas { position:absolute; inset:0; width:100%; height:100% }
 .pt-space .pt-orb { position:absolute; top:0; left:0; border-radius:100%; cursor:grab; touch-action:none }
@@ -211,7 +219,9 @@
 .pt-modes button { color:#d6e9ff; height:clamp(34px,5.75vh,55px); padding:0 .91em; border-radius:12px; white-space:nowrap }
 .pt-modes button[aria-pressed=true] { color:#141d49; background:var(--family); box-shadow:inset 0 -3px 0 #0002 }
 .pt-controls label b { margin:0 .1em }
-.pt-controls input:disabled { opacity:.57 }
+/* A fixed one-step slider still lets a finger hold its label for a preview. */
+.pt-controls input:disabled { opacity:.57; pointer-events:none }
+.pt-controls label { touch-action:none; user-select:none }
 @media(max-height:480px) {
   .pt-modes button { height:27px }
   .pt-controls button { font-size:min(2.57vw,20px); gap:.27em }

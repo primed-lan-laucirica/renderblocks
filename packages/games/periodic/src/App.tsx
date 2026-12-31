@@ -7,7 +7,7 @@ import { pictures } from './pictures'
 import { Chart, Back } from './Chart'
 import { Stage } from './Stage'
 import { Preview } from './Preview'
-import { Action, Charge, Identity, Isotope, LabTools, type View } from './Lab'
+import { Action, Charge, FlightEquation, Identity, Isotope, LabTools, type View } from './Lab'
 import type { Particle } from './model'
 import { charge, hasShells } from './ions'
 import { amountLabel, choices, journey, neutrons, protonHint, quantity, type Experiment, type Jump } from './experiment'
@@ -191,12 +191,14 @@ function Play({services,z,visit,back}:PlayProps) {
     <header className="pt-bar">
       <Back go={back} label="Table"/>
       <div className="pt-title">
-        <button className="pt-sample" aria-label={'Atomic number '+el.z} onClick={()=>read(digits(el.z))}>
-          <b className="pt-z">{el.z}</b><strong>{el.symbol}</strong>
-        </button>
-        <button aria-label={'Read '+el.name} onClick={()=>read(lab?[word(el.z),...digits(el.mass)]:[word(el.z)])}>
-          <h1>{el.name}</h1><span>{lab?section+' · '+el.symbol+'-'+el.mass:el.family}</span>
-        </button>
+        {jump ? <FlightEquation jump={jump} landed={el===jump.to}/> : <>
+          <button className="pt-sample" aria-label={'Atomic number '+el.z} onClick={()=>read(digits(el.z))}>
+            <b className="pt-z">{el.z}</b><strong>{el.symbol}</strong>
+          </button>
+          <button aria-label={'Read '+el.name} onClick={()=>read(lab?[word(el.z),...digits(el.mass)]:[word(el.z)])}>
+            <h1>{el.name}</h1><span>{lab?section+' · '+el.symbol+'-'+el.mass:el.family}</span>
+          </button>
+        </>}
       </div>
       <Speaker sound={sound} toggle={()=>{
         if(sound) silence()
@@ -238,9 +240,9 @@ function Play({services,z,visit,back}:PlayProps) {
       </div>}
       <div className="pt-controls">
         <Action dir={-1} current={current} destination={left && quantity(left,mode)} step={step}/>
-        {options.length ? <label>Step <b>{amount.size}</b> {unit}
+        {options.length ? <label onPointerDown={()=>setSliding(true)} onPointerUp={()=>setSliding(false)}
+          onPointerCancel={()=>setSliding(false)}>Step <b>{amount.size}</b> {unit}
           <input type="range" aria-label="Step size" min="1" max={options.length} value={options.indexOf(amount.size)+1}
-            onPointerDown={()=>setSliding(true)} onPointerUp={()=>setSliding(false)} onPointerCancel={()=>setSliding(false)}
             onKeyDown={e=>{if(e.key.startsWith('Arrow') || ['Home','End','PageUp','PageDown'].includes(e.key)) setSliding(true)}}
             onKeyUp={()=>setSliding(false)} onBlur={()=>setSliding(false)}
             disabled={options.length===1} aria-valuetext={amount.size+' '+unit}

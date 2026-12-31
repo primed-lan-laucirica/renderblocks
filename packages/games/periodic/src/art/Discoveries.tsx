@@ -10,9 +10,11 @@ function table(last=false) {
       {rect(7+(a.column-1)*5.48,20+(a.row-1)*6.13,4.53,5.1,a.color,1,'none')}
     </g>)}
     {last && <>
-      {dot(90,50,17,white,ink,2)}{type(90,55,'118',14)}
-      {shape('M103 54 102 47 96 53Z',red,ink,1)}
-      {spark(100,17,.83)}
+      {rect(19,5,48,30,white,8,ink,2)}
+      {type(43,28,'118',20)}
+      {line('M68 18H91Q102 18 102 29V45',gold,3)}
+      {shape('M96 44H108L102 54Z',gold,ink,1)}
+      {dot(102.4,59.3,3.6,red,white,1.5)}
     </>}
   </>
 }

@@ -1,5 +1,5 @@
 import type { Atom } from './elements'
-import { halfLife, neutrons } from './experiment'
+import { halfLife, neutrons, quantity, type Jump } from './experiment'
 import { charge, ionSymbol, signed } from './ions'
 
 export function Isotope({el,read}:{el:Atom,read:()=>void}) {
@@ -44,6 +44,22 @@ export function Identity({el,mass,net}:IdentityProps) {
       Net charge
       <div className="pt-math"><b>{el.z}</b> − <b>{el.electrons}</b> = <strong key={el.z}>{signed(charge(el))}</strong></div>
     </button>
+  </div>
+}
+
+// Use the actual endpoints of this flight. Even a single row can be +8,
+// +18 or +32, and the next queued step may already have changed the slider.
+export function FlightEquation({jump,landed}:{jump:Jump,landed:boolean}) {
+  const {from,to,step:{unit}}=jump
+  const a=quantity(from,unit), b=quantity(to,unit)
+  const name=unit==='electrons'?'Electrons':unit==='neutrons'?'Neutrons':unit==='protons'?'Protons':'Atomic number'
+  const symbol=(el:Atom)=>unit==='neutrons'?el.symbol+'-'+el.mass:unit==='electrons'?ionSymbol(el):el.symbol
+  const op=b>a?'+':'−'
+  return <div className="pt-flight" data-landed={landed}>
+    <small>{name} · {symbol(from)} → {symbol(to)}</small>
+    <div role="math" aria-label={name+' '+a+' '+op+' '+Math.abs(b-a)+' = '+b}>
+      <b>{a}</b><b className={b>a?'pt-plus':'pt-minus'}>{op} {Math.abs(b-a)}</b> = <strong>{b}</strong>
+    </div>
   </div>
 }
 

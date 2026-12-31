@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { expect,it } from 'vitest'
 import { atom } from './elements'
 import { journey,type Experiment } from './experiment'
+import { FlightEquation } from './Lab'
 import { Preview } from './Preview'
 
 function preview(z:number,step:Experiment) {
@@ -27,4 +28,19 @@ it('labels particle counts, separates charge from electron count and shows zero'
   expect(hydrogen).toContain('0</strong><small>neutrons')
   expect(hydrogen).toContain('1</strong><small>neutron</small>')
   expect(hydrogen).toContain('pt-blank')
+})
+
+it('shows the actual arithmetic of a flight, including uneven row gaps and zero',()=>{
+  function flight(z:number,step:Experiment,dir:1|-1=1) {
+    const from=atom(z)
+    const to=journey(from,step).at(dir)!
+    return renderToStaticMarkup(<FlightEquation jump={{from,to,step,dir,wind:0}} landed={false}/>)
+  }
+  expect(flight(19,{unit:'rows',size:1})).toContain('Atomic number 19 + 18 = 37')
+  expect(flight(19,{unit:'rows',size:1},-1)).toContain('Atomic number 19 − 8 = 11')
+  expect(flight(11,{unit:'rows',size:2})).toContain('Atomic number 11 + 26 = 37')
+  expect(flight(118,{unit:'elements',size:117},-1)).toContain('Atomic number 118 − 117 = 1')
+  expect(flight(6,{unit:'protons',size:1})).toContain('Protons 6 + 1 = 7')
+  expect(flight(1,{unit:'neutrons',size:1})).toContain('Neutrons 0 + 1 = 1')
+  expect(flight(8,{unit:'electrons',size:2})).toContain('Electrons 8 + 2 = 10')
 })
