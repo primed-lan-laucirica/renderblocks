@@ -41,6 +41,7 @@
     "@renderblocks/divide": "workspace:*",
     "@renderblocks/drill": "workspace:*",
     "@renderblocks/gifted": "workspace:*",
+    "@renderblocks/decomposable": "workspace:*",
     "@renderblocks/periodic": "workspace:*",
     "@renderblocks/fractions": "workspace:*",
     "@renderblocks/geometry": "workspace:*",

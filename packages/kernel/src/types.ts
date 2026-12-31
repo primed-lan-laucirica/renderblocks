@@ -6,6 +6,8 @@ export interface GameTile {
   /** Tile background color (hex). */
   color: string
   icon?: ReactNode
+  /** Optional place to wrap a long, single-word title on a small tile. */
+  titleBreak?: number
   /** Short line shown under the title on the tile. */
   tagline?: string
 }

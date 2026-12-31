@@ -85,8 +85,12 @@ export function HomeScreen({ games, upcoming, onSelect }: HomeScreenProps) {
                 whileTap={{ scale: 0.93 }}
               >
                 {game.tile.icon}
-                <span className="font-extrabold drop-shadow" style={{ fontSize: titleSize }}>
-                  {game.title}
+                <span className="font-extrabold drop-shadow" style={game.tile.titleBreak
+                  ? {fontSize:Math.min(titleSize,tile*.203),lineHeight:1.05,letterSpacing:'-.037em',maxWidth:'100%'}
+                  : {fontSize:titleSize}}>
+                  {game.tile.titleBreak
+                    ? <>{game.title.slice(0,game.tile.titleBreak)}<wbr/>{game.title.slice(game.tile.titleBreak)}</>
+                    : game.title}
                 </span>
                 {showTagline && game.tile.tagline && (
                   <span className="font-bold opacity-90" style={{ fontSize: taglineSize }}>

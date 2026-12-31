@@ -98,6 +98,9 @@ importers:
       '@renderblocks/cuberain':
         specifier: workspace:*
         version: link:../games/cuberain
+      '@renderblocks/decomposable':
+        specifier: workspace:*
+        version: link:../games/decomposable
       '@renderblocks/designer':
         specifier: workspace:*
         version: link:../games/designer
@@ -318,6 +321,28 @@ importers:
       react-dom:
         specifier: ^19.2.0
         version: 19.2.7(react@19.2.7)
+
+  packages/games/decomposable:
+    dependencies:
+      '@renderblocks/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@renderblocks/scene':
+        specifier: workspace:*
+        version: link:../../scene
+      '@renderblocks/sneeze':
+        specifier: workspace:*
+        version: link:../sneeze
+      react:
+        specifier: ^19.2.0
+        version: 19.2.7
+      react-dom:
+        specifier: ^19.2.0
+        version: 19.2.7(react@19.2.7)
+    devDependencies:
+      vitest:
+        specifier: ^5.0.1
+        version: 5.0.1(@types/node@24.13.2)(vite@7.3.5(@types/node@24.13.2)(jiti@2.7.0)(lightningcss@1.32.0)(terser@5.48.0))
 
   packages/games/designer:
     dependencies:
