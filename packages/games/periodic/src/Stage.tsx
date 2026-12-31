@@ -1,17 +1,17 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, type PointerEvent } from 'react'
 import { burst, choo, pop, thud } from '@renderblocks/sneeze/sound'
-import { DURATION, RELEASE, TOUCHDOWN, layout, motion, smooth, type Hop } from '@renderblocks/scene/journey'
+import { DURATION, RELEASE, TOUCHDOWN, layout, motion, smooth } from '@renderblocks/scene/journey'
 import { landscape } from '@renderblocks/scene/landscape'
-import { atom } from './elements'
-import { trail, type Step } from './steps'
+import type { Atom } from './elements'
+import { journey, landmark, type Experiment, type Jump } from './experiment'
 import { transition } from './model'
 import { drawAtom } from './atom'
 import { sky } from './sky'
 
-export type Jump = Hop & { wind:number, step:Step }
 type Props = {
-  z:number
-  step:Step
+  el:Atom
+  step:Experiment
+  spread:boolean
   paused:boolean
   jump:Jump|null
   sound:boolean
@@ -20,26 +20,27 @@ type Props = {
   finish:()=>void
 }
 
-export function Stage({z,step,paused,jump,sound,advance,land,finish}:Props) {
+export function Stage({el,step,spread,paused,jump,sound,advance,land,finish}:Props) {
   const canvas=useRef<HTMLCanvasElement>(null)
   const target=useRef<HTMLButtonElement>(null)
   const view=useRef(layout(0,0))
+  const lens=useRef({zoom:0,lines:0,last:0})
   const repaint=useRef(true)
   // One screen of travel, regardless of how many atomic numbers a hop spans.
-  const world=useRef(z)
+  const world=useRef(el.z)
   const turn=useRef({yaw:0,pitch:0})
   const touch=useRef({x:0,y:0,id:-1,moved:false})
-  const from=jump?.from??z,to=jump?.to??z
+  const from=jump?.from??el,to=jump?.to??el
   const stride=jump?.step??step
-  const route=useMemo(()=>trail(from,stride),[from,stride])
-  const direction=Math.sign(to-from)
+  const route=useMemo(()=>journey(from,stride),[from,stride])
+  const direction=jump?.dir??0
   const previous=Math.min(0,direction)-1
-  const sequence=useMemo(()=>transition(atom(from),atom(to)),[from,to])
+  const sequence=useMemo(()=>transition(from,to),[from,to])
   const before=useMemo(()=>{
-    const el=atom(route.at(previous))
+    const el=route.at(previous)
     return el ? transition(el,el) : null
   },[route,previous])
-  const takeoff=useEffectEvent(()=>sound ? choo(BigInt(from))*1000 : RELEASE)
+  const takeoff=useEffectEvent(()=>sound ? choo(BigInt(from.z))*1000 : RELEASE)
   const launch=useEffectEvent(()=>{ if(sound) burst() })
   const touchdown=useEffectEvent(()=>{
     if(sound) { thud(.73,.34);pop(.33) }
@@ -51,6 +52,13 @@ export function Stage({z,step,paused,jump,sound,advance,land,finish}:Props) {
   })
 
   const paint=useEffectEvent((now:number,elapsed:number)=>{
+    const lensState=lens.current
+    const dt=now && lensState.last?Math.min(.16,(now-lensState.last)/460):now?0:1
+    lensState.last=now
+    const toward=(v:number,on:boolean)=>on?Math.min(1,v+dt):Math.max(0,v-dt)
+    lensState.zoom=toward(lensState.zoom,stride.unit==='neutrons')
+    lensState.lines=toward(lensState.lines,spread)
+    const focus=smooth(lensState.zoom),lines=smooth(lensState.lines)
     const el=canvas.current,btn=target.current
     const {w,h,x,floor,size,spacing,rise}=view.current
     if(!el || !btn || !w || !h) return
@@ -58,8 +66,7 @@ export function Stage({z,step,paused,jump,sound,advance,land,finish}:Props) {
     const {camera,position,lift,tilt,squash,fraction}=frame
     const t=now/1000
     landscape(el,view.current,frame,route.high,i=>{
-      const n=route.at(i)
-      return n+' '+atom(n).symbol
+      return landmark(route.at(i)!,stride.unit)
     },g=>sky(g,w,h,(world.current+camera)*spacing,t),route.low)
     const g=el.getContext('2d')
     if(!g) return
@@ -71,7 +78,7 @@ export function Stage({z,step,paused,jump,sound,advance,land,finish}:Props) {
     if(before && Math.abs(previous-camera)<1.48) {
       g.save()
       g.translate(x+(previous-camera)*spacing,floor-rise-preview)
-      drawAtom(g,before,preview,1,t,turn.current)
+      drawAtom(g,before,preview,1,t,turn.current,focus,lines)
       g.restore()
     }
     if(jump && fraction>.01) {
@@ -79,17 +86,18 @@ export function Stage({z,step,paused,jump,sound,advance,land,finish}:Props) {
       const tiny=preview*fraction
       g.save()
       g.translate(x+(lower-camera)*spacing,floor-rise*smooth(Math.abs(lower-camera))-tiny)
-      drawAtom(g,sequence,tiny,lower===0?0:1,t,turn.current)
+      drawAtom(g,sequence,tiny,lower===0?0:1,t,turn.current,focus,lines)
       g.restore()
     }
     g.save()
     g.translate(ox,oy)
     g.rotate(tilt*Math.PI/180)
     g.scale(1+squash*.42,1-squash)
-    drawAtom(g,sequence,r,frame.flight,t,turn.current)
+    drawAtom(g,sequence,r,frame.flight,t,turn.current,focus,lines)
     g.restore()
     btn.style.width=btn.style.height=size+'px'
     btn.style.transform='translate('+(ox-size/2)+'px,'+(oy-size/2)+'px)'
+    el.dataset.view=lines===1?'lines':focus===1?'nucleus':'shells'
     el.dataset.motion=!jump?'rest':elapsed<RELEASE?'inhale':elapsed<TOUCHDOWN?'flight':'land'
   })
 
@@ -110,6 +118,8 @@ export function Stage({z,step,paused,jump,sound,advance,land,finish}:Props) {
     return ()=>watch.disconnect()
   },[])
 
+  useLayoutEffect(()=>{ repaint.current=true },[spread])
+
   useEffect(()=>{
     if(paused) return
     const media=window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -118,7 +128,7 @@ export function Stage({z,step,paused,jump,sound,advance,land,finish}:Props) {
     media.addEventListener('change',change)
     const start=performance.now()
     let last=0, lastFrame=-1000, handle=0
-    let release=jump && jump.to>jump.from ? 0 : RELEASE
+    let release=jump && jump.dir>0 ? 0 : RELEASE
     const tick=(now:number)=>{
       if(document.hidden) { handle=requestAnimationFrame(tick);return }
       let time=DURATION
@@ -128,7 +138,7 @@ export function Stage({z,step,paused,jump,sound,advance,land,finish}:Props) {
         time=!release ? dt/jump.wind*RELEASE*.55 :
           dt<release ? RELEASE*(jump.wind?.55+.45*(dt-jump.wind)/(release-jump.wind):dt/release) :
           RELEASE+dt-release
-        if(last<RELEASE && time>=RELEASE && jump.to>jump.from) launch()
+        if(last<RELEASE && time>=RELEASE && jump.dir>0) launch()
         if(last<TOUCHDOWN && time>=TOUCHDOWN) touchdown()
         if(time>=DURATION) { done();return }
         last=time

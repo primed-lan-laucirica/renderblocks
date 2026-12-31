@@ -1,5 +1,5 @@
 import { smooth } from '@renderblocks/scene/journey'
-import type { Particle, Slot, Transition } from './model'
+import { arrayLayout, type Particle, type Slot, type Transition } from './model'
 
 export type Pen = CanvasRenderingContext2D
 const tau=Math.PI*2
@@ -74,19 +74,21 @@ function phase(s:Slot,clock:number,rot:number) {
 
 // An intentionally schematic shell model. Dots encode occupancies, not
 // electron trajectories or physical distances. Only the new particles fly in.
-export function drawAtom(g:Pen,tr:Transition,radius:number,step:number,clock:number,turn:Rotation) {
+export function drawAtom(g:Pen,tr:Transition,radius:number,step:number,clock:number,turn:Rotation,focus=0,spread=0) {
   const {a,b,start,end,electrons}=tr
   const u=smooth((step-.1)/.82)
   const sizeA=a.shells.length, sizeB=b.shells.length
-  const n=Math.max(sizeA,sizeB)
+  const n=focus===1?0:Math.max(sizeA,sizeB)
   const yaw=turn.yaw+.29*clock, pitch=turn.pitch+.38
   const sy=Math.sin(yaw),cy=Math.cos(yaw),sx=Math.sin(pitch),cx=Math.cos(pitch)
   const flatten=.88+.105*Math.cos(turn.pitch*1.3+clock*.25)
   const tilt=.18*Math.sin(turn.yaw*.53+clock*.3)
   const balls:Ball[]=[]
   const scale=mix(sizeA===1?.285:.232,sizeB===1?.285:.232,u)
-  const core=radius*scale
-  halo(g,0,0,core*1.9,'#6b65fa9a')
+  const core=radius*mix(scale,.766,focus)
+  const arrangeA=spread?arrayLayout(start.p.length,start.n.length):null
+  const arrangeB=spread?arrayLayout(end.p.length,end.n.length):null
+  halo(g,0,0,Math.min(radius*1.1,core*1.9),'#6b65fa9a')
   // Rotate actual 3D coordinates and perspective-project before sorting.
   for(const kind of ['p','n'] as const) {
     const layer0=start[kind],layer1=end[kind]
@@ -107,8 +109,16 @@ export function drawAtom(g:Pen,tr:Transition,radius:number,step:number,clock:num
       const angle=batch>3?(i*2.4)%2.6-1.3:-.7
       const distance=d*(.89+.16*(i%3))
       const glow=light/Math.max(1,Math.sqrt(batch/3))
-      balls.push({kind,x:(x*cy+z*sy)*f+side*distance*Math.cos(angle),y:(y*cx-z1*sx)*f+distance*Math.sin(angle),
-        z:depth+light*radius,r:(mix(k0,k1,u)*start.r*f+glow*radius*.06)*Math.min(1,weight*5),light:glow})
+      let left=(x*cy+z*sy)*f,top=(y*cx-z1*sx)*f,rad=mix(k0,k1,u)*start.r*f
+      if(arrangeA && arrangeB) {
+        const a0=(old?arrangeA:arrangeB)(i,kind==='n')
+        const b0=(next?arrangeB:arrangeA)(i,kind==='n')
+        left=mix(left,mix(a0.x,b0.x,u)*radius,spread)
+        top=mix(top,mix(a0.y,b0.y,u)*radius,spread)
+        rad=mix(rad,mix(a0.r,b0.r,u)*radius,spread)
+      }
+      balls.push({kind,x:left+side*distance*Math.cos(angle),y:top+distance*Math.sin(angle),
+        z:depth+light*radius,r:(rad+glow*radius*.06)*Math.min(1,weight*5),light:glow})
     }
   }
   g.save()
@@ -117,7 +127,7 @@ export function drawAtom(g:Pen,tr:Transition,radius:number,step:number,clock:num
     const alpha=i>=sizeA?u:i>=sizeB?1-u:1
     const outer=i===(u<.5?sizeA:sizeB)-1
     const r=radius*mix(ring(i,sizeA),ring(i,sizeB),u)
-    g.globalAlpha=alpha
+    g.globalAlpha=alpha*(1-focus)
     g.beginPath()
     g.ellipse(0,0,r,r*flatten,0,0,tau)
     if(outer) {
@@ -131,7 +141,7 @@ export function drawAtom(g:Pen,tr:Transition,radius:number,step:number,clock:num
   }
   g.restore()
   const cos=Math.cos(tilt),sin=Math.sin(tilt)
-  for (const pair of electrons) {
+  if(focus<1) for (const pair of electrons) {
     const {from,to}=pair, first=from??to!, second=to??from!
     const alpha=!from?u:!to?1-u:1
     if(alpha<=0) continue
@@ -146,7 +156,7 @@ export function drawAtom(g:Pen,tr:Transition,radius:number,step:number,clock:num
     const limit=Math.PI*r*.9/mix(first.count,second.count,u)
     const s=Math.min(limit,radius*mix(.13/Math.sqrt(sizeA),.13/Math.sqrt(sizeB),u))
     const light=4*alpha*(1-alpha)/Math.max(1,Math.sqrt(Math.abs(b.z-a.z)/3))
-    balls.push({kind:'e',x,y,z,r:(s*(outer?1:.8)*(1+z*.16/radius)+light*radius*.045)*Math.min(1,alpha*4),light:outer?.25+light:light})
+    balls.push({kind:'e',x,y,z,r:(1-focus)*(s*(outer?1:.8)*(1+z*.16/radius)+light*radius*.045)*Math.min(1,alpha*4),light:outer?.25+light:light})
   }
   balls.sort((l,r)=>l.z-r.z)
   for(const point of balls) {

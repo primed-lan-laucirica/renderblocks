@@ -53,3 +53,20 @@ export function transition(a:Atom,b:Atom) {
   return { a,b,start, end:a===b?start:nucleus(b), electrons:transfers(a,b) }
 }
 export type Transition = ReturnType<typeof transition>
+
+// Group by fives inside rows of ten. Large nuclei get two tens per row,
+// keeping all of the particles visible without losing the grouping.
+export function arrayLayout(red:number,blue:number) {
+  const columns=red+blue>124?20:Math.max(1,Math.min(10,Math.max(red,blue)))
+  const rows=Math.ceil(red/columns)
+  const gap=red && blue ? .55 : 0
+  const height=rows+Math.ceil(blue/columns)+gap
+  const coord=(i:number)=>i+Math.floor(i/5)*.24+Math.floor(i/10)*.21
+  const width=coord(columns-1)+1
+  const pitch=1.72/Math.max(width,height,2.4)
+  return (i:number,second:boolean)=>({
+    x:(coord(i%columns)+.5-width/2)*pitch,
+    y:(Math.floor(i/columns)+(second?rows+gap:0)+.5-height/2)*pitch,
+    r:.486*pitch,
+  })
+}

@@ -4,11 +4,15 @@ import { say, setEffects, silence, sniff, wake, windup } from '@renderblocks/sne
 import { Picture } from './Picture'
 import { pictures } from './pictures'
 import { Chart, Back } from './Chart'
-import { Stage, type Jump } from './Stage'
-import { biggestStep, columnHeading, trail, unitName, type Step, type Unit } from './steps'
+import { Stage } from './Stage'
+import { Action, Isotope, LabTools } from './Lab'
+import type { Particle } from './model'
+import { amountLabel, choices, journey, neutrons, quantity, type Experiment, type Jump } from './experiment'
+import { columnHeading, type Step, type Unit } from './steps'
 import { atom, resume, type Atom } from './elements'
 import './periodic.css'
 import './pictures.css'
+import './lab.css'
 
 const word=(z:number)=>'/games/periodic/voice/'+z
 
@@ -21,15 +25,20 @@ function Speaker({sound,toggle}:{sound:boolean,toggle:()=>void}) {
   </button>
 }
 
-function Counts({el,read}:{el:Atom,read:(n:number)=>void}) {
+function Counts({el,lab,select}:{el:Atom,lab:boolean,select:(k:Particle,n:number,name:string)=>void}) {
+  const counters:{k:Particle,mark:string,n:number,label:string}[]=[
+    {k:'p',mark:'+',n:el.z,label:'Proton'},
+    {k:'n',mark:'',n:neutrons(el),label:'Neutron'},
+    {k:'e',mark:'−',n:el.z,label:'Electron'},
+  ]
   return <div className="pt-counts">
-    {[
-      {k:'p',mark:'+',n:el.z,label:'Proton'},
-      {k:'n',mark:'',n:el.mass-el.z,label:'Neutron'},
-      {k:'e',mark:'−',n:el.z,label:'Electron'},
-    ].map(({k,mark,n,label})=><button className={'pt-count pt-'+k} key={k} onClick={()=>read(n)}>
-      <i aria-hidden="true">{mark}</i><strong>{n}</strong><span>{label}{n!==1?'s':''}</span>
-    </button>)}
+    {counters.map(({k,mark,n,label})=>{
+      const name=label+(n===1?'':'s')
+      return <button className={'pt-count pt-'+k} key={k} aria-label={label+'s'}
+        aria-pressed={k==='e'?undefined:lab?k==='n':k==='p'} onClick={()=>select(k,n,name)}>
+        <i aria-hidden="true">{mark}</i><strong>{n}</strong><span>{name}</span>
+      </button>
+    })}
   </div>
 }
 
@@ -53,23 +62,50 @@ function PictureStory({el,close,read}:{el:Atom,close:()=>void,read:()=>void}) {
   </section>
 }
 
-type PlayProps=GameProps & {z:number,story:boolean,setStory:(b:boolean)=>void,back:()=>void,visit:(z:number)=>void}
+type PlayProps=GameProps & {z:number,back:()=>void,visit:(z:number)=>void}
+const digits=(n:number)=>reading(n,0,numberVoice())
+const label=(name:string)=>'/games/periodic/labels/'+name
 
-function Play({services,z,visit,back,story,setStory}:PlayProps) {
+function Play({services,z,visit,back}:PlayProps) {
   const {storage}=services
   const [sound,toggle]=useState(()=>storage.get('sound')!=='off')
   const [jump,setJump]=useState<Jump|null>(null)
-  const [amount,setAmount]=useState<Step>({unit:'elements',size:1})
-  const [cursor,setCursor]=useState(z)
+  const [amount,setAmount]=useState<Experiment>({unit:'elements',size:1})
+  const [story,setStory]=useState(false)
+  const [spread,setSpread]=useState(false)
+  const [el,setEl]=useState(()=>atom(z))
+  // The displayed atom changes on touchdown. The cursor anticipates every
+  // tap already in the queue, so fast gestures never lose a step.
+  const [cursor,setCursor]=useState(el)
   const queue=useRef<Jump[]>([])
-  const el=atom(z)
-  const route=trail(cursor,amount)
-  const limit=biggestStep(cursor,amount.unit)
+  const saved=useRef<Step>({unit:'elements',size:1})
+  const mode=amount.unit
+  const lab=mode==='neutrons'
+  const route=journey(cursor,amount)
+  const options=choices(cursor,mode)
   const left=route.at(-1),right=route.at(1)
-  const unit=unitName(amount)
-  function choose(mode:Unit) {
-    if(mode!==amount.unit) setAmount({unit:mode,size:1})
+  const unit=amountLabel(amount)
+  const current=quantity(cursor,mode)
+  const initial=atom(el.z)
+
+  function choose(unit:Unit) {
+    if(unit!==mode) setAmount({unit,size:1})
   }
+  function leave() {
+    queue.current=[]
+    silence()
+    setJump(null)
+    setEl(initial)
+    setCursor(initial)
+    setAmount(saved.current)
+  }
+
+  useEffect(()=>services.onBack(()=>{
+    if(story) { silence();setStory(false) }
+    else if(lab) leave()
+    else back()
+    return true
+  }))
 
   useEffect(()=>{
     const hide=()=>{ if(document.hidden) silence() }
@@ -83,15 +119,25 @@ function Play({services,z,visit,back,story,setStory}:PlayProps) {
   function read(words:string[]) {
     if(sound && !document.hidden) say(words)
   }
-  function settle(n:number) {
-    visit(n)
-    if(!queue.current.length) read([word(n)])
+  function particle(k:Particle,n:number,name:string) {
+    if(jump) return
+    if(k==='p' && lab) leave()
+    if(k==='n' && !lab) {
+      saved.current=amount
+      setAmount({unit:'neutrons',size:choices(el,'neutrons')[0]??1})
+    }
+    read([...digits(n),label(name.toLowerCase())])
+  }
+  function settle(dest:Atom) {
+    setEl(dest)
+    if(!lab) visit(dest.z)
+    if(!queue.current.length) read(lab?[word(dest.z),...digits(dest.mass)]:[word(dest.z)])
   }
   function start(next?:Jump) {
     if(!next) return setJump(null)
     if(sound) {
-      if(next.to>next.from) windup(BigInt(next.from))
-      else sniff(BigInt(next.from))
+      if(next.dir>0) windup(BigInt(next.from.z))
+      else sniff(BigInt(next.from.z))
     }
     setJump(next)
   }
@@ -100,29 +146,27 @@ function Play({services,z,visit,back,story,setStory}:PlayProps) {
     setStory(true)
     read(['/games/periodic/facts/'+el.z])
   }
-  function step(dir:number) {
+  function step(dir:1|-1) {
     const to=route.at(dir)
     if(!to) return
     if(story) { setStory(false);silence() }
     if(sound) wake()
-    // Capture the exact destination on each tap. A subsequent gesture on the
-    // slider must never redirect an in-flight or already queued sneeze.
-    const next:Jump={from:cursor,to,step:amount,wind:dir>0 ? jump ? 210 : 520 : 0}
+    const next:Jump={from:cursor,to,dir,step:amount,wind:dir>0 ? jump ? 210 : 520 : 0}
     setCursor(to)
     if(jump) queue.current.push(next)
     else if(window.matchMedia('(prefers-reduced-motion: reduce)').matches) settle(to)
     else start(next)
   }
 
-  return <main className="pt pt-play" style={{'--family':el.color} as CSSProperties} data-z={el.z}>
+  return <main className="pt pt-play" style={{'--family':el.color} as CSSProperties} data-z={el.z} data-mode={mode} data-mass={el.mass}>
     <header className="pt-bar">
       <Back go={back} label="Table"/>
       <div className="pt-title">
-        <button className="pt-sample" aria-label={'Atomic number '+el.z} onClick={()=>read(reading(el.z,0,numberVoice()))}>
+        <button className="pt-sample" aria-label={'Atomic number '+el.z} onClick={()=>read(digits(el.z))}>
           <b className="pt-z">{el.z}</b><strong>{el.symbol}</strong>
         </button>
-        <button aria-label={'Read '+el.name} onClick={()=>read([word(el.z)])}>
-          <h1>{el.name}</h1><span>{el.family}</span>
+        <button aria-label={'Read '+el.name} onClick={()=>read(lab?[word(el.z),...digits(el.mass)]:[word(el.z)])}>
+          <h1>{el.name}</h1><span>{lab?'Isotopes · '+el.symbol+'-'+el.mass:el.family}</span>
         </button>
       </div>
       <Speaker sound={sound} toggle={()=>{
@@ -134,21 +178,22 @@ function Play({services,z,visit,back,story,setStory}:PlayProps) {
       }}/>
     </header>
     <div className="pt-scene">
-      <Stage step={amount} paused={story} z={el.z} jump={jump} sound={sound} advance={()=>step(1)}
+      <Stage step={amount} paused={story} el={el} spread={lab && spread} jump={jump} sound={sound} advance={()=>step(1)}
         land={()=>{ if(jump) settle(jump.to) }} finish={()=>start(queue.current.shift())}/>
       {story ? <PictureStory el={el} close={()=>{setStory(false);silence()}} read={openStory}/> : <>
-        <Counts el={el} read={n=>read(reading(n,0,numberVoice()))}/>
-        <div className="pt-object">
-          <button className="pt-look" aria-label={'Explore '+pictures[el.symbol][0]} onClick={openStory}>
-            <Picture z={el.z}/>
-            <span>{pictures[el.symbol][0]}</span>
-          </button>
-          <small>{el.symbol}-{el.mass} · {el.state}</small>
-        </div>
+        <Counts el={el} lab={lab} select={particle}/>
+        {lab ? <Isotope el={el} read={()=>read([...digits(el.z),'plus',...digits(neutrons(el)),'equals',...digits(el.mass)])}/>
+          : <div className="pt-object">
+            <button className="pt-look" aria-label={'Explore '+pictures[el.symbol][0]} onClick={openStory}>
+              <Picture z={el.z}/>
+              <span>{pictures[el.symbol][0]}</span>
+            </button>
+            <small>{el.symbol}-{el.mass} · {el.state}</small>
+          </div>}
       </>}
     </div>
     <footer>
-      <div className="pt-footrow">
+      {lab ? <LabTools leave={leave} spread={spread} toggle={()=>setSpread(!spread)}/> : <div className="pt-footrow">
         <div className="pt-modes" role="group" aria-label="Move through the table">
           <button aria-label="Count elements" aria-pressed={amount.unit==='elements'} onClick={()=>choose('elements')}>→ Count</button>
           <button aria-label="Follow column" aria-pressed={amount.unit==='rows'} onClick={()=>choose('rows')}>↕ {columnHeading(el.z)}</button>
@@ -157,21 +202,15 @@ function Play({services,z,visit,back,story,setStory}:PlayProps) {
           <span>{el.z>=103?'Predicted shells':'Electron shells'}</span>
           {el.shells.map((count,i)=><b key={i}>{count}</b>)}
         </div>
-      </div>
+      </div>}
       <div className="pt-controls">
-        <button className="pt-sniff" aria-label="Sniff" disabled={!left} onClick={()=>step(-1)}>
-          <span>Sniff!</span>
-          <span><b>{left?'−'+(cursor-left):'—'}</b>{left && <> → <strong>{left}</strong></>}</span>
-        </button>
-        <label>Step <b>{amount.size}</b> {unit}
-          <input type="range" aria-label="Step size" min="1" max={limit} value={amount.size}
-            disabled={limit===1} aria-valuetext={amount.size+' '+unit}
-            onChange={e=>setAmount({unit:amount.unit,size:e.currentTarget.valueAsNumber})}/>
-        </label>
-        <button className="pt-sneeze" aria-label="Sneeze" disabled={!right} onClick={()=>step(1)}>
-          <span>Sneeze!</span>
-          <span><b>{right?'+'+(right-cursor):'—'}</b>{right && <> → <strong>{right}</strong></>}</span>
-        </button>
+        <Action dir={-1} current={current} destination={left && quantity(left,mode)} step={step}/>
+        {options.length ? <label>Step <b>{amount.size}</b> {unit}
+          <input type="range" aria-label="Step size" min="1" max={options.length} value={options.indexOf(amount.size)+1}
+            disabled={options.length===1} aria-valuetext={amount.size+' '+unit}
+            onChange={e=>setAmount({...amount,size:options[e.currentTarget.valueAsNumber-1]})}/>
+        </label> : <span className="pt-only">One isotope listed<br/>{el.symbol}-{el.mass}</span>}
+        <Action dir={1} current={current} destination={right && quantity(right,mode)} step={step}/>
       </div>
     </footer>
   </main>
@@ -180,17 +219,16 @@ function Play({services,z,visit,back,story,setStory}:PlayProps) {
 export default function App({services}:GameProps) {
   const {storage}=services
   const [playing,show]=useState(false)
-  const [story,setStory]=useState(false)
   const [large,zoom]=useState(false)
   const [z,setZ]=useState(()=>resume(storage.get('z')))
   const [visited,mark]=useState(()=>Array.from(new Set((storage.get('seen')??'').split(',').map(Number).filter(n=>n>0 && resume(n)===n))))
-  useEffect(()=>services.onBack(()=>{
-    if(story) { silence();setStory(false) }
-    else if(playing) show(false)
-    else if(large) zoom(false)
-    else return false
-    return true
-  }),[services,playing,story,large])
+  useEffect(()=>{
+    if(!playing) return services.onBack(()=>{
+      if(!large) return false
+      zoom(false)
+      return true
+    })
+  },[services,playing,large])
 
   function visit(n:number) {
     storage.set('z',String(n))
@@ -209,6 +247,6 @@ export default function App({services}:GameProps) {
     if(enabled) { wake();say([word(n)]) }
     show(true)
   }
-  if(playing) return <Play services={services} z={z} visit={visit} story={story} setStory={setStory} back={()=>{setStory(false);show(false)}}/>
+  if(playing) return <Play services={services} z={z} visit={visit} back={()=>show(false)}/>
   return <Chart large={large} zoom={zoom} z={z} visited={visited} play={play} exit={services.exitToHome}/>
 }
