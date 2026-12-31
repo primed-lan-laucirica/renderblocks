@@ -1,4 +1,6 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useLayoutEffect, useRef, type CSSProperties } from 'react'
+import { Picture } from './Picture'
+import { pictures } from './pictures'
 import { atom, elements, families } from './elements'
 
 export function AtomIcon() {
@@ -20,9 +22,8 @@ export function Back({go,label}:{go:()=>void,label?:string}) {
   </button>
 }
 
-type Props={ z:number, visited:number[], play:(z:number)=>void, exit:()=>void }
-export function Chart({z,visited,play,exit}:Props) {
-  const [large,zoom]=useState(false)
+type Props={ z:number, visited:number[], play:(z:number)=>void, exit:()=>void, large:boolean, zoom:(b:boolean)=>void }
+export function Chart({z,visited,play,exit,large,zoom}:Props) {
   const scroll=useRef<HTMLDivElement>(null)
   const selected=atom(z)
 
@@ -49,7 +50,8 @@ export function Chart({z,visited,play,exit}:Props) {
       <Back go={exit}/>
       <h1><AtomIcon/>Periodic</h1>
       <div className="pt-seen" aria-label={visited.length+' elements explored'}><b>★</b> {visited.length} / 118</div>
-      <button className="pt-tools" aria-label="Zoom" aria-pressed={large} onClick={()=>zoom(!large)}>
+      <button className="pt-tools pt-zoom" aria-label="Zoom" aria-pressed={large} onClick={()=>zoom(!large)}>
+        <span>{large?'Fit':'Pictures'}</span>
         <svg width="25" height="25" viewBox="0 0 25 25" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
           <circle cx="10.3" cy="10.3" r="8"/><path d="m16 16 6 6M6.5 10h7.6"/>{!large && <path d="M10.3 6.2v7.6"/>}
         </svg>
@@ -61,6 +63,13 @@ export function Chart({z,visited,play,exit}:Props) {
         {Array.from({length:18},(_,i)=><span key={i} style={{gridColumn:i+2,gridRow:1}}>{i+1}</span>)}
         {Array.from({length:7},(_,i)=><span key={i} style={{gridColumn:1,gridRow:i+2}}>{i+1}</span>)}
         <div className="pt-wide-start">{resume}</div>
+        {large && <div className="pt-guide">
+          <strong>Reading a tile</strong>
+          <span><b>1</b> Atomic number</span>
+          <span><b>H</b> Chemical symbol</span>
+          <span><b>1.0080</b> Atomic weight</span>
+          <span><b>[294]</b> Mass number of one isotope</span>
+        </div>}
         {elements.map(el=><button key={el.z} className="pt-cell" aria-current={el.z===z}
           aria-label={el.z+' '+el.symbol+' '+el.name} data-z={el.z} onClick={()=>play(el.z)}
           style={{'--family':el.color,gridColumn:el.column+1,gridRow:el.row+1} as CSSProperties}>
@@ -68,6 +77,11 @@ export function Chart({z,visited,play,exit}:Props) {
           {visited.includes(el.z) && <i>★</i>}
           <strong>{el.symbol}</strong>
           <span>{el.name}</span>
+          {large && <>
+            <em>{el.weight??'['+el.mass+']'}</em>
+            <Picture z={el.z}/>
+            <b>{pictures[el.symbol][0]}</b>
+          </>}
         </button>)}
         {[6,7].map(p=><div className="pt-series" key={p} style={{gridColumn:4,gridRow:p+1,color:p===6?families.Lanthanide:families.Actinide}}>
           {p===6?'57–71':'89–103'}<b>↓</b>

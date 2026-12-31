@@ -10,6 +10,7 @@ import { sky } from './sky'
 export type Jump = Hop & { wind:number }
 type Props = {
   z:number
+  paused:boolean
   jump:Jump|null
   sound:boolean
   advance:()=>void
@@ -17,10 +18,11 @@ type Props = {
   finish:()=>void
 }
 
-export function Stage({z,jump,sound,advance,land,finish}:Props) {
+export function Stage({z,paused,jump,sound,advance,land,finish}:Props) {
   const canvas=useRef<HTMLCanvasElement>(null)
   const target=useRef<HTMLButtonElement>(null)
   const view=useRef(layout(0,0))
+  const repaint=useRef(true)
   const turn=useRef({yaw:0,pitch:0})
   const touch=useRef({x:0,y:0,id:-1,moved:false})
   const from=jump?.from??z,to=jump?.to??z
@@ -82,10 +84,11 @@ export function Stage({z,jump,sound,advance,land,finish}:Props) {
     const measure=()=>{
       const w=el.clientWidth,h=el.clientHeight
       const next=layout(w,h)
-      next.rise=h>w*.93 ? Math.min(.61*h,h*.81-w*.162) : 0
-      next.size=Math.min(w*(next.rise?.8:.657),h*.855)
-      next.spacing=w*(next.rise?.34:.374)
+      next.rise=h>w*.9 ? h*.64 : 0
+      next.size=next.rise ? Math.min(w*.8,h*.73) : Math.min(w*.607,h*.855)
+      next.spacing=w*.374
       view.current=next
+      repaint.current=true
     }
     const watch=new ResizeObserver(measure)
     watch.observe(el)
@@ -94,7 +97,11 @@ export function Stage({z,jump,sound,advance,land,finish}:Props) {
   },[])
 
   useEffect(()=>{
+    if(paused) return
     const media=window.matchMedia('(prefers-reduced-motion: reduce)')
+    repaint.current=true
+    const change=()=>{repaint.current=true}
+    media.addEventListener('change',change)
     const start=performance.now()
     let last=0, lastFrame=-1000, handle=0
     let release=jump && jump.to>jump.from ? 0 : RELEASE
@@ -112,15 +119,19 @@ export function Stage({z,jump,sound,advance,land,finish}:Props) {
         if(time>=DURATION) { done();return }
         last=time
       }
-      if(jump || now-lastFrame>=31 || touch.current.id>=0) {
+      if(jump || repaint.current || (!media.matches && now-lastFrame>=31) || touch.current.id>=0) {
         paint(media.matches?0:now,time)
+        repaint.current=false
         lastFrame=now
       }
       handle=requestAnimationFrame(tick)
     }
     handle=requestAnimationFrame(tick)
-    return ()=>cancelAnimationFrame(handle)
-  },[jump])
+    return ()=>{
+      media.removeEventListener('change',change)
+      cancelAnimationFrame(handle)
+    }
+  },[jump,paused,from,to])
 
   const down=(e:PointerEvent<HTMLButtonElement>)=>{
     if(!e.isPrimary) return
@@ -135,9 +146,10 @@ export function Stage({z,jump,sound,advance,land,finish}:Props) {
     const ratio=5/Math.max(view.current.size,100)
     turn.current.yaw+=dx*ratio
     turn.current.pitch-=dy*ratio
+    repaint.current=true
     touch.current={x:e.clientX,y:e.clientY,id:e.pointerId,moved:true}
   }
-  return <div className="pt-space">
+  return <div className="pt-space" inert={paused}>
     <canvas ref={canvas} aria-hidden="true"/>
     <button ref={target} className="pt-orb" aria-label="Sneeze on the atom"
       onPointerDown={down} onPointerMove={move}

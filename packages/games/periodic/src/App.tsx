@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { numberVoice, reading, type GameProps } from '@renderblocks/kernel'
 import { say, setEffects, silence, sniff, wake, windup } from '@renderblocks/sneeze/sound'
+import { Picture } from './Picture'
+import { pictures } from './pictures'
 import { Chart, Back } from './Chart'
 import { Stage, type Jump } from './Stage'
 import { atom, maxZ, resume, type Atom } from './elements'
 import './periodic.css'
+import './pictures.css'
 
 const word=(z:number)=>'/games/periodic/voice/'+z
 
@@ -37,9 +40,21 @@ function Details({el}:{el:Atom}) {
   </div>
 }
 
-type PlayProps=GameProps & {z:number,back:()=>void,visit:(z:number)=>void}
+function PictureStory({el,close,read}:{el:Atom,close:()=>void,read:()=>void}) {
+  const [title,sentence]=pictures[el.symbol]
+  return <section className="pt-story" aria-label={title}>
+    <button className="pt-story-close pt-tools" aria-label="Close picture" onClick={close}>×</button>
+    <button aria-label="Hear explanation" className="pt-story-voice" onClick={read}>
+      <div className="pt-illustration"><Picture z={el.z}/></div>
+      <div className="pt-story-text"><h2>{title}</h2><p>{sentence}</p></div>
+    </button>
+    <Details el={el}/>
+  </section>
+}
 
-function Play({services,z,visit,back}:PlayProps) {
+type PlayProps=GameProps & {z:number,story:boolean,setStory:(b:boolean)=>void,back:()=>void,visit:(z:number)=>void}
+
+function Play({services,z,visit,back,story,setStory}:PlayProps) {
   const {storage}=services
   const [sound,toggle]=useState(()=>storage.get('sound')!=='off')
   const [jump,setJump]=useState<Jump|null>(null)
@@ -73,9 +88,15 @@ function Play({services,z,visit,back}:PlayProps) {
     }
     setJump({from:at,to:at+dir,wind:dir>0 ? soon ? 210 : 520 : 0})
   }
+  function openStory() {
+    if(jump || slide.current) return
+    setStory(true)
+    read(['/games/periodic/facts/'+el.z])
+  }
   function step(dir:number) {
     const next=target.current+dir
     if(slide.current || next<1 || next>maxZ) return
+    if(story) { setStory(false);silence() }
     target.current=next
     if(sound) wake()
     if(jump) return
@@ -85,6 +106,7 @@ function Play({services,z,visit,back}:PlayProps) {
   function scrub(n:number) {
     silence()
     setJump(null)
+    setStory(false)
     target.current=n
     if(slide.current) setPreview(n)
     else settle(n)
@@ -113,10 +135,18 @@ function Play({services,z,visit,back}:PlayProps) {
       }}/>
     </header>
     <div className="pt-scene">
-      <Stage z={el.z} jump={jump} sound={sound} advance={()=>step(1)}
+      <Stage paused={story} z={el.z} jump={jump} sound={sound} advance={()=>step(1)}
         land={()=>{ if(jump) settle(jump.to) }} finish={()=>{ if(jump) start(jump.to,true) }}/>
-      <Counts el={el} read={n=>read(reading(n,0,numberVoice()))}/>
-      <Details el={el}/>
+      {story ? <PictureStory el={el} close={()=>{setStory(false);silence()}} read={openStory}/> : <>
+        <Counts el={el} read={n=>read(reading(n,0,numberVoice()))}/>
+        <div className="pt-object">
+          <button className="pt-look" aria-label={'Explore '+pictures[el.symbol][0]} onClick={openStory}>
+            <Picture z={el.z}/>
+            <span>{pictures[el.symbol][0]}</span>
+          </button>
+          <small>{el.symbol}-{el.mass} · {el.state}</small>
+        </div>
+      </>}
     </div>
     <footer>
       <div className="pt-shells" aria-label="Electron shells">
@@ -140,13 +170,17 @@ function Play({services,z,visit,back}:PlayProps) {
 export default function App({services}:GameProps) {
   const {storage}=services
   const [playing,show]=useState(false)
+  const [story,setStory]=useState(false)
+  const [large,zoom]=useState(false)
   const [z,setZ]=useState(()=>resume(storage.get('z')))
   const [visited,mark]=useState(()=>Array.from(new Set((storage.get('seen')??'').split(',').map(Number).filter(n=>n>0 && resume(n)===n))))
   useEffect(()=>services.onBack(()=>{
-    if(!playing) return false
-    show(false)
+    if(story) { silence();setStory(false) }
+    else if(playing) show(false)
+    else if(large) zoom(false)
+    else return false
     return true
-  }),[services,playing])
+  }),[services,playing,story,large])
 
   function visit(n:number) {
     storage.set('z',String(n))
@@ -165,6 +199,6 @@ export default function App({services}:GameProps) {
     if(enabled) { wake();say([word(n)]) }
     show(true)
   }
-  if(playing) return <Play services={services} z={z} visit={visit} back={()=>show(false)}/>
-  return <Chart z={z} visited={visited} play={play} exit={services.exitToHome}/>
+  if(playing) return <Play services={services} z={z} visit={visit} story={story} setStory={setStory} back={()=>{setStory(false);show(false)}}/>
+  return <Chart large={large} zoom={zoom} z={z} visited={visited} play={play} exit={services.exitToHome}/>
 }
