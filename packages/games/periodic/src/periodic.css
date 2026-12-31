@@ -83,9 +83,20 @@
 .pt-key i { width:.83em; height:.83em; border-radius:.27em }
 @media(max-height:545px) {
   .pt-key { display:none }
-  .pt-grid { min-height:326px }
+  .pt-grid { min-height:260px }
   .pt-chart .pt-bar { padding:3px 1.5vw }
   .pt-tools { height:40px; min-width:40px; padding:0 8px; border-radius:12px }
+}
+/* Leave room for Android system bars. Keep all nine rows visible in a
+   300px-high landscape WebView, without shrinking the illustrated view. */
+@media(orientation:landscape) and (max-height:545px) {
+  .pt-map[data-large=false] .pt-grid {
+    min-height:246px; min-width:540px; padding:2px 4px 4px;
+    gap:clamp(2px,.72vh,3px); grid-template-rows:.43fr repeat(9,minmax(0,1fr))
+  }
+  .pt-map[data-large=false] .pt-cell { font-size:min(2.46cqw,5.14cqh); border-radius:min(.78cqw,2cqh) }
+  .pt-map[data-large=false] .pt-pair { gap:.02em }
+  .pt-map[data-large=false] .pt-cell[aria-current=true] { outline-offset:0 }
 }
 @media(max-width:630px) and (orientation:portrait) {
   .pt-chart .pt-bar { padding:10px 3vw }

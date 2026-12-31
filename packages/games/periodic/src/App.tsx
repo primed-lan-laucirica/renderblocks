@@ -6,6 +6,7 @@ import { chargeWords, digits, label, word } from './speech'
 import { pictures } from './pictures'
 import { Chart, Back } from './Chart'
 import { Stage } from './Stage'
+import { Preview } from './Preview'
 import { Action, Charge, Identity, Isotope, LabTools, type View } from './Lab'
 import type { Particle } from './model'
 import { charge, hasShells } from './ions'
@@ -70,6 +71,8 @@ function Play({services,z,visit,back}:PlayProps) {
   const [jump,setJump]=useState<Jump|null>(null)
   const [amount,setAmount]=useState<Experiment>({unit:'elements',size:1})
   const [story,setStory]=useState(false)
+  const [sliding,setSliding]=useState(false)
+  const preview=sliding && !jump && !story
   const [views,setViews]=useState<Record<'protons'|'neutrons'|'electrons',View>>({
     protons:'Nucleus',neutrons:'Nucleus',electrons:'Pairs',
   })
@@ -92,11 +95,25 @@ function Play({services,z,visit,back}:PlayProps) {
   const current=quantity(cursor,mode)
   const initial=atom(el.z)
 
+  useEffect(()=>{
+    if(!sliding) return
+    const end=()=>setSliding(false)
+    window.addEventListener('pointerup',end)
+    window.addEventListener('pointercancel',end)
+    window.addEventListener('blur',end)
+    return ()=>{
+      window.removeEventListener('pointerup',end)
+      window.removeEventListener('pointercancel',end)
+      window.removeEventListener('blur',end)
+    }
+  },[sliding])
+
   function choose(unit:Unit) {
     if(unit!==mode) setAmount({unit,size:1})
   }
   function leave() {
     queue.current=[]
+    setSliding(false)
     silence()
     setJump(null)
     setEl(initial)
@@ -155,6 +172,7 @@ function Play({services,z,visit,back}:PlayProps) {
     read(['/games/periodic/facts/'+el.z])
   }
   function step(dir:1|-1) {
+    setSliding(false)
     const to=route.at(dir)
     if(!to) return
     if(story) { setStory(false);silence() }
@@ -189,7 +207,7 @@ function Play({services,z,visit,back}:PlayProps) {
       }}/>
     </header>
     <div className="pt-scene">
-      <Stage step={amount} paused={story} el={el} spread={view==='Line up'} balance={view==='Pairs'} jump={jump} sound={sound} advance={()=>step(1)}
+      <Stage step={amount} paused={story || preview} el={el} spread={view==='Line up'} balance={view==='Pairs'} jump={jump} sound={sound} advance={()=>step(1)}
         land={()=>{ if(jump) settle(jump.to) }} finish={()=>start(queue.current.shift())}/>
       {story ? <PictureStory el={el} close={()=>{setStory(false);silence()}} read={openStory}/> : <>
         <Counts el={el} active={electron?'e':proton?'p':lab?'n':null} select={particle}/>
@@ -204,6 +222,7 @@ function Play({services,z,visit,back}:PlayProps) {
             <small>{el.symbol}-{el.mass} · {el.state}</small>
           </div>}
       </>}
+      {preview && <Preview mode={mode} now={cursor} left={left} right={right}/>}
     </div>
     <footer>
       {lab ? <LabTools leave={leave} el={el} proton={proton} electron={electron} diagram={diagram} view={view}
@@ -221,6 +240,9 @@ function Play({services,z,visit,back}:PlayProps) {
         <Action dir={-1} current={current} destination={left && quantity(left,mode)} step={step}/>
         {options.length ? <label>Step <b>{amount.size}</b> {unit}
           <input type="range" aria-label="Step size" min="1" max={options.length} value={options.indexOf(amount.size)+1}
+            onPointerDown={()=>setSliding(true)} onPointerUp={()=>setSliding(false)} onPointerCancel={()=>setSliding(false)}
+            onKeyDown={e=>{if(e.key.startsWith('Arrow') || ['Home','End','PageUp','PageDown'].includes(e.key)) setSliding(true)}}
+            onKeyUp={()=>setSliding(false)} onBlur={()=>setSliding(false)}
             disabled={options.length===1} aria-valuetext={amount.size+' '+unit}
             onChange={e=>setAmount({...amount,size:options[e.currentTarget.valueAsNumber-1]})}/>
         </label> : <span className="pt-only">{proton?protonHint(el):<>One isotope listed<br/>{el.symbol}-{el.mass}</>}</span>}
