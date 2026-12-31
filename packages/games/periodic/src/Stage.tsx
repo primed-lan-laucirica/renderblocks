@@ -12,6 +12,7 @@ type Props = {
   el:Atom
   step:Experiment
   spread:boolean
+  balance:boolean
   paused:boolean
   jump:Jump|null
   sound:boolean
@@ -20,11 +21,11 @@ type Props = {
   finish:()=>void
 }
 
-export function Stage({el,step,spread,paused,jump,sound,advance,land,finish}:Props) {
+export function Stage({el,step,spread,balance,paused,jump,sound,advance,land,finish}:Props) {
   const canvas=useRef<HTMLCanvasElement>(null)
   const target=useRef<HTMLButtonElement>(null)
   const view=useRef(layout(0,0))
-  const lens=useRef({zoom:0,lines:0,last:0})
+  const lens=useRef({zoom:0,lines:0,pairs:0,last:0})
   const repaint=useRef(true)
   // One screen of travel, regardless of how many atomic numbers a hop spans.
   const world=useRef(el.z)
@@ -58,7 +59,8 @@ export function Stage({el,step,spread,paused,jump,sound,advance,land,finish}:Pro
     const toward=(v:number,on:boolean)=>on?Math.min(1,v+dt):Math.max(0,v-dt)
     lensState.zoom=toward(lensState.zoom,stride.unit==='neutrons')
     lensState.lines=toward(lensState.lines,spread)
-    const focus=smooth(lensState.zoom),lines=smooth(lensState.lines)
+    lensState.pairs=toward(lensState.pairs,balance)
+    const focus=smooth(lensState.zoom),lines=smooth(lensState.lines),pairs=smooth(lensState.pairs)
     const el=canvas.current,btn=target.current
     const {w,h,x,floor,size,spacing,rise}=view.current
     if(!el || !btn || !w || !h) return
@@ -78,7 +80,7 @@ export function Stage({el,step,spread,paused,jump,sound,advance,land,finish}:Pro
     if(before && Math.abs(previous-camera)<1.48) {
       g.save()
       g.translate(x+(previous-camera)*spacing,floor-rise-preview)
-      drawAtom(g,before,preview,1,t,turn.current,focus,lines)
+      drawAtom(g,before,preview,1,t,turn.current,focus,lines,pairs)
       g.restore()
     }
     if(jump && fraction>.01) {
@@ -86,18 +88,18 @@ export function Stage({el,step,spread,paused,jump,sound,advance,land,finish}:Pro
       const tiny=preview*fraction
       g.save()
       g.translate(x+(lower-camera)*spacing,floor-rise*smooth(Math.abs(lower-camera))-tiny)
-      drawAtom(g,sequence,tiny,lower===0?0:1,t,turn.current,focus,lines)
+      drawAtom(g,sequence,tiny,lower===0?0:1,t,turn.current,focus,lines,pairs)
       g.restore()
     }
     g.save()
     g.translate(ox,oy)
     g.rotate(tilt*Math.PI/180)
     g.scale(1+squash*.42,1-squash)
-    drawAtom(g,sequence,r,frame.flight,t,turn.current,focus,lines)
+    drawAtom(g,sequence,r,frame.flight,t,turn.current,focus,lines,pairs)
     g.restore()
     btn.style.width=btn.style.height=size+'px'
     btn.style.transform='translate('+(ox-size/2)+'px,'+(oy-size/2)+'px)'
-    el.dataset.view=lines===1?'lines':focus===1?'nucleus':'shells'
+    el.dataset.view=pairs===1?'pairs':lines===1?'lines':focus===1?'nucleus':'shells'
     el.dataset.motion=!jump?'rest':elapsed<RELEASE?'inhale':elapsed<TOUCHDOWN?'flight':'land'
   })
 
@@ -118,7 +120,7 @@ export function Stage({el,step,spread,paused,jump,sound,advance,land,finish}:Pro
     return ()=>watch.disconnect()
   },[])
 
-  useLayoutEffect(()=>{ repaint.current=true },[spread])
+  useLayoutEffect(()=>{ repaint.current=true },[spread,balance])
 
   useEffect(()=>{
     if(paused) return

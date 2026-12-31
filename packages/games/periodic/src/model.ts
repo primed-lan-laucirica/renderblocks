@@ -70,3 +70,19 @@ export function arrayLayout(red:number,blue:number) {
     r:.486*pitch,
   })
 }
+
+// Each column is one cancellation pair. Missing partners get a hollow slot.
+// The order stays fixed as electrons arrive or leave at the end of the row.
+export function balanceLayout(z:number,electrons:number) {
+  const count=Math.max(z,electrons)
+  const columns=Math.min(count,count>80?20:10)
+  const rows=Math.ceil(count/columns)
+  const coord=(i:number)=>i+Math.floor(i/5)*.2+Math.floor(i/10)*.23
+  const pitch=1.72/Math.max(coord(columns-1)+1,2.25*rows,2.7)
+  const width=coord(columns-1)
+  return (i:number)=>({
+    x:(coord(i%columns)-width*.5)*pitch,
+    y:(Math.floor(i/columns)-(rows-1)*.5)*pitch*2.25,
+    r:pitch*.429,
+  })
+}

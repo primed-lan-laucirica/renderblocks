@@ -56,3 +56,14 @@
   .pt-math strong { animation:pt-value .26s ease-out }
 }
 @keyframes pt-value { from {transform:scale(.78);color:#a1fdfa} }
+
+.pt-e[aria-pressed=true] { background:#164e69; box-shadow:inset 0 0 0 2.5px #71f5ff }
+.pt-charge .pt-math b+b { color:#6bf4f4 }
+.pt-charge .pt-life small { color:#f8fcff; font-size:.85em }
+.pt-charge .pt-life b { font-size:1.18em }
+.pt-charge[data-charge='0'] .pt-life small { color:#6df2c7 }
+.pt-labtools .pt-shells { gap:.24em }
+@media(max-width:640px) and (orientation:portrait) {
+  .pt-labtools { flex-wrap:wrap; column-gap:1.6vw; row-gap:.7vh }
+  .pt-labtools .pt-shells { flex:0 0 100%; order:-1 }
+}

@@ -1,3 +1,5 @@
+import { paired } from './pairs'
+import { hasShells } from './ions'
 import { smooth } from '@renderblocks/scene/journey'
 import { arrayLayout, type Particle, type Slot, type Transition } from './model'
 
@@ -60,7 +62,7 @@ export function halo(g:Pen,x:number,y:number,r:number,color:string) {
   g.fillRect(x-r,y-r,r*2,r*2)
 }
 
-type Ball = {x:number,y:number,z:number,r:number,kind:Particle,light:number}
+export type Ball = {x:number,y:number,z:number,r:number,kind:Particle,light:number}
 export type Rotation={ yaw:number, pitch:number }
 
 function ring(i:number,n:number) {
@@ -74,9 +76,14 @@ function phase(s:Slot,clock:number,rot:number) {
 
 // An intentionally schematic shell model. Dots encode occupancies, not
 // electron trajectories or physical distances. Only the new particles fly in.
-export function drawAtom(g:Pen,tr:Transition,radius:number,step:number,clock:number,turn:Rotation,focus=0,spread=0) {
+export function drawAtom(g:Pen,tr:Transition,radius:number,step:number,clock:number,turn:Rotation,focus=0,spread=0,balance=0) {
   const {a,b,start,end,electrons}=tr
   const u=smooth((step-.1)/.82)
+  const missing=!hasShells(a) || !hasShells(b)
+  if(balance===1 || (missing && focus===0)) {
+    render(g,paired(g,tr,radius,u,1,[]))
+    return
+  }
   const sizeA=a.shells.length, sizeB=b.shells.length
   const n=focus===1?0:Math.max(sizeA,sizeB)
   const yaw=turn.yaw+.29*clock, pitch=turn.pitch+.38
@@ -84,7 +91,8 @@ export function drawAtom(g:Pen,tr:Transition,radius:number,step:number,clock:num
   const flatten=.88+.105*Math.cos(turn.pitch*1.3+clock*.25)
   const tilt=.18*Math.sin(turn.yaw*.53+clock*.3)
   const balls:Ball[]=[]
-  const scale=mix(sizeA===1?.285:.232,sizeB===1?.285:.232,u)
+  const nucleusScale=(n:number)=>!n ? .69 : n===1 ? .285 : .232
+  const scale=mix(nucleusScale(sizeA),nucleusScale(sizeB),u)
   const core=radius*mix(scale,.766,focus)
   const arrangeA=spread?arrayLayout(start.p.length,start.n.length):null
   const arrangeB=spread?arrayLayout(end.p.length,end.n.length):null
@@ -127,7 +135,7 @@ export function drawAtom(g:Pen,tr:Transition,radius:number,step:number,clock:num
     const alpha=i>=sizeA?u:i>=sizeB?1-u:1
     const outer=i===(u<.5?sizeA:sizeB)-1
     const r=radius*mix(ring(i,sizeA),ring(i,sizeB),u)
-    g.globalAlpha=alpha*(1-focus)
+    g.globalAlpha=alpha*(1-focus)*(1-balance)
     g.beginPath()
     g.ellipse(0,0,r,r*flatten,0,0,tau)
     if(outer) {
@@ -154,13 +162,18 @@ export function drawAtom(g:Pen,tr:Transition,radius:number,step:number,clock:num
     const y=dx*sin+dy*cos+(1-alpha)*radius*.33
     const outer=(u<.5 ? first.level===sizeA-1 : second.level===sizeB-1)
     const limit=Math.PI*r*.9/mix(first.count,second.count,u)
-    const s=Math.min(limit,radius*mix(.13/Math.sqrt(sizeA),.13/Math.sqrt(sizeB),u))
-    const light=4*alpha*(1-alpha)/Math.max(1,Math.sqrt(Math.abs(b.z-a.z)/3))
+    const s=Math.min(limit,radius*mix(.13/Math.sqrt(sizeA||1),.13/Math.sqrt(sizeB||1),u))
+    const light=4*alpha*(1-alpha)/Math.max(1,Math.sqrt(Math.abs(b.electrons-a.electrons)/3))
     balls.push({kind:'e',x,y,z,r:(1-focus)*(s*(outer?1:.8)*(1+z*.16/radius)+light*radius*.045)*Math.min(1,alpha*4),light:outer?.25+light:light})
   }
+  render(g,balance?paired(g,tr,radius,u,balance,balls):balls)
+}
+
+function render(g:Pen,balls:Ball[]) {
   balls.sort((l,r)=>l.z-r.z)
   for(const point of balls) {
     const {x,y,r,light,kind}=point
+    if(r<=.01) continue
     if(light>.01) halo(g,x,y,r*(2.1+light),kind==='e'?'#4bffff94':kind==='p'?'#ff684faa':'#737affab')
     g.drawImage(bead(kind,r>=11),x-r,y-r,r*2,r*2)
   }

@@ -158,6 +158,7 @@ export function position(z:number) {
 
 export type Atom = ReturnType<typeof position> & {
   z:number
+  electrons:number
   name:string
   symbol:string
   mass:number
@@ -181,7 +182,7 @@ function build() {
       shells[slot] = (shells[slot] ?? 0) + Number(count)
     }
     const z = i+1
-    const el = {z,symbol,name,weight,mass,config,state,family,shells,color:families[family],...position(z)}
+    const el = {z,electrons:z,symbol,name,weight,mass,config,state,family,shells,color:families[family],...position(z)}
     bySymbol.set(symbol,el)
     return el
   })
