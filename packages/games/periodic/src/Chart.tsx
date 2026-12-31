@@ -41,7 +41,9 @@ export function Chart({z,visited,play,exit,large,zoom}:Props) {
   },[large,z])
 
   const resume=<button className="pt-resume" aria-label={(visited.length?'Resume ':'Start ')+selected.name} onClick={()=>play(z)}>
-    <div className="pt-sample" style={{background:selected.color}}><small>{z}</small>{selected.symbol}</div>
+    <div className="pt-sample" style={{'--family':selected.color} as CSSProperties}>
+      <b className="pt-z">{z}</b><strong>{selected.symbol}</strong>
+    </div>
     <div><span>{selected.name}</span><small>{selected.family}</small></div>
     <b>{visited.length?'Play':'Start'} <svg viewBox="0 0 10 12" width=".71em" fill="currentColor" aria-hidden="true"><path d="M1 1v10l8-5Z"/></svg></b>
   </button>
@@ -73,14 +75,16 @@ export function Chart({z,visited,play,exit,large,zoom}:Props) {
         {elements.map(el=><button key={el.z} className="pt-cell" aria-current={el.z===z}
           aria-label={el.z+' '+el.symbol+' '+el.name} data-z={el.z} onClick={()=>play(el.z)}
           style={{'--family':el.color,gridColumn:el.column+1,gridRow:el.row+1} as CSSProperties}>
-          <small>{el.z}</small>
-          {visited.includes(el.z) && <i>★</i>}
-          <strong>{el.symbol}</strong>
+          <div className="pt-pair">
+            <b className="pt-z">{el.z}</b>
+            <strong>{el.symbol}</strong>
+          </div>
+          {visited.includes(el.z) && <i aria-hidden="true">★</i>}
           <span>{el.name}</span>
           {large && <>
             <em>{el.weight??'['+el.mass+']'}</em>
             <Picture z={el.z}/>
-            <b>{pictures[el.symbol][0]}</b>
+            <b className="pt-caption">{pictures[el.symbol][0]}</b>
           </>}
         </button>)}
         {[6,7].map(p=><div className="pt-series" key={p} style={{gridColumn:4,gridRow:p+1,color:p===6?families.Lanthanide:families.Actinide}}>

@@ -117,10 +117,14 @@ function Play({services,z,visit,back,story,setStory}:PlayProps) {
   return <main className="pt pt-play" style={{'--family':el.color} as CSSProperties} data-z={el.z}>
     <header className="pt-bar">
       <Back go={back} label="Table"/>
-      <button className="pt-title" aria-label={'Read '+el.name} onClick={()=>read([word(el.z)])}>
-        <div className="pt-sample"><small>{el.z}</small>{el.symbol}</div>
-        <div><h1>{el.name}</h1><span>{el.family}</span></div>
-      </button>
+      <div className="pt-title">
+        <button className="pt-sample" aria-label={'Atomic number '+el.z} onClick={()=>read(reading(el.z,0,numberVoice()))}>
+          <b className="pt-z">{el.z}</b><strong>{el.symbol}</strong>
+        </button>
+        <button aria-label={'Read '+el.name} onClick={()=>read([word(el.z)])}>
+          <h1>{el.name}</h1><span>{el.family}</span>
+        </button>
+      </div>
       <Speaker sound={sound} toggle={()=>{
         if(sound) silence()
         setEffects(!sound)
@@ -156,7 +160,8 @@ function Play({services,z,visit,back,story,setStory}:PlayProps) {
       </div>
       <div className="pt-controls">
         <button className="pt-sniff" aria-label="Sniff" disabled={!left} onClick={()=>step(-1)}>
-          Sniff! <b>{left?'−'+(cursor-left):'—'}</b>
+          <span>Sniff!</span>
+          <span><b>{left?'−'+(cursor-left):'—'}</b>{left && <> → <strong>{left}</strong></>}</span>
         </button>
         <label>Step <b>{amount.size}</b> {unit}
           <input type="range" aria-label="Step size" min="1" max={limit} value={amount.size}
@@ -164,7 +169,8 @@ function Play({services,z,visit,back,story,setStory}:PlayProps) {
             onChange={e=>setAmount({unit:amount.unit,size:e.currentTarget.valueAsNumber})}/>
         </label>
         <button className="pt-sneeze" aria-label="Sneeze" disabled={!right} onClick={()=>step(1)}>
-          Sneeze! <b>{right?'+'+(right-cursor):'—'}</b>
+          <span>Sneeze!</span>
+          <span><b>{right?'+'+(right-cursor):'—'}</b>{right && <> → <strong>{right}</strong></>}</span>
         </button>
       </div>
     </footer>
