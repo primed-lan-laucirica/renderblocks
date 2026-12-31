@@ -85,7 +85,7 @@ main() {
   set -u
 
   ( cd "$wt" && pnpm install --frozen-lockfile --prefer-offline --reporter=silent )
-  ( cd "$wt/packages/app" && pnpm build >/dev/null && npx cap sync android >/dev/null )
+  ( cd "$wt/packages/app" && pnpm run android:sync >/dev/null )
   ( cd "$wt/packages/app/android" && ./gradlew clean assembleDebug -q )
 
   local built="$wt/packages/app/android/app/build/outputs/apk/debug/$apk"

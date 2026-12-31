@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "android:sync": "pnpm run build && cap sync android",
+    "android:sync": "pnpm run build --mode android && cap sync android",
     "android:apk": "android/gradlew -p android clean assembleDebug"
   },
   "dependencies": {

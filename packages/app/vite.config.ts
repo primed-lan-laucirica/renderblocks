@@ -10,7 +10,7 @@ import { join } from 'node:path'
 const bandDir = process.env.RENDERBLOCKS_CUBE_BAND_DIR
 
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   server: {
     host: true, // Allow external connections (needed for ngrok)
     allowedHosts: ['.ngrok-free.dev', '.ngrok.io'],
@@ -29,7 +29,19 @@ export default defineConfig({
     },
     react(),
     tailwindcss(),
-    VitePWA({
+    // Capacitor already serves every asset offline. Caching a second copy can
+    // leave the old index.html pointing to game bundles from a previous APK.
+    mode === 'android' ? {
+      name: 'retire-android-service-worker',
+      apply: 'build',
+      buildStart() {
+        this.emitFile({
+          type: 'asset',
+          fileName: 'sw.js',
+          source: readFileSync(join(__dirname, 'retire-android-sw.js')),
+        })
+      },
+    } : VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon-32x32.png', 'favicon-16x16.png', 'apple-touch-icon.png', 'logo.png'],
       manifest: {
@@ -86,4 +98,4 @@ export default defineConfig({
       },
     }),
   ],
-})
+}))
