@@ -137,7 +137,7 @@ function platform(g:Pen,x:number,y:number,r:number,active:number,label:string) {
 }
 
 export function landscape(el:HTMLCanvasElement, view:Layout, frame:Motion, max:number,
-  label:(n:number)=>string=String, background?:(g:Pen)=>void) {
+  label:(n:number)=>string=String, background?:(g:Pen)=>void, min=0) {
   const {w,h,x,floor,size,spacing,rise}=view
   const g=el.getContext('2d')
   if(!g || !w || !h) return
@@ -155,7 +155,7 @@ export function landscape(el:HTMLCanvasElement, view:Layout, frame:Motion, max:n
   halo.addColorStop(.59,'#102753bb')
   halo.addColorStop(1,'#18245400')
   oval(g,cx,cy,size*.55,size*.55,halo)
-  for(let n=Math.max(0,Math.floor(camera)-1);n<=Math.min(max,Math.ceil(camera)+1);n++) {
+  for(let n=Math.max(min,Math.floor(camera)-1);n<=Math.min(max,Math.ceil(camera)+1);n++) {
     const sx=x+(n-camera)*spacing
     const active=smooth(1-Math.abs(n-camera))
     const y=floor-rise*(1-active)

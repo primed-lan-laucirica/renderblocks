@@ -43,9 +43,11 @@
   display:flex; flex:1; background:#fff; font-size:clamp(14px,2.85vh,26px);
   border:2px solid var(--unit); border-radius:13px; overflow:hidden; box-shadow:0 3px #30276027;
 }
+.fr-bar[data-negative=true] { flex-direction:row-reverse }
 .fr-bar button { flex:1; color:var(--unit); line-height:1; padding:4px 0; min-height:40px }
-.fr-bar button + button { border-left:1.5px solid var(--unit) }
-.fr-bar button[data-filled=true] { background:var(--unit); color:white; border-left-color:white }
+.fr-bar button + button { border-inline-start:1.5px solid var(--unit) }
+.fr-bar[data-negative=true] button + button { border-inline-start:0; border-inline-end:1.5px solid var(--unit) }
+.fr-bar[data-negative] button[data-filled=true] { background:var(--unit); color:white; border-inline-color:white }
 .fr-controls { display:flex; align-items:center; justify-content:center; gap:1vw; margin:6px auto 0; max-width:1120px }
 .fr-sniff, .fr-sneeze {
   display:flex; gap:.32em; align-items:center; justify-content:center; padding:.36em .7em;
@@ -58,23 +60,24 @@
 .fr-multiples { flex:1; min-width:0; text-align:center; line-height:1.1; font-size:clamp(15px,1.9vw,22px) }
 .fr-multiples input {
   display:block; width:100%; appearance:none; height:36px; margin:0; cursor:pointer; touch-action:none;
-  background:linear-gradient(#ffb365,#ffb365) center/100% 8px no-repeat;
+  background:linear-gradient(#3c376d,#3c376d) center/3px 18px no-repeat,
+    linear-gradient(#ffb365,#ffb365) center/100% 8px no-repeat;
 }
 .fr-multiples input::-webkit-slider-thumb {
   appearance:none; width:34px; height:34px; border:3px solid white; background:#ff741a;
   box-shadow:0 2px 5px #34125966; border-radius:11px;
 }
-.fr-multiples div { display:flex; justify-content:space-between; font-size:clamp(13px,1.5vw,16px) }
-.fr-multiples button { min-height:23px; padding-inline:2px }
+.fr-equation[data-long=true] { font-size:min(3vw,4.6vh); gap:.3em }
 @media(max-width:700px) and (orientation:portrait) {
   .fr-play header { flex-wrap:wrap; justify-content:space-between; gap:6px }
   .fr-play h1 { font-size:24px }
   .fr-equation { order:1; flex:1 0 100%; font-size:min(6vw,31px); gap:.34em }
+  .fr-equation[data-long=true] { font-size:min(5vw,30px) }
   .fr-play footer { padding:9px 2vw 15px }
   .fr-controls { flex-wrap:wrap; gap:7px }
   .fr-multiples { flex:1 0 100%; order:-1; font-size:19px }
   .fr-sniff,.fr-sneeze { flex:1; padding:8px 3px }
-  .fr-bar { font-size:min(4.4vw,20px) }
+  .fr-bar { font-size:min(4.1vw,20px) }
 }
 @media(max-height:500px) {
   .fr-play header { padding:3px 1vw }
@@ -84,7 +87,5 @@
   .fr-controls { margin-top:3px }
   .fr-sniff,.fr-sneeze { padding:.29em .45em; font-size:17px }
   .fr-multiples input { height:31px }
-  .fr-multiples div { font-size:12px }
   .fr-bar button { min-height:36px; padding:2px 0 }
-  .fr-multiples button { min-height:17px }
 }

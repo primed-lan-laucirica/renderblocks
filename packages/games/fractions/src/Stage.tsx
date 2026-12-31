@@ -4,7 +4,7 @@ import { burst, choo, pop, thud } from '@renderblocks/sneeze/sound'
 import { DURATION, RELEASE, TOUCHDOWN, layout, motion, type Hop } from '@renderblocks/scene/journey'
 import { landscape } from '@renderblocks/scene/landscape'
 import { Circles } from './Models'
-import { maxParts, stageOf } from './fractions'
+import { maxParts, movingPiece, stageOf } from './fractions'
 
 export type Jump = Hop & { wind:number }
 
@@ -20,7 +20,7 @@ export function Stage({n,d,jump,sound,advance,land,finish}:{
   const {size,floor,x,spacing,rise}=view
   const {position,camera,tilt,squash,lift,fraction}=frame
   const lower=jump ? Math.min(jump.from,jump.to) : n
-  const value=jump && fraction>0 ? lower+1 : lower
+  const {value,join}=jump ? movingPiece(lower,fraction) : {value:n,join:1}
   const width=size*frame.size
   const playChoo=useEffectEvent(()=>sound ? choo(BigInt(d))*1000 : RELEASE)
   const launch=useEffectEvent(()=>{ if(sound) burst() })
@@ -72,9 +72,9 @@ export function Stage({n,d,jump,sound,advance,land,finish}:{
 
   const paint=useEffectEvent((now:number)=>{
     if(!canvas.current || !view.w || !view.h) return
-    landscape(canvas.current,view,frame,maxParts(d),i=>i+'/'+d,g=>{
-      sky(g,view.w,view.h,view.h,now/1000,Math.floor(camera/d),frame.arc)
-    })
+    landscape(canvas.current,view,frame,maxParts(d),i=>String(i).replace('-','−')+'/'+d,g=>{
+      sky(g,view.w,view.h,view.h,now/1000,Math.floor(Math.abs(camera)/d),frame.arc)
+    },-maxParts(d))
   })
   useLayoutEffect(()=>{
     let handle:number
@@ -89,7 +89,7 @@ export function Stage({n,d,jump,sound,advance,land,finish}:{
   const echo=size*(rise ? .31 : .42)
   return <div className="fr-stage" data-motion={!jump?'rest':time<RELEASE?'inhale':time<TOUCHDOWN?'flight':'land'}>
     <canvas ref={canvas} aria-hidden="true"/>
-    {lower>0 && <div className="fr-echo" style={{
+    {lower>-maxParts(d) && <div className="fr-echo" style={{
       width:echo,left:x+(lower-1-camera)*spacing-echo/2,top:floor-rise-echo,
     }}><Circles n={lower-1} d={d}/></div>}
     {jump && <div className="fr-echo" style={{
@@ -98,7 +98,7 @@ export function Stage({n,d,jump,sound,advance,land,finish}:{
     <button aria-label="Sneeze on the fraction" disabled={n===maxParts(d)} onClick={advance} className="fr-main"
       style={{width,left:x+(position-camera)*spacing-width/2,top:floor-width-size*lift,
         transform:'rotate('+tilt+'deg) scale('+(1+squash*.45)+','+(1-squash)+')'}}>
-      <Circles n={value} d={d} join={jump ? fraction||1 : 1}/>
+      <Circles n={value} d={d} join={join}/>
     </button>
   </div>
 }

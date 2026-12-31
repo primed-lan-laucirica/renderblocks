@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { numberVoice, reading, type GameProps } from '@renderblocks/kernel'
+import { numberVoice, type GameProps } from '@renderblocks/kernel'
 import { WindowRoad } from '@renderblocks/sneeze/road'
 import { say, setEffects, silence, sniff, wake, windup } from '@renderblocks/sneeze/sound'
 import { Badge, Bar, Fraction, Value } from './Models'
 import { Stage, type Jump } from './Stage'
-import { maxParts, stageOf, stages, units, windows } from './fractions'
+import { maxParts, spokenParts, stageOf, stages, units, windows } from './fractions'
 import './fractions.css'
 
 function Play({services,d,back}:GameProps & {d:number,back:()=>void}) {
@@ -28,8 +28,7 @@ function Play({services,d,back}:GameProps & {d:number,back:()=>void}) {
 
   function read(parts:number) {
     if(!sound || document.hidden) return
-    const voice=numberVoice()
-    say([...reading(parts,0,voice),'dividedBy',...reading(d,0,voice)])
+    say(spokenParts(parts,d,numberVoice()))
   }
   function settle(parts:number) {
     setN(parts)
@@ -47,7 +46,7 @@ function Play({services,d,back}:GameProps & {d:number,back:()=>void}) {
   }
   function step(dir:number) {
     const next=target.current+dir
-    if(next<0 || next>max) return
+    if(Math.abs(next)>max) return
     target.current=next
     if(sound) wake()
     if(!jump && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -65,7 +64,7 @@ function Play({services,d,back}:GameProps & {d:number,back:()=>void}) {
     <header>
       <button aria-label="Back" className="fr-round" onClick={back}>←</button>
       <h1>{name}</h1>
-      <button className="fr-equation" aria-label={'Read '+n+'/'+d} onClick={()=>read(n)}>
+      <button className="fr-equation" data-long={d===7 && n%7!==0} aria-label={'Read '+n+'/'+d} onClick={()=>read(n)}>
         <Fraction n={n} d={d}/> <span>=</span> <Value n={n} d={d}/> <span>=</span>
         <b><Value n={n*100} d={d}/>%</b>
       </button>
@@ -85,15 +84,14 @@ function Play({services,d,back}:GameProps & {d:number,back:()=>void}) {
     <footer>
       <Bar n={n} d={d} pick={scrub}/>
       <div className="fr-controls">
-        <button className="fr-sniff" aria-label="Sniff" onClick={()=>step(-1)} disabled={!n}>
+        <button className="fr-sniff" aria-label="Sniff" onClick={()=>step(-1)} disabled={n===-max}>
           Sniff! <span>−</span><Fraction n={1} d={d}/>
         </button>
         <div className="fr-multiples">
-          <label>{n} × 1/{d}
-            <input aria-label="Multiples" aria-valuetext={n+'/'+d} type="range" min={0} max={max} value={n}
+          <label>{String(n).replace('-','−')} × 1/{d}
+            <input aria-label="Multiples" aria-valuetext={n+'/'+d} type="range" min={-max} max={max} value={n}
               onChange={e=>scrub(e.currentTarget.valueAsNumber)}/>
           </label>
-          <div>{[0,3,6,9,12].map(i=><button key={i} onClick={()=>scrub(i*d)}>{i*d}/{d}</button>)}</div>
         </div>
         <button className="fr-sneeze" aria-label="Sneeze" onClick={()=>step(1)} disabled={n===max}>
           Sneeze! <span>+</span><Fraction n={1} d={d}/>

@@ -1,12 +1,12 @@
 import { digits, groups, units } from './fractions'
 
 export function Fraction({n,d}:{n:number,d:number}) {
-  return <span className="fr-ratio" aria-label={n+'/'+d}><span>{n}</span><span>{d}</span></span>
+  return <span className="fr-ratio" aria-label={n+'/'+d}><span>{String(n).replace('-','−')}</span><span>{d}</span></span>
 }
 
 export function Value({n,d}:{n:number,d:number}) {
   const {prefix,repeat}=digits(n,d)
-  return <span>{prefix}{repeat && <span className="fr-repeat">{repeat}</span>}</span>
+  return <span>{prefix.replace('-','−')}{repeat && <span className="fr-repeat">{repeat}</span>}</span>
 }
 
 // Lay the wedges clockwise from twelve o'clock. Only the arriving or
@@ -63,7 +63,13 @@ export function Circles({n,d,join=1}:{n:number,d:number,join?:number}) {
       return <g key={i} transform={'translate('+x+' '+y+') scale('+size/100+')'}
         opacity={newWhole && i===full ? join : 1}>
         <circle r="49" fill="white"/>
-        <Disc d={d} count={i===full ? pieces : d} join={i===full ? join : 1}/>
+        <g transform={n<0 ? 'scale(-1 1)' : undefined}>
+          <Disc d={d} count={i===full ? pieces : d} join={i===full ? join : 1}/>
+        </g>
+        {n<0 && <>
+          <circle r="10" fill="#282050" stroke="white" strokeWidth="1.5"/>
+          <path d="M-6 0H6" stroke="white" strokeWidth="3.5" strokeLinecap="round"/>
+        </>}
       </g>
     })}
   </svg>
@@ -71,11 +77,15 @@ export function Circles({n,d,join=1}:{n:number,d:number,join?:number}) {
 
 export function Bar({n,d,pick}:{n:number,d:number,pick:(n:number)=>void}) {
   const {full,pieces}=groups(n,d)
+  const sign=n<0 ? -1 : 1
   return <div className="fr-strip">
-    {full>0 && <strong>{full} +</strong>}
-    <div className="fr-bar">
-      {Array.from({length:d},(_,i)=><button key={i} type="button" aria-label={'Show '+(full*d+i+1)+'/'+d}
-        data-filled={i<pieces} onClick={()=>pick(full*d+i+1)}><Fraction n={1} d={d}/></button>)}
+    {full>0 && <strong>{n<0?'−':''}{full} +</strong>}
+    <div className="fr-bar" data-negative={n<0}>
+      {Array.from({length:d},(_,i)=>{
+        const target=sign*(full*d+i+1)
+        return <button key={i} type="button" aria-label={'Show '+target+'/'+d}
+          data-filled={i<pieces} onClick={()=>pick(target)}><Fraction n={sign} d={d}/></button>
+      })}
     </div>
   </div>
 }

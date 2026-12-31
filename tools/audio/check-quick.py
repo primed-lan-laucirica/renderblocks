@@ -27,6 +27,10 @@ def expected():
     for base, largest in [(2, 9), (10, 4)]:
         for e in range(1, largest + 1):
             names.add("d" + f"{1/base**e:.{e}f}".split(".")[1])
+    for word in 'minus and zero one two three four five six seven eight nine ten eleven twelve'.split():
+        names.add('fractions/' + word)
+    for d in range(2, 13):
+        names.update(f'fractions/{n}of{d}' for n in range(1, d))
     return names
 
 
@@ -42,8 +46,8 @@ def measure(path):
 
 
 if __name__ == "__main__":
-    files = sorted(BANK.glob("*.mp3"))
-    missing = expected() - {path.stem for path in files}
+    files = sorted(BANK.rglob("*.mp3"))
+    missing = expected() - {path.relative_to(BANK).with_suffix('').as_posix() for path in files}
     if missing:
         raise SystemExit(f"Missing recordings: {sorted(missing)}")
     levels = []
