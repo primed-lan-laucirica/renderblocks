@@ -22,11 +22,11 @@ export function GridIcon() {
     <rect x="11" y="11" width="8" height="8" rx="2"/><rect x="1" y="11" width="8" height="8" rx="2"/>
   </svg>
 }
-const Card=memo(function Card({n,choose,selected}:{n:number;choose:(n:number)=>void;selected:boolean}) {
-  const [a,b]=shapes(n)
+const Card=memo(function Card({n,choose,selected,tab}:{n:number;tab:Collection;choose:(n:number)=>void;selected:boolean}) {
+  const [a,b]=shapes(n,tab)
   const size=fmt(n).length
   const caption=(d:Shape)=>{
-    const t=n===1?'1² = 1³':brief(d).replaceAll(' ','')
+    const t=n===1?'1² = 1³':!b?'Prime':brief(d).replaceAll(' ','')
     return <span style={t.length>=8?{fontSize:68/t.length+'cqw'}:undefined}>{t}</span>
   }
   return <button className="dc-card" data-n={n} aria-label={'Explore '+n} aria-current={selected} onClick={()=>choose(n)}>
@@ -40,7 +40,7 @@ const Card=memo(function Card({n,choose,selected}:{n:number;choose:(n:number)=>v
     </div>
   </button>
 })
-const names:Record<Collection,string>={Picks:'Mix',Doubles:'Doubles',Squares:'Squares',Cubes:'Cubes',Both:'Square & cube'}
+const names:Record<Collection,string>={Picks:'Mix',Hundred:'1–100',Doubles:'Doubles',Squares:'Squares',Cubes:'Cubes',Both:'Square & cube'}
 
 type ExplorerProps={
   current:number;tab:Collection;select:(t:Collection)=>void;choose:(n:number)=>void
@@ -64,7 +64,7 @@ export function Explorer({current,choose,tab,select,pad,exit,audio,toggle}:Explo
       {tabs.map(group=><button key={group} aria-pressed={tab===group} onClick={()=>select(group)}>{names[group]}</button>)}
     </nav>
     <div ref={grid} className="dc-grid" key={tab}>
-      {collections[tab].map(n=><Card key={n} n={n} choose={choose} selected={current===n}/>)}
+      {collections[tab].map(n=><Card key={n} n={n} tab={tab} choose={choose} selected={current===n}/>)}
     </div>
   </main>
 }

@@ -5,6 +5,7 @@ export type Shape = readonly [number,number] | readonly [number,number,number]
 export const numbers=(length:number,f:(n:number)=>number)=>Array.from({length},(_,i)=>f(i+1))
 export const collections={
   Picks: [64,12,36,8,24,27,16,18,32,48,60,72,81,96,100,120,125,144,180,216,240,256,360,512,720,729,900,1000,1296,1728,2025,4096,8000,10000,27000,32768,46656,1000000],
+  Hundred: numbers(100,i=>i),
   Doubles: numbers(20,i=>2**(i-1)),
   Squares: numbers(100,i=>i*i),
   Cubes: numbers(100,i=>i**3),
@@ -43,7 +44,7 @@ export function asPower(n:number) {
   return ''
 }
 
-export function shapes(n:number):Shape[] {
+export function shapes(n:number,collection?:Collection):Shape[] {
   if(!valid(n)) return []
   const flat:Shape[]=[], solid:Shape[]=[]
   for(let a=2;a*a<=n;a++) {
@@ -55,9 +56,9 @@ export function shapes(n:number):Shape[] {
   flat.reverse()
   solid.sort((a,b)=>(a[2]!-a[0])-(b[2]!-b[0])||b[0]-a[0])
   // Start with the most square array and the most compact solid beside it.
-  // A perfect cube with no square opens as a cube.
+  // Start the Cubes collection with the cube even for sixth powers.
   const out:Shape[]=[]
-  if(solid.length && same(solid[0]) && !same(flat[0])) out.push(solid.shift()!)
+  if(solid.length && same(solid[0]) && (!same(flat[0])||collection==='Cubes')) out.push(solid.shift()!)
   for(let i=0;i<Math.max(flat.length,solid.length);i++) {
     if(flat[i]) out.push(flat[i])
     if(solid[i]) out.push(solid[i])
@@ -93,9 +94,34 @@ export const dimensionName=(d:Shape)=>d.length===3?'layers':d[1]===1?'blocks':'r
  * group zero. In a solid each horizontal layer has b × c units. */
 export type Size={x:number;y:number;z:number}
 export function extent(d:Shape):Size {
-  if(d[1]===1) return {x:d[0],y:1,z:1}
+  if(d.length===2&&d[1]===1) return {x:d[0],y:1,z:1}
   return {x:d.at(-1)!,y:d[0],z:d.length===3?d[1]:1}
 }
 export function unit(i:number,box:Size):Size {
   return {x:i%box.x,y:Math.floor(i/(box.x*box.z)),z:Math.floor(i/box.x)%box.z}
+}
+
+/** Keep the three axes in place as factors move. Even a flat array has
+ * depth one. Moving a factor into that tray makes a box. */
+export type Groups=readonly [number,number,number]
+export function groupsFor(d:Shape):Groups {
+  const {x,y,z}=extent(d)
+  return [y,z,x]
+}
+
+/** The explorer lists rotations only once. The work surface keeps them. */
+export function canonical(groups:Groups):Shape {
+  const [a,b,c]=[...groups].sort((x,y)=>x-y)
+  if(b===1) return [c,1]
+  return a===1?[b,c]:[a,b,c]
+}
+
+export type Piece={bin:number;at:number}
+export function transfer(groups:Groups,piece:Piece,to:number):Groups {
+  const p=primes(groups[piece.bin])[piece.at]
+  if(!p||!Number.isInteger(to)||to<0||to>=3||piece.bin===to) return groups
+  const result:[number,number,number]=[...groups]
+  result[piece.bin]/=p
+  result[to]*=p
+  return result
 }

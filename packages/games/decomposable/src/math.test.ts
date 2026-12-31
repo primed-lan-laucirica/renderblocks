@@ -67,3 +67,14 @@ it('moves equal quantities even when a large model has to travel in bundles',()=
     }
   }
 })
+
+it('starts each family at the selected power while keeping every construction available',()=>{
+  expect(collections.Hundred).toEqual(Array.from({length:100},(_,i)=>i+1))
+  for(const n of collections.Both.slice(1)) {
+    const square=shapes(n,'Squares'),cube=shapes(n,'Cubes')
+    expect(square[0]).toEqual([Math.sqrt(n),Math.sqrt(n)])
+    const c=Math.round(Math.cbrt(n))
+    expect(cube[0]).toEqual([c,c,c])
+    expect(cube.map(key).sort()).toEqual(square.map(key).sort())
+  }
+})

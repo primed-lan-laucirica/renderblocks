@@ -1,7 +1,12 @@
 import { extent, primes, product, unit, type Shape, type Size } from './math'
 
 export type Camera={ yaw:number; tilt:number }
-export const camera=(d:Shape):Camera=>d.length===3 ? {yaw:.62,tilt:.45} : {yaw:.21,tilt:.14}
+export function camera(d:Shape):Camera {
+  if(d.length===2||d[1]===1) return {yaw:.21,tilt:.14}
+  if(d[2]===1) return {yaw:1.33,tilt:.19}
+  if(d[0]===1) return {yaw:.24,tilt:1.2}
+  return {yaw:.62,tilt:.45}
+}
 type Axis=keyof Size
 const axes:Axis[]=['x','y','z']
 const one=():Size=>({x:1,y:1,z:1})
@@ -138,7 +143,7 @@ export function drawBlocks(g:G,args:Construction) {
   const oldCells=divide(a,grid.from),cells=divide(b,grid.to)
   const wave=Math.sin(t*Math.PI)
   const quiet=wave<.0001
-  const axis=to[1]===1?'x':'y'
+  const axis=to.length===2&&to[1]===1?'x':'y'
   const gapTarget=axis==='x'?w*.12:h*.24
   const scaleDown=1-.21*split
   const reduced={x:scaleDown,y:scaleDown,z:scaleDown}
@@ -166,8 +171,8 @@ export function drawBlocks(g:G,args:Construction) {
       projected.u+=atX+wave*Math.sin(i*2.4)*w*.095
       projected.v+=atY-arc*h*.14
       if(split) {
-        const shift=split*gapTarget*(lit?1-selected/to[0]:-selected/to[0])
-        if(axis==='x') projected.u-=shift
+        const shift=split*gapTarget*(lit?.5:-.5)
+        if(axis==='x') projected.u-=shift*(Math.sign(e.x.u)||1)
         else projected.v+=shift
       }
       const v=scale(size,reduced)

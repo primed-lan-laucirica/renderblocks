@@ -75,46 +75,42 @@ function world(g:G,w:number,h:number,where:number,t:number) {
   }
 }
 
-export type Flight={dir:1|-1;from:Shape;to:Shape;fast:boolean}
-type Props={all:Shape[];shape:Shape;count:number;flight:Flight|null;audio:boolean;advance:()=>void;done:()=>void;paused:boolean}
+export type Flight={dir:1|-1;from:Shape;to:Shape;fast:boolean;manual?:boolean}
+type Props={all:Shape[];shape:Shape;count:number;flight:Flight|null;audio:boolean;advance:()=>void;done:()=>void;solo?:boolean}
 const baseAngle=(from:Camera,to:Camera,t:number)=>({
   yaw:blend(from.yaw,to.yaw,t),tilt:blend(from.tilt,to.tilt,t),
 })
 
-export function Stage({all,shape,count,flight,audio,advance,done,paused}:Props) {
+export function Stage({all,shape,count,flight,audio,advance,done,solo}:Props) {
   const ref=useRef<HTMLCanvasElement>(null)
   const touch=useRef({id:-1,x:0,y:0,moved:false})
   const angle=useRef(camera(shape))
   const worldPos=useRef(0)
+  const free=useRef({side:0,top:0,bottom:0})
   const lastSize=useRef<ReturnType<typeof resolution>>(undefined)
-  const dirty=useRef(true)
-  const spread=useRef(0)
-  useLayoutEffect(()=>{
-    const c=ref.current!
-    const size=()=>{lastSize.current=resolution(c);dirty.current=true}
-    size()
-    const watch=new ResizeObserver(size)
-    watch.observe(c)
-    return ()=>watch.disconnect()
-  },[])
-  useLayoutEffect(()=>{dirty.current=true},[count,shape])
-
+  const redraw=useRef<(()=>void)|null>(null)
+  const spread=useRef(count>0&&count<shape[0]?1:0)
   const draw=useEffectEvent((time:number,fraction:number,inhale:number,landing:number,view:Camera,reduce:boolean)=>{
     const size=lastSize.current
     if(!size) return
     const {g,w,h}=size
     const t=reduce?0:time/1000
-    const direction=flight?.dir??0
+    const direction=flight?.manual?0:flight?.dir??0
     const start=flight?.from??shape, end=flight?.to??shape
-    const y=h*.88,mid=w*.5
+    const mid=w*.5
     const move=smooth(fraction)
     const follow=smooth((fraction-.14)/.86)
     const z=worldPos.current+direction*follow
     world(g,w,h,z,t)
     const wide=w/h>1.38
     const spacing=w*(wide?.393:.6)
-    const baseW=Math.min(w*(wide?.48:.83),h*1.3)
-    const baseH=Math.min(h*.748,w*1.11)
+    // Keep the model clear of controls on short, near-square displays.
+    const space=free.current
+    const sideGap=Math.max(w*.35,w-2*space.side)
+    const baseW=Math.min(w*(wide?.48:.83),h*1.3,wide?sideGap:w)
+    const ceiling=mid-baseW/2+.5<space.side?space.top:0
+    const y=Math.min(h*.88,h-space.bottom)
+    const baseH=Math.max(1,Math.min(h*.748,w*1.11,(y-ceiling)/1.045))
     const targetSplit=!flight&&count>0&&count<shape[0]?1:0
     spread.current=reduce?targetSplit:blend(spread.current,targetSplit,.27)
     if(Math.abs(spread.current-targetSplit)<.004) spread.current=targetSplit
@@ -126,7 +122,7 @@ export function Stage({all,shape,count,flight,audio,advance,done,paused}:Props) 
       if(Math.abs(x-mid)>w*.79) continue
       const active=Math.max(0,1-Math.abs(pos))
       const scale=.38+.62*active
-      if(all.length===1 && i!==0) continue
+      if((solo||all.length===1) && i!==0) continue
       g.globalAlpha=.46+.54*active
       stand(g,x,y,baseW*.86*scale,h*scale,active)
       if(wide && !flight && Math.abs(i)===1) {
@@ -164,52 +160,87 @@ export function Stage({all,shape,count,flight,audio,advance,done,paused}:Props) 
         g.fillRect(px-delta,py-delta,delta*2,delta*2)
       }
     }
+    return spread.current!==targetSplit
   })
+  // Draw during layout so even a cold Android WebView has a model before
+  // the first animation frame and before the audio bank finishes loading.
+  const firstFrame=useEffectEvent(()=>{
+    draw(performance.now(),flight?0:1,0,0,angle.current,window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  })
+  useLayoutEffect(()=>{
+    const c=ref.current!
+    const sky=c.parentElement!.parentElement!
+    const corners=Array.from(sky.querySelectorAll<HTMLElement>('.dc-corner'))
+    const caption=sky.querySelector<HTMLElement>('.dc-caption')!
+    const size=()=>{
+      const change=lastSize.current?.w!==c.clientWidth||lastSize.current?.h!==c.clientHeight
+      if(change) lastSize.current=resolution(c)
+      free.current={
+        side:Math.max(...corners.map(p=>p.offsetWidth))+.02*c.clientWidth+5,
+        top:Math.max(...corners.map(p=>p.offsetTop+p.offsetHeight))+4,
+        bottom:c.clientHeight-caption.offsetTop+1,
+      }
+      if(change) firstFrame()
+      redraw.current?.()
+    }
+    size()
+    const watch=new ResizeObserver(size)
+    for(const node of [c,caption,...corners]) watch.observe(node)
+    return ()=>watch.disconnect()
+  },[])
+  useLayoutEffect(()=>{redraw.current?.()},[count,shape])
+
   const prep=useEffectEvent((f:Flight)=>{
     if(audio) (f.dir>0?windup:sniff)(BigInt(product(f.from)))
   })
   const launch=useEffectEvent((f:Flight)=>audio?choo(BigInt(product(f.from)))*1000:230)
   const whoosh=useEffectEvent(()=>{if(audio) burst()})
   const complete=useEffectEvent((f:Flight)=>{
-    if(audio) {thud(.65,.4);pop(.52)}
+    if(audio && !f.manual) {thud(.65,.4);pop(.52)}
     angle.current=camera(f.to)
-    worldPos.current+=f.dir
+    if(!f.manual) worldPos.current+=f.dir
     done()
   })
   useEffect(()=>{
-    if(paused) return
     const media=window.matchMedia('(prefers-reduced-motion: reduce)')
     const start=performance.now()
     const from=angle.current
-    let last=-1e3,handle=0,started=false,flew=false
+    let handle=0,started=false,flew=false,finished=false
     const wind=flight?.fast?125:350
-    let release=flight?.dir===1?-1:95
-    const repaint=()=>{dirty.current=true}
-    media.addEventListener('change',repaint)
-    dirty.current=true
-    const tick=(now:number)=>{
-      if(!document.hidden) {
-        if(flight) {
-          const dt=now-start
-          if(!started && !media.matches) {prep(flight);started=true}
-          if(release<0&&dt>=wind) release=dt+launch(flight)
-          const travel=flight.fast?520:790
-          const progress=release<0?0:clamp((dt-release)/travel)
-          const land=clamp((dt-release-travel)/165)
-          if(progress>0&&!flew&&flight.dir>0) {whoosh();flew=true}
-          if(media.matches||land>=1) {complete(flight);return}
-          const squash=progress===0?Math.sin(Math.PI*.85*clamp(dt/(release<0?wind+230:release))):0
-          draw(now,progress,squash,Math.sin(land*Math.PI),from,false)
-        } else if(dirty.current || (!media.matches && now-last>=52)) {
-          draw(now,1,0,0,from,media.matches)
-          last=now;dirty.current=false
-        }
-      }
-      handle=requestAnimationFrame(tick)
+    let release=flight?.manual?0:flight?.dir===1?-1:95
+    // Once the blocks settle, let the canvas sleep until a gesture or
+    // resize asks for another frame. No idle loop on a child's device.
+    function repaint() {
+      if(!handle&&!finished&&!document.hidden) handle=requestAnimationFrame(tick)
     }
-    handle=requestAnimationFrame(tick)
-    return ()=>{cancelAnimationFrame(handle);media.removeEventListener('change',repaint)}
-  },[flight,paused])
+    function tick(now:number) {
+      handle=0
+      if(document.hidden||finished) return
+      if(flight) {
+        const dt=now-start
+        if(!started && !media.matches && !flight.manual) {prep(flight);started=true}
+        if(release<0&&dt>=wind) release=dt+launch(flight)
+        const travel=flight.manual?315:flight.fast?520:790
+        const progress=release<0?0:clamp((dt-release)/travel)
+        const land=clamp((dt-release-travel)/(flight.manual?65:165))
+        if(progress>0&&!flew&&!flight.manual&&flight.dir>0) {whoosh();flew=true}
+        if(media.matches||land>=1) {finished=true;complete(flight);return}
+        const squash=progress===0&&!flight.manual?Math.sin(Math.PI*.85*clamp(dt/(release<0?wind+230:release))):0
+        draw(now,progress,squash,Math.sin(land*Math.PI),from,false)
+        repaint()
+      } else if(draw(now,1,0,0,from,media.matches)) repaint()
+    }
+    redraw.current=repaint
+    media.addEventListener('change',repaint)
+    document.addEventListener('visibilitychange',repaint)
+    repaint()
+    return ()=>{
+      redraw.current=null
+      cancelAnimationFrame(handle)
+      media.removeEventListener('change',repaint)
+      document.removeEventListener('visibilitychange',repaint)
+    }
+  },[flight])
 
   function press(e:PointerEvent<HTMLButtonElement>) {
     if(!e.isPrimary||flight) return
@@ -224,7 +255,7 @@ export function Stage({all,shape,count,flight,audio,advance,done,paused}:Props) 
     const v=angle.current
     angle.current={yaw:v.yaw+dx*.013,tilt:Math.min(1.48,Math.max(-1.48,v.tilt+dy*.013))}
     touch.current={id:e.pointerId,x:e.clientX,y:e.clientY,moved:true}
-    dirty.current=true
+    redraw.current?.()
   }
   return <button className="dc-stage" aria-label="Turn blocks or sneeze" data-motion={flight?'flying':'rest'}
     onPointerDown={press} onPointerMove={drag} onLostPointerCapture={()=>{touch.current.id=-1}}
