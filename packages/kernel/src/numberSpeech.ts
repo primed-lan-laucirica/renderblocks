@@ -7,6 +7,11 @@
 
 const BASE = '/games/shared/number'
 
+// A game can mix its own offline vocabulary with the selected number voice.
+export function speechUrl(name: string, bank = BASE) {
+  return (name.startsWith('/games/') ? name : bank + '/' + name) + '.mp3'
+}
+
 const ONES = [
   'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine',
   'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen',
@@ -117,7 +122,7 @@ const cache = new Map<string, HTMLAudioElement>()
 function clip(name: string): HTMLAudioElement {
   let a = cache.get(name)
   if (!a) {
-    a = new Audio(`${BASE}/${name}.mp3`)
+    a = new Audio(speechUrl(name))
     a.preload = 'auto'
     cache.set(name, a)
   }

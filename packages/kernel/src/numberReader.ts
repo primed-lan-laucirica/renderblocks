@@ -1,4 +1,4 @@
-import { numberToClips } from './numberSpeech'
+import { numberToClips, speechUrl } from './numberSpeech'
 import { createNamespacedStorage } from './services/storage'
 
 export type NumberVoice = 'classic' | 'quick'
@@ -77,7 +77,7 @@ export class NumberReader {
     const found = this.cache.get(name)
     if (found) return found
     const bank = this.voice === 'classic' ? 'number' : 'quick'
-    const task = fetch('/games/shared/' + bank + '/' + name + '.mp3', { signal: this.abort.signal })
+    const task = fetch(speechUrl(name, '/games/shared/' + bank), { signal: this.abort.signal })
       .then(response => {
         if (!response.ok) throw new Error('Missing spoken clip ' + name)
         return response.arrayBuffer()

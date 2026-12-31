@@ -1,0 +1,147 @@
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, type PointerEvent } from 'react'
+import { burst, choo, pop, thud } from '@renderblocks/sneeze/sound'
+import { DURATION, RELEASE, TOUCHDOWN, layout, motion, smooth, type Hop } from '@renderblocks/scene/journey'
+import { landscape } from '@renderblocks/scene/landscape'
+import { atom, maxZ } from './elements'
+import { transition } from './model'
+import { drawAtom } from './atom'
+import { sky } from './sky'
+
+export type Jump = Hop & { wind:number }
+type Props = {
+  z:number
+  jump:Jump|null
+  sound:boolean
+  advance:()=>void
+  land:()=>void
+  finish:()=>void
+}
+
+export function Stage({z,jump,sound,advance,land,finish}:Props) {
+  const canvas=useRef<HTMLCanvasElement>(null)
+  const target=useRef<HTMLButtonElement>(null)
+  const view=useRef(layout(0,0))
+  const turn=useRef({yaw:0,pitch:0})
+  const touch=useRef({x:0,y:0,id:-1,moved:false})
+  const from=jump?.from??z,to=jump?.to??z
+  const sequence=useMemo(()=>transition(atom(from),atom(to)),[from,to])
+  const before=useMemo(()=>{
+    const el=atom(Math.min(from,to)-1)
+    return el ? transition(el,el) : null
+  },[from,to])
+  const takeoff=useEffectEvent(()=>sound ? choo(BigInt(from))*1000 : RELEASE)
+  const launch=useEffectEvent(()=>{ if(sound) burst() })
+  const touchdown=useEffectEvent(()=>{
+    if(sound) { thud(.73,.34);pop(.33) }
+    land()
+  })
+  const done=useEffectEvent(finish)
+
+  const paint=useEffectEvent((now:number,elapsed:number)=>{
+    const el=canvas.current,btn=target.current
+    const {w,h,x,floor,size,spacing,rise}=view.current
+    if(!el || !btn || !w || !h) return
+    const frame=motion({from,to},elapsed)
+    const {camera,position,lift,tilt,squash,fraction}=frame
+    const t=now/1000
+    landscape(el,view.current,frame,maxZ,n=>n+' '+atom(n).symbol,g=>sky(g,w,h,camera*spacing,t),1)
+    const g=el.getContext('2d')
+    if(!g) return
+    const r=size*frame.size/2
+    const ox=x+(position-camera)*spacing,oy=floor-size*lift-r
+    // Only the previous landing retains a small model. Adjacent number
+    // markers are landmarks, never skip buttons.
+    const preview=r*(rise?.26:.33)
+    if(before && Math.abs(before.a.z-camera)<1.48) {
+      g.save()
+      g.translate(x+(before.a.z-camera)*spacing,floor-rise-preview)
+      drawAtom(g,before,preview,1,t,turn.current)
+      g.restore()
+    }
+    if(jump && fraction>.01) {
+      const lower=Math.min(from,to)
+      const tiny=preview*fraction
+      g.save()
+      g.translate(x+(lower-camera)*spacing,floor-rise*smooth(Math.abs(lower-camera))-tiny)
+      drawAtom(g,sequence,tiny,from===lower?0:1,t,turn.current)
+      g.restore()
+    }
+    g.save()
+    g.translate(ox,oy)
+    g.rotate(tilt*Math.PI/180)
+    g.scale(1+squash*.42,1-squash)
+    drawAtom(g,sequence,r,frame.flight,t,turn.current)
+    g.restore()
+    btn.style.width=btn.style.height=size+'px'
+    btn.style.transform='translate('+(ox-size/2)+'px,'+(oy-size/2)+'px)'
+    el.dataset.motion=!jump?'rest':elapsed<RELEASE?'inhale':elapsed<TOUCHDOWN?'flight':'land'
+  })
+
+  useLayoutEffect(()=>{
+    const el=canvas.current!
+    const measure=()=>{
+      const w=el.clientWidth,h=el.clientHeight
+      const next=layout(w,h)
+      next.rise=h>w*.93 ? Math.min(.61*h,h*.81-w*.162) : 0
+      next.size=Math.min(w*(next.rise?.8:.657),h*.855)
+      next.spacing=w*(next.rise?.34:.374)
+      view.current=next
+    }
+    const watch=new ResizeObserver(measure)
+    watch.observe(el)
+    measure()
+    return ()=>watch.disconnect()
+  },[])
+
+  useEffect(()=>{
+    const media=window.matchMedia('(prefers-reduced-motion: reduce)')
+    const start=performance.now()
+    let last=0, lastFrame=-1000, handle=0
+    let release=jump && jump.to>jump.from ? 0 : RELEASE
+    const tick=(now:number)=>{
+      if(document.hidden) { handle=requestAnimationFrame(tick);return }
+      let time=DURATION
+      if(jump) {
+        const dt=Math.max(0,now-start)
+        if(!release && dt>=jump.wind) release=dt+takeoff()
+        time=!release ? dt/jump.wind*RELEASE*.55 :
+          dt<release ? RELEASE*(jump.wind?.55+.45*(dt-jump.wind)/(release-jump.wind):dt/release) :
+          RELEASE+dt-release
+        if(last<RELEASE && time>=RELEASE && jump.to>jump.from) launch()
+        if(last<TOUCHDOWN && time>=TOUCHDOWN) touchdown()
+        if(time>=DURATION) { done();return }
+        last=time
+      }
+      if(jump || now-lastFrame>=31 || touch.current.id>=0) {
+        paint(media.matches?0:now,time)
+        lastFrame=now
+      }
+      handle=requestAnimationFrame(tick)
+    }
+    handle=requestAnimationFrame(tick)
+    return ()=>cancelAnimationFrame(handle)
+  },[jump])
+
+  const down=(e:PointerEvent<HTMLButtonElement>)=>{
+    if(!e.isPrimary) return
+    e.currentTarget.setPointerCapture(e.pointerId)
+    touch.current={x:e.clientX,y:e.clientY,id:e.pointerId,moved:false}
+  }
+  const move=(e:PointerEvent<HTMLButtonElement>)=>{
+    const d=touch.current
+    if(e.pointerId!==d.id) return
+    const dx=e.clientX-d.x,dy=e.clientY-d.y
+    if(!d.moved && Math.hypot(dx,dy)<8) return
+    const ratio=5/Math.max(view.current.size,100)
+    turn.current.yaw+=dx*ratio
+    turn.current.pitch-=dy*ratio
+    touch.current={x:e.clientX,y:e.clientY,id:e.pointerId,moved:true}
+  }
+  return <div className="pt-space">
+    <canvas ref={canvas} aria-hidden="true"/>
+    <button ref={target} className="pt-orb" aria-label="Sneeze on the atom"
+      onPointerDown={down} onPointerMove={move}
+      onLostPointerCapture={()=>{touch.current.id=-1}}
+      onClick={e=>{ if(e.detail===0 || !touch.current.moved) advance() }}/>
+  </div>
+}
