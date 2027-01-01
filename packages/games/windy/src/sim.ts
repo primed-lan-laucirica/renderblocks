@@ -2,7 +2,7 @@ import RAPIER from '@dimforge/rapier2d-compat'
 import { body, mass, type Character } from './characters'
 import { chunk, CHUNK, START, startRoof, type Piece, type Zone } from './course'
 import { areaOf, type Point } from './projection'
-import { gustNow, push, windAt } from './wind'
+import { GUST, gustNow, push, windAt } from './wind'
 
 let ready: Promise<void> | null = null
 /** Load the physics engine (once). */
@@ -19,6 +19,8 @@ export interface Pose {
 }
 
 export interface Rider {
+  index: number
+  active: boolean
   c: Character
   geo: ReturnType<typeof body>
   rb: RAPIER.RigidBody
@@ -82,6 +84,11 @@ const UPDRAFT_REACH = 6
 export class Town {
   readonly world: RAPIER.World
   readonly riders: Rider[] = []
+  /** The whole cast keeps its place in the same town. Only the neighbourhood
+   * around the camera needs to catch wind and resolve collisions every tick. */
+  active: Rider[] = []
+  private center = 0
+  readonly long: boolean
   readonly built = new Map<number, Built>()
   private readonly byCollider = new Map<number, Rider>()
   private readonly events = new RAPIER.EventQueue(true)
@@ -99,6 +106,7 @@ export class Town {
   readonly offset: number
 
   constructor(cast: Character[]) {
+    this.long = cast.length > 200
     this.world = new RAPIER.World({ x: 0, y: -GRAVITY })
     this.world.timestep = STEP
     // The lineup decides how long the start rooftop is.
@@ -121,7 +129,8 @@ export class Town {
       const w = (geo.x1 - geo.x0) * s
       const ox = x - geo.x0 * s
       const oy = roof.y - geo.y0 * s + 0.01
-      const rb = this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(ox, oy).setCcdEnabled(true).setLinearDamping(0.05).setAngularDamping(0.15))
+      const active = !this.long || ox <= 160
+      const rb = this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setEnabled(active).setTranslation(ox, oy).setCcdEnabled(true).setLinearDamping(0.05).setAngularDamping(0.15))
       // Cubes hit the roof on their actual six-sided outline. They keep
       // the mass of all k³ cells, including those behind the front face.
       const area = geo.hull ? areaOf(geo.hull, s) : geo.rects.reduce((a, r) => a + r.w * s * (r.h * s), 0)
@@ -135,15 +144,35 @@ export class Town {
           ? [RAPIER.ColliderDesc.convexHull(new Float32Array(geo.rects.flatMap((r) => [r.x, r.y, r.x + r.w, r.y, r.x + r.w, r.y + r.h, r.x, r.y + r.h]).map((v) => v * s)))!]
           : geo.rects.map((r) => RAPIER.ColliderDesc.cuboid((r.w * s) / 2, (r.h * s) / 2).setTranslation((r.x + r.w / 2) * s, (r.y + r.h / 2) * s))
       const pose = { x: ox, y: oy, a: 0 }
-      const rider: Rider = { c, geo, outline, rb, start: ox, best: 0, prev: pose, cur: pose, lastThud: -1, cols: [], lifted: false }
+      const rider: Rider = { index: ci, active, c, geo, outline, rb, start: ox, best: 0, prev: pose, cur: pose, lastThud: -1, cols: [], lifted: false }
       for (const d of descs) {
         const col = this.world.createCollider(d.setDensity(density).setFriction(FRICTION).setRestitution(0.15).setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS), rb)
         this.byCollider.set(col.handle, rider)
         rider.cols.push(col)
       }
       this.riders.push(rider)
+      if (active) this.active.push(rider)
       x += w + Math.max(0.8, 0.2 * w)
     })
+  }
+
+  /** Pause distant bodies in place, keeping each pose, velocity and score.
+   * The buffer is wider than the viewport and is refreshed before its edge
+   * is reachable. A far seek wakes the new neighbourhood before drawing. */
+  lookAt(x: number) {
+    if (!this.long || Math.abs(x - this.center) < 35) return
+    this.center = x
+    this.active = this.riders.filter(r => {
+      const active = this.grab?.rider === r || Math.abs(r.cur.x - x) <= 160
+      if (active !== r.active) {
+        r.active = active
+        r.rb.setEnabled(active)
+        if (active) r.rb.wakeUp()
+        r.prev = r.cur
+      }
+      return active
+    })
+    this.ensure(x)
   }
 
   /** Release the WASM allocations when returning to the lineup. */
@@ -165,8 +194,8 @@ export class Town {
 
   /** Build the town out to well ahead of x, and drop what's far behind everyone. */
   ensure(x: number): void {
-    const behind = Math.min(x, ...this.riders.map((r) => r.cur.x)) - 160
-    const ahead = Math.max(x, ...this.riders.map((r) => r.cur.x)) + 140
+    const behind = Math.min(x, ...this.active.map((r) => r.cur.x)) - 160
+    const ahead = Math.max(x, ...this.active.map((r) => r.cur.x)) + 140
     for (let i = this.chunkAt(behind); i <= this.chunkAt(ahead); i++) if (!this.built.has(i)) this.build(i)
     for (const [i, b] of this.built) {
       if ((i + 1) * CHUNK + this.offset >= behind) continue
@@ -215,18 +244,28 @@ export class Town {
   setGravity(g: number): void {
     this.gravity = g
     this.world.gravity = { x: 0, y: -g }
-    for (const r of this.riders) r.rb.wakeUp()
+    for (const r of this.active) r.rb.wakeUp()
   }
 
   setWind(on: boolean): void {
     this.windOn = on
-    for (const r of this.riders) r.rb.wakeUp()
+    for (const r of this.active) r.rb.wakeUp()
   }
 
   /** A big gust from the 🌬️ button. */
   gust(): void {
     this.gustAt = this.time
-    for (const r of this.riders) r.rb.wakeUp()
+    for (const r of this.active) {
+      r.rb.wakeUp()
+      // A giant's visible height is capped, but its weight keeps growing.
+      // Give the leading edge of a gust enough impulse to break static
+      // friction. Repeated taps cannot stack speed and heavier giants lag.
+      if (!this.windOn || this.grab?.rider === r || r.c.n <= 1000n) continue
+      const m = r.rb.mass()
+      const speed = GUST * 0.55 * (1000 / m) ** 0.16
+      const vx = r.rb.linvel().x
+      if (vx < speed) r.rb.applyImpulse({ x: m * Math.min(speed, speed - vx), y: 0 }, true)
+    }
   }
 
   /** The wind where x is, right now (none when it's turned off). */
@@ -246,7 +285,7 @@ export class Town {
     // Generous for small ones: within a block of one counts.
     let best: Rider | null = null
     let bestD = 1.2
-    for (const r of this.riders) {
+    for (const r of this.active) {
       const c = r.rb.worldCom()
       const d = Math.hypot(c.x - x, c.y - y) - Math.max(r.geo.x1 - r.geo.x0, r.geo.y1 - r.geo.y0) * r.geo.scale * 0.5
       if (d < bestD) {
@@ -327,10 +366,10 @@ export class Town {
 
   /** One step: wind, the finger's pull, physics. Returns how hard anyone landed (for thuds). */
   step(): number[] {
-    for (const r of this.riders) r.prev = r.cur
+    for (const r of this.active) r.prev = r.cur
     const zones = this.zones()
     const boost = gustNow(this.time - this.gustAt)
-    for (const r of this.riders) {
+    for (const r of this.active) {
       if (this.grab?.rider === r) continue
       // Clear last step's push AND twist: a push off-centre also twists, and an
       // uncleared twist piles up step after step (wild spinning that never stops).
@@ -383,12 +422,12 @@ export class Town {
         thuds.push(strength)
       }
     })
-    for (const r of this.riders) {
+    for (const r of this.active) {
       const t = r.rb.translation()
       r.cur = { x: t.x, y: t.y, a: r.rb.rotation() }
       r.best = Math.max(r.best, t.x - r.start)
     }
-    this.ensure(Math.max(...this.riders.map((r) => r.cur.x)))
+    this.ensure(this.active[0]?.cur.x ?? this.center)
     return thuds
   }
 

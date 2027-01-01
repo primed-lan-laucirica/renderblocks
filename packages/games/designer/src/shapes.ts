@@ -91,6 +91,10 @@ const shapeOf = (n: bigint, cols: bigint, kind?: ShapeKind): Shape => {
   return { kind: kind ?? (left ? 'nearly' : rows === cols ? 'square' : 'rectangle'), cols, rows, left }
 }
 
+/** Windy's standard card needs only the first choice, even for 10,000
+ * numbers. Avoid searching for every alternative rectangle in that case. */
+export const firstShape = (n: bigint) => shapeOf(n, isqrt(n))
+
 /** The shape cards for n: at most six, all different, the almost-square first. */
 export function shapesFor(n: bigint): Shape[] {
   if (n < 1n) return []
@@ -98,8 +102,9 @@ export function shapesFor(n: bigint): Shape[] {
   const add = (s: Shape) => {
     if (!out.some((o) => o.cols === s.cols && o.rows === s.rows && o.left === s.left && (o.kind === 'steps') === (s.kind === 'steps') && (o.kind === 'cube') === (s.kind === 'cube'))) out.push(s)
   }
-  const r = isqrt(n)
-  add(shapeOf(n, r))
+  const first = firstShape(n)
+  const r = first.cols
+  add(first)
   // A cube number can be a cube (Lan, Dec 17: an option, next to the flat shapes).
   const cube = cubeShape(n)
   if (cube) add(cube)

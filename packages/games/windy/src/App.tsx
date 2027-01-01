@@ -1,16 +1,18 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { GameProps } from '@renderblocks/kernel'
+import { SequenceBar } from '@renderblocks/lava/SequenceBar'
 import { featureUnit } from '@renderblocks/designer/draw'
 import { drawCharacter, drawPortrait } from './draw'
 import { fmt } from '@renderblocks/designer/shapes'
-import { fromKey, fromShared, standard, type Character } from './characters'
-import { ALL_SETS, defaultRange, lineupFor, rangeLabel, RANGES, type NumberRange, type SetId } from './sets'
+import { fromKey, fromShared, numberLabel, type Character } from './characters'
+import { ALL_SETS, lineupFor, lineupRanges, rangeForSet, rangeLabel, sameRange, type NumberRange, type SetId } from './sets'
 import { GRAVITY, initPhysics, riderBounds, STEP, Town, type Rider } from './sim'
 import { drawTown, shadow } from './scene'
 import { drawAir } from './air'
 import { drawSky } from './sky'
 import { follow, framing, type Camera } from './camera'
 import { Icon } from './Icons'
+import { LineupStrip, NumberCards } from './NumberCards'
 import './windy.css'
 import { blowing, silence, thud, wake, whoosh } from './sound'
 
@@ -68,9 +70,7 @@ function App({ services }: GameProps) {
   const members = useMemo(() => lineupFor(set, range), [set, range])
   useEffect(() => services.storage.set('lineup', JSON.stringify(cast)), [services, cast])
 
-  const chosen = useMemo(() => cast.map((k) => fromKey(k, mine)).filter((c): c is Character => !!c), [cast, mine])
-  // A card for every number the wheels have picked (e.g. Odds 1–100: all fifty).
-  const cards = useMemo(() => members.map((n) => standard(BigInt(n))), [members])
+  const chosen = useMemo(() => playing ? cast.map((k) => fromKey(k, mine)).filter((c): c is Character => !!c) : [], [playing, cast, mine])
   const setName = ALL_SETS.find((x) => x.id === set)?.name ?? ''
 
   const counts = useMemo(() => {
@@ -81,8 +81,13 @@ function App({ services }: GameProps) {
   const line = useRef<HTMLDivElement>(null)
   const adding = useRef(false)
   useLayoutEffect(() => {
-    if (adding.current && line.current) line.current.scrollLeft = line.current.scrollWidth
+    if (!adding.current) return
     adding.current = false
+    // The long strip measures its chip width in a layout effect first.
+    const id = requestAnimationFrame(() => {
+      if (line.current) line.current.scrollLeft = line.current.scrollWidth
+    })
+    return () => cancelAnimationFrame(id)
   }, [cast])
   useEffect(() => services.onBack(() => {
     if (keypad) setKeypad(false)
@@ -99,16 +104,15 @@ function App({ services }: GameProps) {
   }
   const card = (c: Character) => {
     const total = counts.get(c.key) ?? 0
-    const value = fmt(c.n)
-    const cube = c.shape.kind === 'cube'
-    const power = cube && value.length <= 7 ? '= ' + fmt(c.shape.cols) + '³' : ''
+    const { value, power, full } = numberLabel(c.n)
+    const stacked = !!power && value.length > 7
     // Leave room for the exponent and commas, even on the narrowest cards.
-    const width = value.length + power.length * 0.68
+    const width = value.length + (stacked ? 0 : power.length * 0.68)
     return (
       <button key={c.key} type="button" onClick={() => add(c.key)}
-        aria-label={`Add ${c.mine ? 'my ' : ''}${value}`} data-key={c.key} data-selected={!!total} className="wy-card">
+        aria-description={full} aria-label={`Add ${c.mine ? 'my ' : ''}${value}`} data-key={c.key} data-selected={!!total} className="wy-card">
         <div className="wy-portrait"><Portrait c={c} /></div>
-        <span className="wy-number" style={{ fontSize: `min(var(--label-size), ${156 / width}cqw)` }}>
+        <span className="wy-number" data-stacked={stacked} style={{ fontSize: `min(var(--label-size), ${156 / width}cqw)` }}>
           <b>{value}</b>
           {power && <small>{power}</small>}
         </span>
@@ -122,22 +126,22 @@ function App({ services }: GameProps) {
         <button type="button" className="wy-icon" onClick={services.exitToHome} aria-label="Home"><Icon name="back" /></button>
         <h1>Windy</h1>
         <button type="button" className="wy-any" onClick={() => setKeypad(true)} aria-label="Add any number"><Icon name="plus" /> 123</button>
-        <button type="button" className="wy-go" disabled={!chosen.length} onClick={() => {wake(); setPlaying(true)}}>
+        <button type="button" className="wy-go" disabled={!cast.length} onClick={() => {wake(); setPlaying(true)}}>
           Go! <Icon name="wind" />
         </button>
       </header>
       <section className="wy-line" aria-label="Lineup">
-        <span className="wy-total"><Icon name="people" />{cast.length}</span>
-        <div className="wy-list" ref={line}>
-          {cast.length === 0 && <span>Tap a character to add it</span>}
-          {cast.map((k, i) => (
+        <span className="wy-total"><Icon name="people" />{cast.length.toLocaleString('en-US')}</span>
+        <LineupStrip line={line} cast={cast} chip={(k, i) => {
+          const label = numberLabel(BigInt(k.split('-')[1]))
+          return (
             <button key={`${k}-${i}`} type="button" data-mine={k.startsWith('mine')}
-              aria-label={`Remove ${k.startsWith('mine') ? 'my ' : ''}${fmt(BigInt(k.split('-')[1]))}`}
+              aria-label={`Remove ${k.startsWith('mine') ? 'my ' : ''}${label.value}`}
               onClick={() => setCast((c) => c.filter((_, j) => j !== i))}>
-              {fmt(BigInt(k.split('-')[1]))} <Icon name="cross" />
+              <span className="wy-chip">{label.value}{label.power && <em>{label.power}</em>}</span> <Icon name="cross" />
             </button>
-          ))}
-        </div>
+          )
+        }} />
         <button type="button" className="wy-clear" onClick={() => setCast([])} disabled={!cast.length}>Clear</button>
       </section>
       <div className="wy-scroll">
@@ -150,7 +154,7 @@ function App({ services }: GameProps) {
         )}
         <section>
           <h2>{setName} <small>{rangeLabel(range)}</small></h2>
-          <div className="wy-grid" data-wide={range.to >= 1_000_000_000}>{cards.map(card)}</div>
+          <NumberCards key={set + range.to} numbers={members} wide={range.to >= 1_000_000_000} card={card} />
         </section>
       </div>
       {keypad && (
@@ -169,6 +173,7 @@ function App({ services }: GameProps) {
  */
 function SetPicker({ set, range, numbers, onSet, onRange, onAdd }: { set: SetId; range: NumberRange; numbers: number[]; onSet: (s: SetId) => void; onRange: (r: NumberRange) => void; onAdd: (ns: number[]) => void }) {
   const pick = useRef<HTMLElement>(null)
+  const ranges = useMemo(() => lineupRanges(set), [set])
   useLayoutEffect(() => {
     // Retain the selected family and range on returning from town or rotating.
     const rails = pick.current?.querySelectorAll<HTMLElement>('.wy-rail')
@@ -193,8 +198,7 @@ function SetPicker({ set, range, numbers, onSet, onRange, onAdd }: { set: SetId;
           <button key={s.id} type="button" aria-pressed={s.id === set} aria-label={s.name}
             onClick={() => {
               onSet(s.id)
-              const d = defaultRange(s.id)
-              if (d) onRange({ from: Math.max(1, d.from), to: d.to })
+              onRange(rangeForSet(s.id, range))
             }}>
             <b>{s.sample}</b>
             <small>{s.name}</small>
@@ -203,15 +207,15 @@ function SetPicker({ set, range, numbers, onSet, onRange, onAdd }: { set: SetId;
       </div>
       <div className="wy-ranges">
         <div className="wy-rail" aria-label="Number ranges">
-          {RANGES.map((r) => (
-            <button key={`${r.from}-${r.to}`} type="button" onClick={() => onRange(r)} aria-pressed={r.from === range.from && r.to === range.to}>
+          {ranges.map((r) => (
+            <button key={`${r.from}-${r.to}`} type="button" onClick={() => onRange(r)} aria-pressed={sameRange(r, range)}>
               {rangeLabel(r)}
             </button>
           ))}
         </div>
         <button type="button" className="wy-all" disabled={!numbers.length} title={preview}
           aria-label={`Add all ${numbers.length} numbers`} onClick={() => onAdd(numbers)}>
-          <Icon name="plus"/> All <b>{numbers.length}</b>
+          <Icon name="plus"/> All <b>{numbers.length.toLocaleString('en-US')}</b>
         </button>
       </div>
     </section>
@@ -259,8 +263,15 @@ function Play({ cast, storage, onLineup, onHome }: { cast: Character[]; storage:
     settings.current = { windOn, gravity }
   }, [windOn, gravity])
   const focus = useRef<Rider | null>(null)
+  const [position, setPosition] = useState(0)
+  const seek = (index: number) => {
+    const r = townRef.current?.riders[index]
+    if (!r) return
+    focus.current = r
+    setPosition(index)
+  }
   const [edges, setEdges] = useState<{ side: 'left' | 'right'; items: number[]; more: number }[]>([])
-  const [board, setBoard] = useState<{ n: string; best: number; rank: number }[]>([])
+  const [board, setBoard] = useState<{ label: ReturnType<typeof numberLabel>; best: number; rank: number }[]>([])
 
   useEffect(() => {
     const el = canvas.current
@@ -292,6 +303,7 @@ function Play({ cast, storage, onLineup, onHome }: { cast: Character[]; storage:
       const r = town.riderAt(p.x, p.y)
       if (r) {
         focus.current = r
+        setPosition(r.index)
         town.startGrab(r, p.x, p.y)
         holder = e.pointerId
         el.setPointerCapture?.(e.pointerId)
@@ -317,6 +329,7 @@ function Play({ cast, storage, onLineup, onHome }: { cast: Character[]; storage:
     const frame = (now: number) => {
       if (!alive || !town) return
       const dt = Math.min(0.1, Math.max(0, (now - last) / 1000))
+      if (focus.current) town.lookAt(focus.current.cur.x)
       acc += dt
       last = now
       while (acc >= STEP) {
@@ -330,8 +343,9 @@ function Play({ cast, storage, onLineup, onHome }: { cast: Character[]; storage:
       }
       const k = acc / STEP
       const pose = (r: Rider) => ({ x: r.prev.x + (r.cur.x - r.prev.x) * k, y: r.prev.y + (r.cur.y - r.prev.y) * k, a: r.prev.a + (r.cur.a - r.prev.a) * k })
-      const poses = town.riders.map(pose)
-      const outlines = town.riders.map((r, i) => riderBounds(r, poses[i]))
+      const nearby = town.active
+      const poses = nearby.map(pose)
+      const outlines = nearby.map((r, i) => riderBounds(r, poses[i]))
 
       // Frame the pack or the last character selected.
       const w = el.clientWidth
@@ -348,8 +362,14 @@ function Play({ cast, storage, onLineup, onHome }: { cast: Character[]; storage:
       // Keep the road clear under the controls. Hold the view steady
       // while a finger is in contact, then follow the released character.
       const street = Math.min(h * 0.27, Math.max(82, Math.min(148, Math.min(w, h) * 0.16)))
-      const fi = focus.current ? town.riders.indexOf(focus.current) : -1
-      if (!cam || holder === -1) cam = follow(cam, framing(outlines, fi, w, h - street), dt)
+      const fi = focus.current ? nearby.indexOf(focus.current) : -1
+      if (!cam || holder === -1) {
+        const target = framing(outlines, fi, w, h - street)
+        if (h < 500) target.top *= town.long ? 1.27 : 1.12
+        // A scrub across thousands of riders should land immediately.
+        if (town.long && cam && Math.abs(cam.x - target.x) > 65) cam = null
+        cam = follow(cam, target, dt)
+      }
       const scale = Math.min(w / cam.w, (h - street) / cam.top)
       const ox = w / 2 - cam.x * scale
       const oy = h - street
@@ -369,9 +389,9 @@ function Play({ cast, storage, onLineup, onHome }: { cast: Character[]; storage:
       for (let i = 0; i < outlines.length; i++) {
         const b = outlines[i]
         if (b.right < x0 || b.left > x1) continue
-        shadow(g, town, b, feet[i] * Math.max(0.12, Math.cos(poses[i].a)))
+        shadow(g, town, b, feet[nearby[i].index] * Math.max(0.12, Math.cos(poses[i].a)))
       }
-      town.riders.forEach((r, i) => {
+      nearby.forEach((r, i) => {
         const p = poses[i]
         if (outlines[i].right < x0 - 3 || outlines[i].left > x1 + 3) return
         const s = r.geo.scale
@@ -390,45 +410,75 @@ function Play({ cast, storage, onLineup, onHome }: { cast: Character[]; storage:
       g.strokeStyle = 'rgba(255,255,255,.89)'
       g.fillStyle = '#10233c'
       const labels: { x: number; y: number; w: number; h: number }[] = []
-      town.riders.forEach((r, i) => {
+      nearby.forEach((r, i) => {
         const s = r.geo.scale
         const { hi: top, left: lo, right: hi } = outlines[i]
         const sx = ox + ((lo + hi) / 2) * scale
         if (sx < -80 || sx > w + 80) return
         // About a block and a half tall, as in the show (so a giant shrunk to fit gets a smaller one).
         const size = Math.max(15, Math.min(44, 1.5 * s * scale))
-        const bob = Math.sin(now / 420 + i * 1.7) * size * 0.06
+        const bob = Math.sin(now / 420 + r.index * 1.7) * size * 0.06
         const hat = r.c.look.hat
         const lift = hat === 'none' ? 0 : (hat === 'party' ? 1.5 : 0.84) * featureUnit(r.c.shape) * s * scale
         let sy = oy - top * scale - size * 0.4 - lift + bob
-        const label = fmt(r.c.n)
-        g.font = `900 ${Math.round(size)}px Nunito, system-ui, sans-serif`
-        const width = Math.min(g.measureText(label).width, w * 0.32, Math.max(74, (hi - lo) * scale * 1.36))
+        const { value, power } = numberLabel(r.c.n)
+        const sub = power ? Math.max(12, Math.round(size * 0.68)) : 0
+        const mainFont = `900 ${Math.round(size)}px Nunito, system-ui, sans-serif`
+        const subFont = `900 ${sub}px Nunito, system-ui, sans-serif`
+        g.font = mainFont
+        const valueWidth = g.measureText(value).width
+        if (sub) g.font = subFont
+        const width = Math.min(Math.max(valueWidth, sub ? g.measureText(power).width : 0),
+          w * 0.38, Math.max(64, (hi - lo) * scale * (power ? 0.94 : 1.36)))
+        const height = size + (sub ? sub + 2 : 0)
         for (const a of labels) {
-          if (Math.abs(a.x - sx) < (a.w + width) / 2 + 2 && sy > a.y - a.h && sy - size < a.y) sy = a.y - a.h
+          if (Math.abs(a.x - sx) < (a.w + width) / 2 + 2 && sy > a.y - a.h && sy - height < a.y) sy = a.y - a.h
         }
-        labels.push({ x: sx, y: sy, w: width, h: size })
-        g.lineWidth = Math.max(2.2, size * 0.15)
-        g.strokeText(label, sx, sy, width)
-        g.fillText(label, sx, sy, width)
+        labels.push({ x: sx, y: sy, w: width, h: height })
+        g.lineWidth = Math.max(2.6, size * 0.15)
+        if (sub) {
+          g.fillStyle = '#075797'
+          g.strokeText(power, sx, sy, width)
+          g.fillText(power, sx, sy, width)
+          sy -= sub + 2
+        }
+        g.font = mainFont
+        g.fillStyle = '#10233c'
+        g.strokeText(value, sx, sy, width)
+        g.fillText(value, sx, sy, width)
       })
       blowing(breeze)
       if (now - lastBoard > 180) {
         lastBoard = now
         // Use fixed touch targets outside the action. Recompute along with
         // the scoreboard instead of sorting offscreen riders at frame rate.
-        const limit = h <= 490 || w < 480 ? 1 : Math.min(4, Math.max(2, Math.floor((h - 390) / 90)))
+        const limit = town.long || h <= 490 || w < 480 ? 1 : Math.min(4, Math.max(2, Math.floor((h - 390) / 90)))
+        const riders = town.riders
+        const long = town.long
         const order = poses.map((_, i) => i).sort((i, j) => poses[i].x - poses[j].x)
         setEdges((['left', 'right'] as const).map(side => {
           const off = side === 'left' ? order.filter(i => outlines[i].right < x0).reverse() : order.filter(i => outlines[i].left > x1)
-          return { side, items: off.slice(0, limit), more: Math.max(0, off.length - limit) }
+          const items = off.slice(0, limit).map(i => nearby[i].index)
+          let count = off.length
+          if (long) {
+            let closest: Rider | undefined
+            for (const r of riders) {
+              if (r.active || (side === 'left' ? r.cur.x >= x0 : r.cur.x <= x1)) continue
+              count++
+              if (!items.length && (!closest || Math.abs(r.cur.x - x0) < Math.abs(closest.cur.x - x0))) closest = r
+            }
+            if (closest) items.push(closest.index)
+          }
+          return { side, items, more: count - items.length }
         }))
         // The top five, plus whoever the camera is following.
-        const all = town.riders.map((r) => ({ n: fmt(r.c.n), best: Math.max(0, Math.floor(r.best)), r })).sort((a, b) => b.best - a.best)
-        const top = all.slice(0, 5)
-        const f = all.find((x) => x.r === focus.current)
-        if (f && !top.includes(f)) top.push(f)
-        setBoard(top.map(x => ({ n: x.n, best: x.best, rank: all.indexOf(x) + 1 })))
+        const all = [...town.riders].sort((a, b) => Math.floor(b.best) - Math.floor(a.best))
+        const top = all.slice(0, town.long ? 1 : 5)
+        const f = focus.current
+        if (!town.long && f && !top.includes(f)) top.push(f)
+        const scores = top.map(r => ({ label: numberLabel(r.c.n), best: Math.floor(r.best), rank: all.indexOf(r) + 1 }))
+        const wide = scores.some(b => b.label.value.length > 8)
+        setBoard(wide ? scores.slice(0, Math.max(1, Math.floor((w - 160) / 190))) : scores)
       }
       raf = requestAnimationFrame(frame)
     }
@@ -436,6 +486,7 @@ function Play({ cast, storage, onLineup, onHome }: { cast: Character[]; storage:
     void initPhysics().then(() => {
       if (!alive) return
       town = new Town(cast)
+      if (town.long) focus.current = town.riders[0]
       // Designer legs are decorative and can extend beyond the collider.
       // Reserve room for the longest pair so the ledge stays level as we pan.
       feet = town.riders.map(({ c, geo }) => {
@@ -482,17 +533,19 @@ function Play({ cast, storage, onLineup, onHome }: { cast: Character[]; storage:
     whoosh(0.6)
   }
   return (
-    <main className="wy wy-town">
+    <main className="wy wy-town" data-long={cast.length > 200}>
       <canvas ref={canvas} className="wy-stage" aria-label="Windy town" />
       <div className="wy-nav">
         <button type="button" onClick={onHome} className="wy-icon" aria-label="Home"><Icon name="back" /></button>
         <button type="button" onClick={onLineup} className="wy-icon" aria-label="Change the lineup"><Icon name="people" /></button>
       </div>
+      {cast.length > 200 && <SequenceBar index={position} length={cast.length} onSeek={seek}
+        caption={numberLabel(cast[position].n).full} />}
       {board.length > 0 && <div className="wy-board" aria-label="Distance in blocks">
         {board.map((b, i) => (
-          <div key={`${b.n}-${i}`} title={b.n}>
+          <div key={`${b.label.value}-${i}`} title={b.label.full}>
             {i === 0 ? <Icon name="crown" /> : i === 5 && <span>{b.rank}.</span>}
-            <b>{b.n}</b>
+            <b>{b.label.value}{b.label.power && <em>{b.label.power}</em>}</b>
             <small>{b.best} {b.best === 1 ? 'block' : 'blocks'}</small>
           </div>
         ))}
@@ -500,12 +553,14 @@ function Play({ cast, storage, onLineup, onHome }: { cast: Character[]; storage:
       {edges.map(({ side, items, more }) => items.length > 0 && (
         <div className={`wy-edge wy-${side}`} key={side}>
           {items.map(i => {
-            const n = fmt(cast[i].n)
+            const { value: n, power } = numberLabel(cast[i].n)
             return (
               <button key={i} type="button" aria-label={`Follow ${n} to the ${side}`}
-                onClick={() => { focus.current = townRef.current?.riders[i] ?? null }}>
+                onClick={() => seek(i)}>
                 <Icon name="back" />
-                <b>{n}</b>
+                <div className="wy-neighbor" data-digits={n.length > 10 ? 'many' : undefined}>
+                  <b>{n}</b>{power && <em>{power}</em>}
+                </div>
                 {items.length === 1 && more > 0 && <small>+{more}</small>}
               </button>
             )

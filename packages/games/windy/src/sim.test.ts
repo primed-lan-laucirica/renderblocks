@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { mass, standard } from './characters'
 import { cubeProfile, project } from './projection'
-import { initPhysics, Town } from './sim'
+import { initPhysics, riderBounds, Town } from './sim'
 
 beforeAll(async () => {
   await initPhysics()
@@ -16,6 +16,40 @@ const maxSpin = (t: Town) => Math.max(...t.riders.map((r) => Math.abs(r.rb.angve
 const maxTwist = (t: Town) => Math.max(...t.riders.map((r) => Math.abs((r.rb as unknown as { userTorque(): number }).userTorque())))
 
 describe('the town physics', () => {
+  it('keeps a single ordered trillion-cube lineup through far seeks, gusts and return trips', () => {
+    const town = new Town(Array.from({ length: 10_000 }, (_, i) => standard(BigInt(i + 1) ** 3n)))
+    try {
+      town.setWind(false)
+      town.setGravity(11)
+      expect(town.riders).toHaveLength(10_000)
+      expect(town.riders.every((r, i) => r.index === i && r.c.n === BigInt(i + 1) ** 3n)).toBe(true)
+      for (const index of [0, 1, 2, 3, 199, 200, 5000, 9999]) {
+        const r = town.riders[index]
+        town.lookAt(r.cur.x)
+        run(town, 0.5)
+        expect(town.active.length).toBeLessThan(200)
+        expect(r.rb.isEnabled()).toBe(true)
+        expect(riderBounds(r, r.cur).lo).toBeCloseTo(6, 1)
+        expect(town.built.has(0)).toBe(true)
+      }
+      town.setWind(true)
+      town.gust()
+      run(town, 1)
+      const last = town.riders[9999]
+      expect(last.best).toBeGreaterThan(1)
+      const at = last.cur.x
+      town.lookAt(town.riders[0].cur.x)
+      run(town, 0.5)
+      expect(last.cur.x).toBe(at)
+      town.lookAt(at)
+      run(town, 0.1)
+      expect(last.rb.isEnabled()).toBe(true)
+      expect(last.best).toBeGreaterThanOrEqual(at - last.start)
+    } finally {
+      town.dispose()
+    }
+  })
+
   it('grabs the front, top and side of a cube and gives it the mass of all its blocks', () => {
     const t = new Town([8n, 27n, 64n, 1_000_000n].map(standard))
     t.setWind(false)

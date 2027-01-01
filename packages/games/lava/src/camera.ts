@@ -100,15 +100,29 @@ export class Camera {
 
   /** Blend of the two blocks either side of the screen centre, in log space (spec 7). */
   private autoZoom(sim: Sim, cfg: LavaConfig): number {
-    const alive = sim.alive().sort((a, b) => a.cur.x - b.cur.x)
-    if (alive.length === 0) return this.zoom
-    const right = alive.findIndex((b) => b.cur.x > this.x)
-    if (right === -1) return this.blockZoom(alive[alive.length - 1], cfg)
-    if (right === 0) return this.blockZoom(alive[0], cfg)
-    const A = alive[right - 1]
-    const B = alive[right]
+    let A: Block | undefined
+    let B: Block | undefined
+    for (const b of sim.blocks) {
+      if (b.outAt !== null) continue
+      if (b.cur.x <= this.x) {
+        if (!A || b.cur.x > A.cur.x) A = b
+      } else if (!B || b.cur.x < B.cur.x) B = b
+    }
+    if (!A) return B ? this.blockZoom(B, cfg) : this.zoom
+    if (!B) return this.blockZoom(A, cfg)
     const t = (this.x - A.cur.x) / (B.cur.x - A.cur.x)
     return Math.exp((1 - t) * Math.log(this.blockZoom(A, cfg)) + t * Math.log(this.blockZoom(B, cfg)))
+  }
+
+  /** The sequence control selects a camera target, never a new battle. */
+  seek(b: Block, cfg: LavaConfig) {
+    this.mode = 'auto'
+    this.homeX = null
+    this.returning = false
+    this.vx = 0
+    this.x = b.cur.x
+    this.y = 0
+    this.zoom = this.blockZoom(b, cfg)
   }
 
   /** Hold still under a grab so the block stays under the finger. */

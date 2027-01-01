@@ -42,6 +42,7 @@
 .wy-line button { background: #d5edff; border-radius: 12px; height: clamp(36px,5vmin,48px); padding: 0 .6em; box-shadow: none; font-size: clamp(16px,2.3vmin,24px) }
 .wy-line .wy-clear { color: #bb3152; background: #fff; font-size: clamp(14px,2vmin,18px) }
 .wy-line button[data-mine=true] { background:#ffe29a }
+.wy-list[data-long=true] button { flex: 0 0 12em; white-space: nowrap; font-variant-numeric: tabular-nums }
 .wy-list svg { width: .77em; height: .77em; opacity: .66 }
 .wy-scroll { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: thin; padding: 0 2px 4vh }
 .wy-pick { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--gap) }
@@ -77,6 +78,8 @@
 .wy-number { display: flex; align-items: center; justify-content: center; gap: .23em; height: 19%; width: 100%; --label-size: min(21cqw,2.85vh + 6px); letter-spacing: -.035em }
 .wy-number b { font-weight: 1000; min-width: 0; overflow: hidden; text-overflow: ellipsis }
 .wy-number small { flex: none; color: #086ba8; font-size: .68em; letter-spacing: -.015em }
+.wy-number[data-stacked=true] { flex-direction: column; gap: 1px; line-height: 1.05; height: 32% }
+.wy-number[data-stacked=true] small { font-size: clamp(11px,.86em,17px) }
 .wy-grid[data-wide=true] { grid-template-columns: repeat(auto-fill,minmax(136px,1fr)) }
 .wy-badge { position: absolute; top: 4px; right: 4px; min-width: 1.55em; line-height: 1.55; padding: 0 .2em; border-radius: 1em; background: #0579c7; color: white; font-size: clamp(12px,12cqw,18px) }
 .wy-shade { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; background: #0629498c }
@@ -191,3 +194,28 @@
   .wy-number { --label-size: 19cqw }
 }
 @media(max-width: 370px) { .wy-head .wy-any svg { display: none } }
+.wy-town[data-long=true] .wy-board { left: clamp(112px,16vmin,158px); right: auto; max-width: calc(42vw - 165px) }
+.wy-town[data-long=true] .wy-board > div:not(:first-child) { display: none }
+.wy-town[data-long=true] .wy-edge { top: auto; bottom: max(25%,86px) }
+.wy-edge button:has([data-digits=many]) { font-size: clamp(11px,1.85vw,17px) }
+@media (max-width:540px) {
+  .wy-edge button:has([data-digits=many]) small { display: none }
+  .wy-edge:has([data-digits=many]) { max-width: 47vw }
+}
+@media (max-width:820px) and (min-width:541px) {
+  .wy-town[data-long=true] .wy-board { display: none }
+}
+@media (max-width:540px) {
+  .wy-town[data-long=true] .wy-board { left:auto; right:var(--edge); max-width:calc(100% - 142px) }
+}
+.wy-chip,.wy-neighbor { display: flex; flex-direction: column; align-items: center; line-height: 1.02 }
+.wy-chip em,.wy-neighbor em,.wy-board em { display: block; font-size: max(11px,.78em); font-weight: 900; color: #075797; font-style: normal; line-height: 1.05 }
+.wy-chip:has(em) { font-size: .94em }
+.wy-board b:has(em) { line-height: 1.04 }
+.wy-board em { font-size: max(11px,.7em) }
+.wy-edge button:has(em) { min-height: 2.3em }
+.wy-town[data-long=true] .wy-board > div { font-size: clamp(13px,1.8vmin,20px) }
+@media (max-width:540px) {
+  .wy-town[data-long=true] .wy-board small { display: none }
+  .wy-town[data-long=true] .wy-board { padding: 4px }
+}

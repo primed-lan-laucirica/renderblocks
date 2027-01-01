@@ -5,7 +5,7 @@
  * design — a tall tower catches the wind, a wide square holds its ground —
  * and heavier the bigger its number.
  */
-import { cubeShape, draggable, shapesFor, slots, startSlots, type Shape } from '@renderblocks/designer/shapes'
+import { cubeShape, cubeSide, draggable, firstShape, fmt, slots, startSlots, type Shape } from '@renderblocks/designer/shapes'
 import { DEFAULT_LOOK, fromDesign, type Design, type Look } from '@renderblocks/designer/look'
 import { cubeProfile, type Point } from './projection'
 
@@ -36,8 +36,16 @@ export function standard(n: bigint): Character {
   if (cube) shape = cube
   else if (n <= 10n) shape = v === 4 ? sh('square', 2, 2) : v === 9 ? sh('square', 3, 3) : v === 6 || v === 10 ? sh('rectangle', 2, v / 2) : sh('tower', 1, v)
   else if (n <= 20n) shape = sh('pairs', 2, Math.floor(v / 2), v % 2)
-  else shape = shapesFor(n)[0]
+  else shape = firstShape(n)
   return { key: `n-${n}`, n, shape, leftovers: startSlots(shape), look: DEFAULT_LOOK, mine: false }
+}
+
+/** Keep the numeral together with the side length, even at 10,000³. */
+export function numberLabel(n: bigint) {
+  const side = n === 1n ? 1n : cubeSide(n)
+  const value = fmt(n)
+  const power = side ? '= ' + fmt(side) + '³' : ''
+  return { value, power, full: power ? value + ' ' + power : value }
 }
 
 /** The cards shown: Numberblocks 1–20. */

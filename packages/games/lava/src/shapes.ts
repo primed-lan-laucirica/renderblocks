@@ -109,7 +109,7 @@ const DEPTH = 0.4
  */
 function cubeShape(value: number, m: number): BlockShape {
   const side = m <= 10 ? m : 10 + 3 * Math.log10(m / 10)
-  const cells = Math.min(m, 10)
+  const cells = m
   const d = side * DEPTH * Math.SQRT1_2
   const w = side + d
   const h = side + d
@@ -180,6 +180,9 @@ function coverCells(cells: Array<{ x: number; y: number }>): Array<{ x: number; 
 const shapeCache = new Map<string, BlockShape>()
 
 export function blockShape(value: number, style: ShapeStyle = 'blocks'): BlockShape {
+  // Keep frequently reused small designs. Giant lineups must be reclaimable
+  // when a battle ends or a different rule is picked.
+  if (Math.abs(value) > TRUE_SCALE_MAX) return buildShape(value, style)
   const key = `${style}:${value}`
   let shape = shapeCache.get(key)
   if (!shape) {
@@ -232,6 +235,17 @@ function arrangement(abs: number, style: ShapeStyle): Array<{ x: number; y: numb
   }
   return cells
 }
+
+// A single grid specification per style. The detailed unit colours are
+// only needed when a character is actually drawn.
+function gridCells(steps: boolean) {
+  const grid: Array<{ col: number; row: number }> = []
+  for (let col = 0; col < 10; col++) for (let row = 0; row < (steps ? col + 1 : 10); row++) grid.push({ col, row })
+  return grid
+}
+const GRID = gridCells(false)
+const STAIR_GRID = gridCells(true)
+const STAIR_RECTS = coverCells(STAIR_GRID.map(({ col, row }) => ({ x: col, y: 9 - row })))
 
 function buildShape(value: number, style: ShapeStyle): BlockShape {
   const abs = Math.abs(value)
@@ -318,31 +332,33 @@ function buildShape(value: number, style: ShapeStyle): BlockShape {
   const s = bigSide(abs)
   const lead = Math.floor(abs / 10 ** Math.floor(Math.log10(abs)))
   const steps = style === 'steps'
-  const grid: Array<{ col: number; row: number }> = []
-  for (let col = 0; col < 10; col++) for (let row = 0; row < (steps ? col + 1 : 10); row++) grid.push({ col, row })
+  const grid = steps ? STAIR_GRID : GRID
   const c = s / Math.sqrt(grid.length)
   const side = 10 * c
-  const cubes: Cube[] = []
-  for (const { col, row } of grid) {
-    const fill =
-      lead === 7
-        ? getNumberBlockColor(Math.min(7, Math.floor((col * 7) / 10) + 1))
-        : lead === 9
-          ? NINE_GRAY_COLORS[Math.min(8, Math.floor(((9 - row) * 3) / 10) * 3)]
-          : lead === 1
-            ? PALE_COLORS[1]
-            : getNumberBlockColor(lead)
-    cubes.push({
-      cx: (col + 0.5) * c - side / 2,
-      cy: (row + 0.5) * c - side / 2,
-      w: c,
-      h: c,
-      fill: tint(fill),
-      outline: lead === 1 ? tint(getNumberBlockColor(1)) : null,
-    })
+  const details = () => {
+    const cubes: Cube[] = []
+    for (const { col, row } of grid) {
+      const fill =
+        lead === 7
+          ? getNumberBlockColor(Math.min(7, Math.floor((col * 7) / 10) + 1))
+          : lead === 9
+            ? NINE_GRAY_COLORS[Math.min(8, Math.floor(((9 - row) * 3) / 10) * 3)]
+            : lead === 1
+              ? PALE_COLORS[1]
+              : getNumberBlockColor(lead)
+      cubes.push({
+        cx: (col + 0.5) * c - side / 2,
+        cy: (row + 0.5) * c - side / 2,
+        w: c,
+        h: c,
+        fill: tint(fill),
+        outline: lead === 1 ? tint(getNumberBlockColor(1)) : null,
+      })
+    }
+    return cubes
   }
   const rects = steps
-    ? coverCells(grid.map(({ col, row }) => ({ x: col, y: 9 - row }))).map((r) => ({
+    ? STAIR_RECTS.map((r) => ({
         cx: (r.x + r.w / 2) * c - side / 2,
         cy: (9 - (r.y + r.h - 1) + r.h / 2) * c - side / 2,
         w: r.w * c,
@@ -354,7 +370,7 @@ function buildShape(value: number, style: ShapeStyle): BlockShape {
     w: side,
     h: side,
     rects,
-    cubes,
+    get cubes() { return details() },
     cubeSize: c,
     body: tint(lead === 1 ? '#f1f5f9' : getNumberBlockColor(lead)),
     kind: 'grid',

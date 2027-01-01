@@ -1,3 +1,5 @@
+import { MAX_MEMBERS } from './sets'
+
 /** Every tunable in one place (spec 9). The parent panel edits these live. */
 export interface LavaConfig {
   gravity: number
@@ -48,7 +50,7 @@ export const DEFAULTS: LavaConfig = {
   cameraFill: 0.45,
   cameraTau: 0.25,
   lavaDrop: 1,
-  blockCap: 60,
+  blockCap: MAX_MEMBERS,
   debug: false,
 }
 
@@ -70,20 +72,24 @@ export const SLIDERS: Array<[keyof LavaConfig, string, number, number, number]> 
   ['cameraFill', 'Camera fill', 0.15, 0.8, 0.05],
   ['cameraTau', 'Camera smoothing (s)', 0.05, 1.5, 0.05],
   ['lavaDrop', 'Lava drop (× tallest block, next battle)', 0.3, 3, 0.1],
-  ['blockCap', 'Block cap (next battle)', 10, 60, 1],
+  ['blockCap', 'Maximum characters (next battle)', 10, MAX_MEMBERS, 1],
 ]
 
 const KEY = 'config'
 
 export function loadConfig(get: (key: string) => string | null): LavaConfig {
   try {
-    const saved = JSON.parse(get(KEY) ?? '{}') as Partial<LavaConfig>
-    return { ...DEFAULTS, ...saved }
+    const saved = JSON.parse(get(KEY) ?? '{}') as Partial<LavaConfig> & { completeSets?: boolean }
+    // Earlier releases saved the old default (60) on every visit. A
+    // deliberately smaller family setting still controls the offered ranges.
+    const { completeSets, blockCap, ...rest } = saved
+    const cap = !completeSets && blockCap === 60 ? MAX_MEMBERS : blockCap
+    return { ...DEFAULTS, ...rest, blockCap: cap && Number.isInteger(cap) && cap >= 10 && cap <= MAX_MEMBERS ? cap : MAX_MEMBERS }
   } catch {
     return { ...DEFAULTS }
   }
 }
 
 export function saveConfig(set: (key: string, value: string) => void, config: LavaConfig): void {
-  set(KEY, JSON.stringify(config))
+  set(KEY, JSON.stringify({ ...config, completeSets: true }))
 }

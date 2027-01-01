@@ -50,6 +50,9 @@ function paths(shape: BlockShape): Paths {
     for (const f of shape.faces) {
       const { origin: o, u, v, cells } = f
       faces.push([f.fill, polygon([o, { x: o.x + u.x, y: o.y + u.y }, { x: o.x + u.x + v.x, y: o.y + u.y + v.y }, { x: o.x + v.x, y: o.y + v.y }])])
+      // At this scale a true grid would be subpixel. Do not draw a
+      // fictitious ten-by-ten grid on a cube with a different side.
+      if (cells > 256) continue
       for (let i = 0; i <= cells; i++) {
         const t = i / cells
         faceGrid.moveTo(o.x + u.x * t, o.y + u.y * t)
@@ -88,6 +91,35 @@ const markWidths = new WeakMap<Block, { base: number; index: number; stacked: nu
  */
 function drawNotation(ctx: CanvasRenderingContext2D, b: Block, zoom: number): void {
   const n = b.notation!
+  if (b.shape.faces && n.sup === '3') {
+    // Keep both lines on the face. A separate overhead number can be
+    // hidden by the counter or by another character during a throw.
+    const { mark } = b.shape
+    const width = mark.w * zoom * 1.13
+    if (width < 17) return
+    ctx.save()
+    ctx.translate(mark.x, mark.y)
+    ctx.scale(1 / zoom, -1 / zoom)
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.lineJoin = 'round'
+    ctx.strokeStyle = '#102040'
+    const value = b.value.toLocaleString('en-US')
+    const power = '= ' + n.base + '³'
+    const px = Math.max(10, Math.min(64, width * 0.28, width * 1.8 / value.length))
+    const sub = Math.max(9, Math.min(width * 0.22, px * 0.85 + 3))
+    const drawLine = (text: string, y: number, size: number, fill: string) => {
+      ctx.font = `900 ${size}px Nunito, system-ui, sans-serif`
+      ctx.lineWidth = Math.max(2, size * 0.15)
+      ctx.fillStyle = fill
+      ctx.strokeText(text, 0, y, width)
+      ctx.fillText(text, 0, y, width)
+    }
+    drawLine(value, -sub * 0.52, px, '#fff')
+    drawLine(power, px * 0.62, sub, '#fff4b2')
+    ctx.restore()
+    return
+  }
   const index = n.sup ?? n.sub ?? ''
   const parts = index ? [n.base] : n.base.split(' ')
   let m = markWidths.get(b)
@@ -156,6 +188,11 @@ function pose(b: Block, alpha: number): Pose {
 
 function drawBlock(ctx: CanvasRenderingContext2D, b: Block, p: Pose, zoom: number, now: number): void {
   const s = b.shape
+  if (s.w * zoom < 4 && s.h * zoom < 4) {
+    ctx.fillStyle = s.body
+    ctx.fillRect(p.x - s.w / 2, p.y - s.h / 2, s.w, s.h)
+    return
+  }
   const pa = paths(s)
   ctx.save()
   ctx.translate(p.x, p.y)
@@ -197,7 +234,7 @@ function drawBlock(ctx: CanvasRenderingContext2D, b: Block, p: Pose, zoom: numbe
   }
 
   // Eyes near the top, like the Blocks game (1 has one).
-  const eye = 0.16 * Math.max(1, s.cubeSize * (s.kind === 'grid' ? 2.5 : 1))
+  const eye = s.faces ? s.mark.w * 0.082 : 0.16 * Math.max(1, s.cubeSize * (s.kind === 'grid' ? 2.5 : 1))
   if (eye * zoom >= 2 && s.kind !== 'zero') {
     const ey = s.eyeTop - eye * 1.7
     const xs = Math.abs(b.value) === 1 ? [s.eyeX] : [s.eyeX - eye * 1.25, s.eyeX + eye * 1.25]
@@ -318,7 +355,8 @@ export function draw(ctx: CanvasRenderingContext2D, sim: Sim, cam: Camera, st: D
   for (const b of sim.blocks) {
     if (b.removed || b.outAt !== null) continue
     const p = pose(b, st.alpha)
-    if (visible(p, b)) drawBlock(ctx, b, p, zoom, st.now)
+    if (!visible(p, b)) continue
+    drawBlock(ctx, b, p, zoom, st.now)
     if (st.debug) {
       ctx.save()
       ctx.translate(p.x, p.y)
@@ -368,7 +406,7 @@ function drawLabels(ctx: CanvasRenderingContext2D, sim: Sim, cam: Camera, st: Dr
 
   const items: Array<{ text: string; x: number; y: number; w: number; px: number; priority: number }> = []
   for (const b of sim.blocks) {
-    if (b.removed || b.outAt !== null) continue
+    if (b.removed || b.outAt !== null || b.shape.faces) continue
     const p = pose(b, st.alpha)
     const ext = 0.5 * (Math.abs(b.shape.w * Math.sin(p.a)) + Math.abs(b.shape.h * Math.cos(p.a)))
     const [x, y] = cam.toScreen(p.x, p.y + ext)

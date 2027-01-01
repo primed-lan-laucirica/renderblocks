@@ -11,11 +11,12 @@ export type SetId =
   | 'squares'
   | 'triangular'
   | 'cubes'
+  | `${'cubes' | 'squares'}${10 | 100 | 1000}`
   /** The common log table: 1–9, 10–90, 100–900 … — every step of each decade. */
   | 'logs'
   /** Powers of N, 2–10 ("pow3" = 1, 3, 9, 27 …) — the logarithmic sets. */
   | `pow${number}`
-  /** Multiples of N, 1–12 ("mult7" = 7, 14, 21 …) — skip counting. */
+  /** Multiples of N, including 1–12 ("mult7" = 7, 14, 21 …) — skip counting. */
   | `mult${number}`
 
 export const MULTIPLES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
@@ -32,7 +33,7 @@ export const MULTIPLE_SETS: Array<{ id: SetId; name: string; sample: string }> =
 /** N for a multiples set, else null. */
 export function multipleOf(set: SetId): number | null {
   const m = /^mult(\d+)$/.exec(set)
-  return m ? Number(m[1]) : null
+  return m && Number(m[1]) > 0 ? Number(m[1]) : null
 }
 
 export const POWER_BASES = [2, 3, 4, 5, 6, 7, 8, 9, 10]
@@ -49,8 +50,29 @@ export const POWER_SETS: Array<{ id: SetId; name: string; sample: string }> = PO
 /** N for a powers set, else null. */
 export function powerOf(set: SetId): number | null {
   const m = /^pow(\d+)$/.exec(set)
-  return m ? Number(m[1]) : null
+  return m && Number(m[1]) >= 2 ? Number(m[1]) : null
 }
+
+export const isCubeSet = (set: SetId) => set.startsWith('cubes')
+export function setLabel(set: SetId, n: number) {
+  const value = n.toLocaleString('en-US')
+  return isCubeSet(set) ? value + ' = ' + icbrt(n).toLocaleString('en-US') + '³' : value
+}
+
+export const isSquareSet = (set: SetId) => set.startsWith('squares')
+const sideStep = (set: SetId) => Number(/^(?:cubes|squares)(\d+)$/.exec(set)?.[1]) || 1
+
+/** A larger step changes the rule and gets its own name and formula. */
+export const SKIP_SETS: typeof SETS = [
+  ...([10, 100, 1000] as const).flatMap(step => (['cubes', 'squares'] as const).map(family => ({
+    id: `${family}${step}` as SetId,
+    name: (family === 'cubes' ? 'Cubes' : 'Squares') + ' of ' + ({ 10: 'tens', 100: 'hundreds', 1000: 'thousands' })[step],
+    sample: family === 'cubes' ? setLabel('cubes', step ** 3) : [1, 2, 3].map(i => i * step + '²').join(' '),
+  }))),
+  ...[100, 1000, 1_000_000, 1_000_000_000].map(n => ({
+    id: multiplesSet(n), name: 'Multiples of ' + n.toLocaleString('en-US'), sample: n.toLocaleString('en-US') + ' × 1, 2, 3',
+  })),
+]
 
 /** Set buttons carry sample numbers, because he reads numbers far better than words. */
 export const SETS: Array<{ id: SetId; name: string; sample: string }> = [
@@ -60,9 +82,11 @@ export const SETS: Array<{ id: SetId; name: string; sample: string }> = [
   { id: 'primes', name: 'Primes', sample: '2 3 5 7 11' },
   { id: 'squares', name: 'Square Club', sample: '1 4 9 16 25' },
   { id: 'triangular', name: 'Step Squad', sample: '1 3 6 10 15' },
-  { id: 'cubes', name: 'Cube Club', sample: '1 8 27 64' },
-  { id: 'logs', name: 'Common logs', sample: '1 2 … 10 20' },
+  { id: 'cubes', name: 'Cube Club', sample: '27 = 3³' },
+  { id: 'logs', name: 'Log table', sample: '1–9 × 10ⁿ' },
 ]
+
+export const ALL_SETS = [...SETS, ...MULTIPLE_SETS, ...POWER_SETS, ...SKIP_SETS]
 
 export interface NumberRange {
   from: number
@@ -74,17 +98,15 @@ export const PRESETS: NumberRange[] = [
   { from: 1, to: 25 },
   { from: 1, to: 100 },
   { from: 1, to: 1_000 },
+  { from: 1, to: 10_000 },
   { from: -3, to: 1_000_000 },
   { from: -3, to: 1_000_000_000 },
   { from: 1, to: 1_000_000_000_000 },
 ]
 
 export const LIMIT = 1_000_000_000_000
-/** Ranges with this many members or fewer spawn every one of them. */
-const SPAWN_ALL = 30
-/** Every member with |n| at or below this is "small" and kept where possible. */
-const DENSE = 25
-const PER_BAND = 10
+/** A full Cube Club to 10,000³, including all the early cubes. */
+export const MAX_MEMBERS = 10_000
 
 // ---------------------------------------------------------------- primes
 
@@ -140,11 +162,6 @@ function nextPrime(n: number): number {
   for (let x = Math.max(2, Math.ceil(n)); ; x++) if (isPrime(x)) return x
 }
 
-function prevPrime(n: number): number | null {
-  for (let x = Math.floor(n); x >= 2; x--) if (isPrime(x)) return x
-  return null
-}
-
 // ------------------------------------------------------- set arithmetic
 
 function isqrt(n: number): number {
@@ -190,6 +207,11 @@ function powIndex(base: number, v: number): number {
 
 export function isMember(set: SetId, n: number): boolean {
   if (!Number.isInteger(n)) return false
+  if (isCubeSet(set) || isSquareSet(set)) {
+    if (n < 1) return false
+    const side = isCubeSet(set) ? icbrt(n) : isqrt(n)
+    return side % sideStep(set) === 0 && side ** (isCubeSet(set) ? 3 : 2) === n
+  }
   const k = multipleOf(set)
   if (k) return n % k === 0
   const base = powerOf(set)
@@ -203,12 +225,8 @@ export function isMember(set: SetId, n: number): boolean {
       return !isOdd(n)
     case 'primes':
       return isPrime(n)
-    case 'squares':
-      return n >= 1 && isqrt(n) ** 2 === n
     case 'triangular':
       return n >= 1 && tri(triIndex(n)) === n
-    case 'cubes':
-      return n >= 1 && icbrt(n) ** 3 === n
     case 'logs':
       return n >= 1 && n % powAtMost(10, n) === 0
     default:
@@ -222,6 +240,11 @@ const isSymmetric = (set: SetId) => set === 'integers' || set === 'odds' || set 
 /** Smallest member ≥ x. */
 function firstAtOrAbove(set: SetId, x: number): number {
   x = Math.ceil(x)
+  if (isCubeSet(set) || isSquareSet(set)) {
+    const step = sideStep(set)
+    const below = (isCubeSet(set) ? icbrt : isqrt)(Math.max(x, 1) - 1)
+    return ((Math.floor(below / step) + 1) * step) ** (isCubeSet(set) ? 3 : 2)
+  }
   const k = multipleOf(set)
   if (k) return Math.ceil(x / k) * k || 0 // never -0
   const base = powerOf(set)
@@ -239,48 +262,12 @@ function firstAtOrAbove(set: SetId, x: number): number {
       return isOdd(x) ? x + 1 : x
     case 'primes':
       return nextPrime(x)
-    case 'squares':
-      return (isqrt(Math.max(x, 1) - 1) + 1) ** 2
     case 'triangular':
       return tri(triIndex(Math.max(x, 1) - 1) + 1)
-    case 'cubes':
-      return (icbrt(Math.max(x, 1) - 1) + 1) ** 3
     case 'logs': {
       if (x <= 1) return 1
       const p = powAtMost(10, x)
       return Math.ceil(x / p) * p // 10p when x is past 9p
-    }
-    default:
-      return x
-  }
-}
-
-/** Largest member ≤ x, or null if there is none. */
-function lastAtOrBelow(set: SetId, x: number): number | null {
-  x = Math.floor(x)
-  const k = multipleOf(set)
-  if (k) return Math.floor(x / k) * k || 0
-  const base = powerOf(set)
-  if (base) return x < 1 ? null : powAtMost(base, x)
-  switch (set) {
-    case 'integers':
-      return x
-    case 'odds':
-      return isOdd(x) ? x : x - 1
-    case 'evens':
-      return isOdd(x) ? x - 1 : x
-    case 'primes':
-      return prevPrime(x)
-    case 'squares':
-      return x < 1 ? null : isqrt(x) ** 2
-    case 'triangular':
-      return x < 1 ? null : tri(triIndex(x))
-    case 'cubes':
-      return x < 1 ? null : icbrt(x) ** 3
-    case 'logs': {
-      if (x < 1) return null
-      const p = powAtMost(10, x)
-      return Math.floor(x / p) * p
     }
     default:
       return x
@@ -298,30 +285,25 @@ export interface Notation {
  * The notation a set's block wears (the educational point of those sets):
  * Square Club 49 → 7², Step Squad 10 → T₄, Powers of 10 1000 → 10³,
  * Powers of 3 81 → 3⁴, Common logs 300 → 10²·⁴⁸. Other sets, and non-members, have none.
- *
- * Times tables show the multiplication itself. Big ranges skip most of the
- * table (700, then 1,001), so without "7 × 143" the numbers read as
- * arbitrary, or as if 1,001 came right after 700.
  */
 export function notation(set: SetId, n: number): Notation | null {
   if (!isMember(set, n)) return null
+  if (isCubeSet(set)) return { base: icbrt(n).toLocaleString('en-US'), sup: '3' }
+  if (isSquareSet(set)) return { base: isqrt(n).toLocaleString('en-US'), sup: '2' }
   const k = multipleOf(set)
   if (k) return { base: `${k} × ${(n / k || 0).toLocaleString('en-US')}` }
   const base = powerOf(set)
   if (base) return { base: String(base), sup: String(powIndex(base, n)) }
   switch (set) {
-    case 'squares':
-      return { base: isqrt(n).toLocaleString('en-US'), sup: '2' }
     case 'triangular':
       return { base: 'T', sub: triIndex(n).toLocaleString('en-US') }
-    case 'cubes':
-      return { base: icbrt(n).toLocaleString('en-US'), sup: '3' }
     case 'logs': {
-      // A logarithm is the exponent: 300 = 10^2.48. The whole part counts the
+      // A logarithm is the exponent: 300 ≈ 10^2.48. The whole part counts the
       // decade and the decimal repeats in each one (2 → .30, 20 → 1.30), the
       // pattern a log table shows. Exact powers stay whole (10³, never 10^2.99…).
       const k = powIndex(10, powAtMost(10, n))
-      return { base: '10', sup: powAtMost(10, n) === n ? String(k) : (k + Math.log10(n / 10 ** k)).toFixed(2) }
+      return powAtMost(10, n) === n ? { base: '10', sup: String(k) }
+        : { base: '≈10', sup: (k + Math.log10(n / 10 ** k)).toFixed(2) }
     }
     default:
       return null
@@ -330,183 +312,69 @@ export function notation(set: SetId, n: number): Notation | null {
 
 /** Every member in [lo, hi], or null once there are more than `max`. */
 export function enumerate(set: SetId, lo: number, hi: number, max: number): number[] | null {
-  if (set === 'integers' && hi - lo + 1 > max) return null
-  const out: number[] = []
-  for (let v = firstAtOrAbove(set, lo); v <= hi; v = firstAtOrAbove(set, v + 1)) {
-    out.push(v)
-    if (out.length > max) return null
+  if (hi < lo) return []
+  const selection = selectionFor(set, { from: lo, to: hi }, max)
+  return selection.limited ? null : selection.values
+}
+
+/** An entire range is either playable or too large. Never fill the gaps
+ * with milestones, even when a game's capacity is smaller than a preset. */
+export function selectionFor(set: SetId, requested: NumberRange, cap = MAX_MEMBERS) {
+  const from = Math.max(-LIMIT, Math.ceil(Math.min(requested.from, requested.to)))
+  const to = Math.min(LIMIT, Math.floor(Math.max(requested.from, requested.to)))
+  if (!Number.isSafeInteger(cap) || cap < 1 || cap > MAX_MEMBERS) throw new RangeError('Invalid set capacity')
+  if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to)) throw new RangeError('Invalid set bounds')
+  const values: number[] = []
+  if (from > to) return { range: { from, to }, values, limited: false }
+  for (let v = firstAtOrAbove(set, from); v <= to; v = firstAtOrAbove(set, v + 1)) {
+    if (values.length === cap) return { range: { from, to: values[cap - 1] }, values, limited: true }
+    values.push(v)
   }
-  return out
+  return { range: { from, to }, values, limited: false }
 }
 
-// ------------------------------------------------------------ spawning
+/** Gameplay accepts only the complete range the picker has shown. */
+export function spawnNumbers(set: SetId, range: NumberRange, cap = MAX_MEMBERS): number[] {
+  const selection = selectionFor(set, range, cap)
+  if (selection.limited) throw new RangeError('Choose a smaller range before starting')
+  return selection.values
+}
 
-/**
- * Up to PER_BAND members of |n| ∈ [a, b] inside band [10^k, 10^(k+1)),
- * ascending, plus the band's anchor — the one block it keeps no matter what.
- */
-function bandPicks(set: SetId, a: number, b: number, k: number): { anchor: number; picks: number[] } | null {
-  const base = 10 ** k
-  const picks: number[] = []
-  let anchor: number | null = null
+export function keepsSequence(set: SetId, range: NumberRange, cap = MAX_MEMBERS): boolean {
+  const { limited, values } = selectionFor(set, range, cap)
+  return !limited && values.length > 0
+}
 
-  if (isSymmetric(set)) {
-    // Round values: 1000, 2000 ... 9000, or the next member up (odds 1001,
-    // multiples of 7 1001, 2002 ...), then the band's top.
-    for (let d = 1; d <= 9; d++) {
-      const v = firstAtOrAbove(set, d * base)
-      if (v >= a && v <= b) {
-        picks.push(v)
-        anchor ??= v
-      }
-    }
-    const top = lastAtOrBelow(set, b)
-    if (top !== null && top >= a) picks.push(top)
-    // A band the range cuts short (e.g. up to 1,500) has few round values —
-    // fill it evenly instead.
-    if (b < 10 * base - 1) {
-      for (let i = 0; i < PER_BAND; i++) {
-        const v = firstAtOrAbove(set, a + Math.round((i * (b - a)) / (PER_BAND - 1)))
-        if (v <= b) picks.push(v)
-      }
-    }
-  } else if (set === 'logs') {
-    // The band's whole row of the table: 1000, 2000 … 9000.
-    for (let d = 1; d <= 9; d++) if (d * base >= a && d * base <= b) picks.push(d * base)
-    anchor = picks[0] ?? null
-  } else if (set === 'primes') {
-    for (let i = 0; i < PER_BAND; i++) {
-      const v = nextPrime(a + ((b - a) * i) / (PER_BAND - 1))
-      if (v <= b) picks.push(v)
-    }
-    const top = prevPrime(b)
-    if (top !== null && top >= a) picks.push(top)
-  } else {
-    // Squares, cubes, triangular numbers and powers: evenly spaced by index.
-    const base = powerOf(set)
-    const index = base
-      ? (v: number) => powIndex(base, v)
-      : set === 'squares'
-        ? isqrt
-        : set === 'cubes'
-          ? icbrt
-          : triIndex
-    const value = base
-      ? (m: number) => base ** m
-      : set === 'squares'
-        ? (m: number) => m * m
-        : set === 'cubes'
-          ? (m: number) => m ** 3
-          : tri
-    const lo = firstAtOrAbove(set, a)
-    const hi = lastAtOrBelow(set, b)
-    if (hi === null || lo > hi) return null
-    const mA = index(lo)
-    const mB = index(hi)
-    for (let i = 0; i < PER_BAND; i++) picks.push(value(mA + Math.round(((mB - mA) * i) / (PER_BAND - 1))))
+export const sameRange = (a: NumberRange, b: NumberRange) => a.from === b.from && a.to === b.to
+
+/** Stop at a real term when necessary. Keep a sparse rule's full reach, e.g.
+ * all thirteen powers of ten and all ten thousand cubes through a trillion. */
+export function rangesFor(set: SetId, cap = MAX_MEMBERS, positiveOnly = false): NumberRange[] {
+  const ranges: NumberRange[] = []
+  const add = (from: number, to: number) => {
+    const { range, values, limited } = selectionFor(set, { from, to }, cap)
+    if (values.length && !ranges.some(r => sameRange(r, range))) ranges.push(range)
+    return limited
   }
-
-  const unique = [...new Set(picks)].sort((x, y) => x - y)
-  if (unique.length === 0) return null
-  const kept = spreadOrder(unique).slice(0, PER_BAND).sort((x, y) => x - y)
-  return { anchor: anchor ?? kept[0], picks: kept }
-}
-
-/**
- * The order to take items in so any prefix is spread evenly: first, then
- * repeated midpoints, and the last item last (it sits right beside the next
- * band's anchor, so it is the least informative).
- */
-function spreadOrder<T>(list: T[]): T[] {
-  if (list.length <= 2) return list
-  const out = [list[0]]
-  const queue: Array<[number, number]> = [[0, list.length - 1]]
-  while (queue.length) {
-    const [a, b] = queue.shift()!
-    if (b - a < 2) continue
-    const m = (a + b) >> 1
-    out.push(list[m])
-    queue.push([a, m], [m, b])
-  }
-  out.push(list[list.length - 1])
-  return out
-}
-
-/**
- * Sets whose meaning is the progression itself: skip steps and the 7 times
- * table is just numbers with a factor of 7, and the log table loses its
- * repeating decades. (Squares, cubes and the rest are fine to sample.)
- */
-export const isProgression = (set: SetId) => multipleOf(set) !== null || set === 'logs'
-
-/** Every member of the range gets a block — nothing is skipped. */
-export function keepsSequence(set: SetId, range: NumberRange, cap = 60): boolean {
-  const all = enumerate(set, Math.min(range.from, range.to), Math.max(range.from, range.to), cap)
-  return all !== null && all.length > 0 && spawnNumbers(set, range, cap).length === all.length
-}
-
-/**
- * The range a progression starts on when chosen: the whole table for a times
- * table (7 × 1 … 7 × 12), and the largest preset that keeps every decade of
- * the log table. A bigger range can still be picked after.
- */
-export function defaultRange(set: SetId, cap = 60): NumberRange | null {
   const k = multipleOf(set)
-  if (k) return { from: 1, to: 12 * k }
-  if (set === 'logs') return [...PRESETS].reverse().find((p) => keepsSequence(set, p, cap)) ?? null
-  return null
+  const ends = PRESETS.map(p => p.to)
+  if (k) ends.push(12 * k)
+  for (const to of ends.sort((a, b) => a - b)) {
+    if (add(1, to)) break
+  }
+  if (!positiveOnly && isSymmetric(set)) {
+    for (const p of PRESETS) if (p.from < 0 && add(p.from, p.to)) break
+  }
+  return ranges
 }
 
-/**
- * The numbers that get a block, ascending. Priority when over the cap:
- * the extremes, one anchor per power-of-ten band, the small numbers (nearest
- * zero first), then band fills round-robin.
- */
-export function spawnNumbers(set: SetId, range: NumberRange, cap = 60): number[] {
-  const lo = Math.max(-LIMIT, Math.min(range.from, range.to))
-  const hi = Math.min(LIMIT, Math.max(range.from, range.to))
-  const all = enumerate(set, lo, hi, SPAWN_ALL)
-  if (all) return all
-
-  const chosen = new Set<number>()
-  const add = (v: number | null) => {
-    if (v !== null && v >= lo && v <= hi && chosen.size < cap) chosen.add(v)
+/** A table opens on its twelve facts. Named large steps and powers open
+ * on their complete run. Switching ordinary families keeps a suitable bound. */
+export function defaultRange(set: SetId, cap = MAX_MEMBERS): NumberRange | null {
+  const k = multipleOf(set)
+  if (k && k <= 12) return { from: 1, to: Math.min(12, cap) * k }
+  if (set === 'logs' || powerOf(set) || k || sideStep(set) > 1) {
+    return selectionFor(set, { from: 1, to: LIMIT }, cap).range
   }
-
-  add(firstAtOrAbove(set, lo))
-  add(lastAtOrBelow(set, hi))
-
-  const bands: number[][] = []
-  const anchors: number[] = []
-  for (let k = 1; k <= 12; k++) {
-    for (const sign of isSymmetric(set) ? [1, -1] : [1]) {
-      const aAbs = Math.max(10 ** k, DENSE + 1)
-      const bAbs = 10 ** (k + 1) - 1
-      const a = sign > 0 ? Math.max(aAbs, lo) : Math.max(aAbs, -hi)
-      const b = sign > 0 ? Math.min(bAbs, hi) : Math.min(bAbs, -lo)
-      if (a > b) continue
-      const band = bandPicks(set, a, b, k)
-      if (!band) continue
-      anchors.push(sign * band.anchor)
-      bands.push(spreadOrder(band.picks).map((v) => sign * v))
-    }
-  }
-  anchors.forEach(add)
-
-  const dense = enumerate(set, Math.max(lo, -DENSE), Math.min(hi, DENSE), 1000) ?? []
-  dense.sort((x, y) => Math.abs(x) - Math.abs(y) || x - y).forEach(add)
-
-  const next = bands.map(() => 0)
-  for (let progress = true; progress && chosen.size < cap; ) {
-    progress = false
-    bands.forEach((order, i) => {
-      while (next[i] < order.length && chosen.has(order[next[i]])) next[i]++
-      if (next[i] < order.length && chosen.size < cap) {
-        add(order[next[i]++])
-        progress = true
-      }
-    })
-  }
-
-  return [...chosen].sort((x, y) => x - y)
+  return null
 }

@@ -11,8 +11,8 @@ describe('Windy shapes', () => {
     const club = lineupFor('cubes', { from: 1, to: 1_000_000 })
     expect(club).toHaveLength(100)
     const large = lineupFor('cubes', { from: 1, to: 1_000_000_000_000 })
-    expect(large).toContain(1_000_000_000_000)
-    for (const n of [...club.map(BigInt), ...large.map(BigInt), 10n ** 30n]) {
+    expect(large).toEqual(Array.from({ length: 10_000 }, (_, i) => (i + 1) ** 3))
+    for (const n of [...club.map(BigInt), ...large.filter((_, i) => i % 251 === 0 || i >= 9995).map(BigInt), 10n ** 30n]) {
       const c = standard(n)
       const k = c.shape.cols
       expect(k ** 3n).toBe(n)

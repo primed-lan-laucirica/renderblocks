@@ -73,23 +73,44 @@ describe('the wind', () => {
   })
 })
 
-import { ALL_SETS, lineupFor, RANGES, SAMPLE } from './sets'
+import { numberLabel } from './characters'
+import { ALL_SETS, lineupFor, lineupRanges, rangeForSet } from './sets'
 
 describe('LavaBlocks sets as lineups', () => {
   it('offers every set, with positive ranges', () => {
-    expect(ALL_SETS.length).toBe(29) // 8 families, 12 times tables, 9 powers
-    for (const r of RANGES) expect(r.from).toBeGreaterThanOrEqual(1)
+    expect(ALL_SETS).toHaveLength(39)
+    for (const { id } of ALL_SETS) {
+      const options = lineupRanges(id)
+      expect(options).toContainEqual(rangeForSet(id, { from: 1, to: 1e12 }))
+      for (const r of options) {
+        expect(r.from).toBeGreaterThanOrEqual(1)
+        expect(lineupFor(id, r).length).toBeGreaterThan(0)
+      }
+    }
   })
   it('adds every member of a small set', () => {
     expect(lineupFor('mult7', { from: 1, to: 84 })).toEqual([7, 14, 21, 28, 35, 42, 49, 56, 63, 70, 77, 84])
     expect(lineupFor('squares', { from: 1, to: 100 })).toEqual([1, 4, 9, 16, 25, 36, 49, 64, 81, 100])
     expect(lineupFor('integers', { from: 1, to: 100 })).toHaveLength(100)
   })
-  it('spreads a sample across a huge one, small numbers kept', () => {
-    const big = lineupFor('integers', { from: 1, to: 1_000_000 })
-    expect(big.length).toBeLessThanOrEqual(SAMPLE)
-    expect(big).toContain(1)
-    expect(big[big.length - 1]).toBe(1_000_000)
+  it('keeps every cube, adjusts dense sets and makes skip counting explicit', () => {
+    const trillion = { from: 1, to: 1e12 }
+    expect(lineupRanges('cubes')).toContainEqual(trillion)
+    expect(lineupFor('cubes', trillion)).toEqual(Array.from({ length: 10000 }, (_, i) => (i + 1) ** 3))
+    expect(lineupFor('cubes100', trillion)).toEqual(Array.from({ length: 100 }, (_, i) => (100 * (i + 1)) ** 3))
+    expect(lineupRanges('integers').at(-1)).toEqual({ from: 1, to: 10000 })
+    expect(lineupRanges('primes').at(-1)).toEqual({ from: 1, to: 104729 })
+    expect(lineupRanges('squares').at(-1)).toEqual({ from: 1, to: 100000000 })
+    expect(lineupFor('pow10', trillion)).toEqual(Array.from({ length: 13 }, (_, i) => 10 ** i))
+    expect(() => lineupFor('integers', trillion)).toThrow(RangeError)
+  })
+  it('keeps the exact value and cube equation on the same label', () => {
+    expect(numberLabel(1n).full).toBe('1 = 1³')
+    expect(numberLabel(27n).full).toBe('27 = 3³')
+    expect(numberLabel(64n).full).toBe('64 = 4³')
+    expect(numberLabel(1_000_000_000_000n).full).toBe('1,000,000,000,000 = 10,000³')
+    expect(numberLabel(10n ** 30n).full).toBe('1,000,000,000,000,000,000,000,000,000,000 = 10,000,000,000³')
+    expect(numberLabel(100n).full).toBe('100')
   })
   it('skips zero and negatives', () => {
     expect(lineupFor('evens', { from: -3, to: 10 })).toEqual([2, 4, 6, 8, 10])

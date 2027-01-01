@@ -5,7 +5,8 @@ import { Camera } from './camera'
 import type { LavaConfig } from './config'
 import type { Level } from './levels'
 import { draw } from './render'
-import { notation, type SetId } from './sets'
+import { isCubeSet, isSquareSet, notation, setLabel, type SetId } from './sets'
+import { SequenceBar } from './SequenceBar'
 import type { ShapeStyle } from './shapes'
 import { fallSeconds } from './screams'
 import { initPhysics, Sim, STEP, type Block } from './sim'
@@ -36,6 +37,9 @@ export function Battle({ values, set, config, level, onAgain, onNewBattle, onOpe
   const simRef = useRef<Sim | null>(null)
   const configRef = useRef(config)
   const [left, setLeft] = useState(values.length)
+  const [remaining, setRemaining] = useState(values)
+  const [position, setPosition] = useState(0)
+  const seek = useRef<(index: number) => void>(() => {})
   const [end, setEnd] = useState<End>(null)
   const [news, setNews] = useState<string | null>(null)
   const puzzle = level?.kind === 'puzzle'
@@ -50,6 +54,8 @@ export function Battle({ values, set, config, level, onAgain, onNewBattle, onOpe
     const canvas = canvasRef.current!
     const ctx = canvas.getContext('2d', { alpha: false })!
     const cam = new Camera()
+    let current = 0
+    const long = !level && values.length > 200
     let sim: Sim | null = null
     let raf = 0
     let disposed = false
@@ -76,6 +82,16 @@ export function Battle({ values, set, config, level, onAgain, onNewBattle, onOpe
         else wakeLock = l
       })
       .catch(() => {})
+
+    seek.current = (index) => {
+      if (!sim || sim.grabbed() || cam.mode === 'winner') return
+      const target = sim.alive()[index]
+      if (!target) return
+      sim.lookAt(target.cur.x)
+      cam.seek(target, configRef.current)
+      current = index
+      setPosition(index)
+    }
 
     // ------------------------------------------------------------ input
     const pointers = new Map<number, { x: number; y: number }>()
@@ -243,6 +259,7 @@ export function Battle({ values, set, config, level, onAgain, onNewBattle, onOpe
         }
       }
 
+      sim.lookAt(cam.x)
       // Fixed 60 Hz physics; at most 4 steps a frame so a slow frame can't snowball.
       acc += dt
       let steps = 0
@@ -262,7 +279,7 @@ export function Battle({ values, set, config, level, onAgain, onNewBattle, onOpe
       if (steps === 4) acc = 0
 
       // Falling off the edge: scream. Anything moving: keep it in view.
-      for (const b of sim.blocks) {
+      for (const b of sim.active) {
         if (b.removed) {
           inMotion.delete(b)
           continue
@@ -317,6 +334,19 @@ export function Battle({ values, set, config, level, onAgain, onNewBattle, onOpe
       if (alive.length !== shownLeft) {
         shownLeft = alive.length
         setLeft(shownLeft)
+        if (long) setRemaining(alive.map(b => b.value))
+      }
+      if (long && alive.length) {
+        // Panning and dragging still work. Keep the readout on the nearest
+        // remaining character, including after one falls in the lava.
+        let closest = 0
+        for (let i = 1; i < alive.length; i++) {
+          if (Math.abs(alive[i].cur.x - cam.x) < Math.abs(alive[closest].cur.x - cam.x)) closest = i
+        }
+        if (closest !== current) {
+          current = closest
+          setPosition(current)
+        }
       }
 
       const declareWinner = (w: Block) => {
@@ -359,7 +389,7 @@ export function Battle({ values, set, config, level, onAgain, onNewBattle, onOpe
     void initPhysics().then(() => {
       if (disposed) return
       const style: ShapeStyle =
-        set === 'squares' ? 'square' : set === 'triangular' ? 'steps' : set === 'cubes' ? 'cube' : 'blocks'
+        isSquareSet(set) ? 'square' : set === 'triangular' ? 'steps' : isCubeSet(set) ? 'cube' : 'blocks'
       sim = new Sim(values, configRef.current, { style, arena })
       for (const b of sim.blocks) b.notation = notation(set, b.value)
       simRef.current = sim
@@ -408,7 +438,7 @@ export function Battle({ values, set, config, level, onAgain, onNewBattle, onOpe
   }
 
   return (
-    <div className="relative h-dvh w-full overflow-hidden bg-slate-900 select-none">
+    <div className="lava-battle relative h-dvh w-full overflow-hidden bg-slate-900 select-none">
       <canvas ref={canvasRef} className="absolute inset-0 w-full h-full" style={{ touchAction: 'none' }} />
 
       <div
@@ -429,8 +459,12 @@ export function Battle({ values, set, config, level, onAgain, onNewBattle, onOpe
       </button>
       {!puzzle && (
         <div className="absolute top-3 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-black/40 text-white text-lg font-extrabold tabular-nums pointer-events-none">
-          {left} left
+          {left.toLocaleString('en-US')} left
         </div>
+      )}
+      {!level && !end && values.length > 200 && remaining[position] !== undefined && (
+        <SequenceBar index={position} length={remaining.length} caption={setLabel(set, remaining[position])}
+          onSeek={i => seek.current(i)} />
       )}
       {news && !end && (
         <div
@@ -452,7 +486,7 @@ export function Battle({ values, set, config, level, onAgain, onNewBattle, onOpe
           )}
           {end.winner !== null && (
             <div className="text-white font-black tabular-nums text-center leading-none drop-shadow-lg text-[clamp(2.5rem,10vw,6rem)] px-4 break-all">
-              {end.winner.toLocaleString('en-US')}
+              {setLabel(set, end.winner)}
             </div>
           )}
           <div className="flex gap-4">

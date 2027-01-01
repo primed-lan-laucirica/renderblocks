@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { DEFAULTS } from './config'
-import { defaultRange, enumerate, isMember, isPrime, keepsSequence, notation, spawnNumbers, type SetId } from './sets'
+import { ALL_SETS, defaultRange, enumerate, isMember, isPrime, keepsSequence, MAX_MEMBERS, notation, rangesFor, selectionFor, setLabel, spawnNumbers, type SetId } from './sets'
 import { fallSeconds, pickScream, type ScreamClip } from './screams'
 import { getCubeColor, getCubeOutlineColor } from '@renderblocks/blocks/cubeLayout'
 import { bigSide, blockShape } from './shapes'
@@ -97,105 +97,78 @@ describe('set membership', () => {
   })
 })
 
-describe('spawnNumbers', () => {
-  const check = (set: SetId, from: number, to: number) => {
-    const out = spawnNumbers(set, { from, to })
-    expect(out.length).toBeLessThanOrEqual(60)
-    expect(out).toEqual([...out].sort((a, b) => a - b))
-    expect(new Set(out).size).toBe(out.length)
-    for (const v of out) {
-      expect(isMember(set, v)).toBe(true)
-      expect(v).toBeGreaterThanOrEqual(Math.min(from, to))
-      expect(v).toBeLessThanOrEqual(Math.max(from, to))
-    }
-    return out
-  }
+describe('complete number sets', () => {
+  const trillion = { from: 1, to: 1_000_000_000_000 }
+  const terms = (count: number, formula: (i: number) => number) => Array.from({ length: count }, (_, i) => formula(i + 1))
 
-  it('spawns every member of small ranges', () => {
-    expect(check('integers', 1, 25)).toEqual(Array.from({ length: 25 }, (_, i) => i + 1))
-    expect(check('primes', 1, 100)).toHaveLength(25)
+  it('keeps every cube and gives deliberately larger steps their own rules', () => {
+    expect(spawnNumbers('cubes', trillion)).toEqual(terms(10000, i => i ** 3))
+    expect(spawnNumbers('cubes100', trillion)).toEqual(terms(100, i => (i * 100) ** 3))
+    expect(spawnNumbers('cubes100', { from: 1_000_001, to: 27_000_000 })).toEqual([8_000_000, 27_000_000])
+    expect(notation('cubes10', 27)).toBeNull()
+    expect(notation('cubes10', 27000)).toEqual({ base: '30', sup: '3' })
+    expect(setLabel('cubes', 27)).toBe('27 = 3³')
+    expect(setLabel('cubes100', 1e12)).toBe('1,000,000,000,000 = 10,000³')
+    expect(spawnNumbers('pow10', trillion)).toEqual(terms(13, i => 10 ** (i - 1)))
+    expect(spawnNumbers('pow2', trillion)).toEqual(terms(40, i => 2 ** (i - 1)))
+    expect(spawnNumbers('logs', trillion)).toHaveLength(109)
+    expect(notation('logs', 300)).toEqual({ base: '≈10', sup: '2.48' })
   })
 
-  it('keeps small numbers, round values and the ends for -3 to a billion', () => {
-    const out = check('integers', -3, 1_000_000_000)
-    for (let n = -3; n <= 25; n++) expect(out).toContain(n)
-    for (let k = 2; k <= 9; k++) expect(out).toContain(10 ** k)
-    expect(out).toContain(30)
-  })
-
-  it('keeps one block per power of ten even for ±10^12 (spec 14.4)', () => {
-    const out = check('integers', -1_000_000_000_000, 1_000_000_000_000)
-    expect(out).toHaveLength(60)
-    for (let k = 2; k <= 12; k++) {
-      expect(out).toContain(10 ** k)
-      expect(out).toContain(-(10 ** k))
-    }
-    expect(out).toContain(0)
-  })
-
-  it('spawns cubes and multiples', () => {
-    expect(check('cubes', 1, 1000)).toEqual([1, 8, 27, 64, 125, 216, 343, 512, 729, 1000])
-    expect(check('mult7', 1, 100)).toEqual(Array.from({ length: 14 }, (_, i) => 7 * (i + 1)))
-    expect(check('mult12', -30, 30)).toEqual([-24, -12, 0, 12, 24])
-    const big = check('mult7', -3, 1_000_000)
-    expect(big).toContain(1001) // round values move to the next multiple
-    expect(big).toContain(0)
-    for (let n = 1; n <= 12; n++) {
-      const out = check(`mult${n}`, 1, 1_000_000_000_000)
-      expect(out.length).toBeGreaterThan(10)
-      expect(out.every((v) => v % n === 0)).toBe(true)
-    }
-  })
-
-  it('starts progressions on a range that keeps them whole', () => {
+  it('offers a real smaller bound and refuses to play a partial custom range', () => {
+    const range = { from: -3, to: 1e9 }
+    expect(selectionFor('integers', range, 60)).toEqual({
+      range: { from: -3, to: 56 }, values: terms(60, i => i - 4), limited: true,
+    })
+    expect(() => spawnNumbers('integers', range, 60)).toThrow(RangeError)
+    expect(() => spawnNumbers('odds', trillion)).toThrow(RangeError)
+    expect(selectionFor('cubes', trillion, 60).range).toEqual({ from: 1, to: 60 ** 3 })
+    expect(spawnNumbers('cubes', { from: 125, to: 7 })).toEqual([8, 27, 64, 125])
+    expect(spawnNumbers('mult12', { from: -30, to: 30 })).toEqual([-24, -12, 0, 12, 24])
+    expect(spawnNumbers('pow10', { from: 5, to: 5000 })).toEqual([10, 100, 1000])
+    expect(spawnNumbers('logs', { from: 15, to: 250 })).toEqual([20, 30, 40, 50, 60, 70, 80, 90, 100, 200])
+    expect(spawnNumbers('primes', { from: 999_999_999_980, to: 1e12 })).toEqual([999_999_999_989])
+    expect(spawnNumbers('mult12', { from: 1, to: 10 })).toEqual([])
+    expect(keepsSequence('mult7', { from: 1, to: 1000 }, 60)).toBe(false)
     expect(defaultRange('mult7')).toEqual({ from: 1, to: 84 })
-    expect(defaultRange('logs')).toEqual({ from: -3, to: 1_000_000 })
-    for (const set of [...Array.from({ length: 12 }, (_, i) => `mult${i + 1}` as SetId), 'logs' as SetId]) {
-      const r = defaultRange(set)!
-      expect(keepsSequence(set, r), set).toBe(true)
-      expect(spawnNumbers(set, r).length, set).toBe(set === 'logs' ? 55 : 12)
-    }
-    expect(keepsSequence('mult7', { from: 1, to: 1000 })).toBe(false) // 142 multiples: sampled
+    expect(defaultRange('mult7', 10)).toEqual({ from: 1, to: 70 })
+    expect(defaultRange('logs')).toEqual(trillion)
     expect(defaultRange('squares')).toBeNull()
   })
 
-  it('spawns every power of 10 and of 2 in range', () => {
-    expect(check('pow10', 1, 1_000_000_000_000)).toEqual(Array.from({ length: 13 }, (_, k) => 10 ** k))
-    expect(check('pow2', 1, 1_000_000_000_000)).toEqual(Array.from({ length: 40 }, (_, k) => 2 ** k))
-    expect(check('pow2', -3, 1000)).toEqual([1, 2, 4, 8, 16, 32, 64, 128, 256, 512])
-    expect(check('pow10', 5, 5000)).toEqual([10, 100, 1000])
-    expect(check('pow3', 1, 1000)).toEqual([1, 3, 9, 27, 81, 243, 729])
-    expect(check('logs', 1, 100)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100])
-    expect(check('logs', 15, 250)).toEqual([20, 30, 40, 50, 60, 70, 80, 90, 100, 200])
-    const logs = check('logs', 1, 1_000_000_000_000)
-    expect(logs.every((v) => isMember('logs', v))).toBe(true)
-    for (let k = 0; k <= 12; k++) expect(logs).toContain(10 ** k) // every decade starts
-    expect(check('pow5', 2, 1_000_000)).toEqual([5, 25, 125, 625, 3125, 15625, 78125, 390625])
-    for (const b of [2, 3, 4, 5, 6, 7, 8, 9, 10]) {
-      const out = check(`pow${b}`, 1, 1_000_000_000_000)
-      expect(out.every((v) => isMember(`pow${b}`, v))).toBe(true)
-      expect(out[out.length - 1] * b).toBeGreaterThan(1_000_000_000_000) // reaches the top of the range
-    }
-  })
+  // Build reference lists by mathematical index, independently of the
+  // picker's inverse/root calculations. Include one term beyond capacity.
+  const primes: number[] = []
+  for (let n = 2; primes.length <= MAX_MEMBERS; n++) if (trialPrime(n)) primes.push(n)
+  function expected(id: SetId) {
+    const count = MAX_MEMBERS + 1
+    if (id === 'primes') return primes
+    if (id === 'triangular') return terms(count, i => i * (i + 1) / 2)
+    if (id === 'logs') return terms(109, i => (1 + (i - 1) % 9) * 10 ** Math.floor((i - 1) / 9))
+    if (id.startsWith('pow')) return terms(40, i => Number(id.slice(3)) ** (i - 1))
+    if (id.startsWith('squares')) return terms(count, i => (i * (Number(id.slice(7)) || 1)) ** 2)
+    if (id.startsWith('cubes')) return terms(count, i => (i * (Number(id.slice(5)) || 1)) ** 3)
+    if (id === 'odds') return terms(count + 2, i => 2 * i - 5)
+    const step = id === 'integers' ? 1 : id === 'evens' ? 2 : Number(id.slice(4))
+    return terms(count + 4, i => (i - 4) * step)
+  }
 
-  it('handles every set and preset', () => {
-    for (const set of ['integers', 'odds', 'evens', 'primes', 'squares', 'triangular', 'cubes', 'pow10', 'pow2', 'pow3', 'pow7', 'logs', 'mult7', 'mult12'] as SetId[]) {
-      for (const [from, to] of [
-        [1, 10],
-        [1, 25],
-        [1, 100],
-        [1, 1000],
-        [-3, 1_000_000],
-        [-3, 1_000_000_000],
-        [1, 1_000_000_000_000],
-      ]) {
-        const out = check(set, from, to)
-        // The one empty pairing: there are no multiples of 12 from 1 to 10.
-        if (set === 'mult12' && to === 10) expect(out).toEqual([])
-        else expect(out.length).toBeGreaterThan(0)
+  it('matches each independently generated list on every displayed range, even at low caps', () => {
+    expect(new Set(ALL_SETS.map(s => s.id)).size).toBe(ALL_SETS.length)
+    for (const { id } of ALL_SETS) {
+      const all = expected(id)
+      for (const cap of [10, 60, MAX_MEMBERS]) {
+        const ranges = rangesFor(id, cap)
+        const initial = defaultRange(id, cap)
+        if (initial) expect(ranges).toContainEqual(initial)
+        for (const r of ranges) {
+          const correct = all.filter(v => v >= r.from && v <= r.to)
+          expect(correct.length).toBeGreaterThan(0)
+          expect(correct.length).toBeLessThanOrEqual(cap)
+          expect(spawnNumbers(id, r, cap), id + ' ' + JSON.stringify(r)).toEqual(correct)
+        }
       }
     }
-    expect(check('primes', 1, 1_000_000_000_000)).toContain(999_999_999_989)
   })
 })
 
@@ -285,7 +258,7 @@ describe('block shapes', () => {
     expect(c.faces).toHaveLength(3)
     expect(c.hull).toHaveLength(6)
     expect(c.faces!.every((f) => f.cells === 3)).toBe(true)
-    expect(blockShape(1_000_000, 'cube').faces![0].cells).toBe(10) // 100³: a 10×10 grid per face
+    expect(blockShape(1_000_000, 'cube').faces![0].cells).toBe(100)
     let last = 0
     for (const n of [1, 8, 27, 1000, 1e6, 1e12]) {
       expect(blockShape(n, 'cube').w).toBeGreaterThan(last) // bigger cubes are bigger
@@ -314,7 +287,7 @@ describe('physics', () => {
   it('a fresh battle stands still on the platform', () => {
     for (const values of [
       spawnNumbers('integers', { from: 1, to: 25 }),
-      spawnNumbers('integers', { from: -3, to: 1e9 }),
+      spawnNumbers('integers', { from: -3, to: 56 }),
       spawnNumbers('pow2', { from: 1, to: 1e12 }),
       spawnNumbers('integers', { from: 1, to: 1000 }),
     ]) {
@@ -334,7 +307,17 @@ describe('physics', () => {
     const sim = new Sim(values, DEFAULTS, { style: 'cube' })
     for (let i = 0; i < 60 * 8; i++) sim.step()
     expect(sim.alive()).toHaveLength(values.length)
-    for (const b of sim.blocks) expect(Math.abs(b.cur.a)).toBeLessThan(0.05)
+    expect(sim.blocks).toHaveLength(10_000)
+    expect(sim.active.size).toBeLessThan(200)
+    for (const i of [5000, 9999, 0]) {
+      const b = sim.blocks[i]
+      sim.lookAt(b.cur.x)
+      for (let s = 0; s < 60; s++) sim.step()
+      expect(b.body.isEnabled()).toBe(true)
+      expect(b.value).toBe((i + 1) ** 3)
+      expect(b.cur.y).toBeCloseTo(b.shape.h / 2, 1)
+      expect(Math.abs(b.cur.a)).toBeLessThan(0.05)
+    }
     sim.free()
   })
 

@@ -99,6 +99,9 @@ interface Grab {
 export class Sim {
   readonly world: RAPIER.World
   readonly blocks: Block[] = []
+  readonly active = new Set<Block>()
+  private readonly long: boolean
+  private center = 0
   /**
    * Platform: top at y = 0, a slab `depth` thick, suspended in the air.
    * x0 / x1 move inward as empty ends crumble away.
@@ -131,6 +134,7 @@ export class Sim {
   constructor(values: number[], cfg: LavaConfig, { style = 'blocks', arena = null }: SimOptions = {}) {
     this.cfg = cfg
     this.arena = arena
+    this.long = !arena && values.length > 200
     this.world = new RAPIER.World({ x: 0, y: -cfg.gravity })
     this.world.timestep = STEP
 
@@ -162,21 +166,8 @@ export class Sim {
         locked: false,
         scale: 1,
       }
-      // Cube Club blocks collide as their drawn outline; everything else as its rectangles.
-      const descs = shape.hull
-        ? [RAPIER.ColliderDesc.convexHull(new Float32Array(shape.hull.flatMap((p) => [p.x, p.y])))!]
-        : shape.rects.map((r) => RAPIER.ColliderDesc.cuboid(r.w / 2, r.h / 2).setTranslation(r.cx, r.cy))
-      for (const desc of descs) {
-        const collider = this.world.createCollider(
-          desc
-            .setDensity(cfg.density)
-            .setFriction(cfg.friction)
-            .setRestitution(cfg.restitution)
-            .setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS),
-          body,
-        )
-        this.byCollider.set(collider.handle, block)
-      }
+      if (!this.long || pose.x <= 480) this.activate(block)
+      else body.setEnabled(false)
       this.blocks.push(block)
       x += shape.w
       prevW = shape.w
@@ -190,17 +181,13 @@ export class Sim {
 
     // Slabs: small under small blocks, bigger under big ones (a quarter of the
     // nearest block's width, 1–8 units), so crumbling looks right at any scale.
+    // Both the slabs and the lineup are ordered. Advance one cursor
+    // instead of scanning 10,000 blocks for every crack in the platform.
+    let nearest = 0
     const widthNear = (px: number) => {
-      let best = this.blocks[0]?.shape.w ?? 1
-      let bestD = Infinity
-      for (const b of this.blocks) {
-        const d = Math.abs(b.cur.x - px)
-        if (d < bestD) {
-          bestD = d
-          best = b.shape.w
-        }
-      }
-      return best
+      while (nearest + 1 < this.blocks.length &&
+        Math.abs(this.blocks[nearest + 1].cur.x - px) < Math.abs(this.blocks[nearest].cur.x - px)) nearest++
+      return this.blocks[nearest]?.shape.w ?? 1
     }
     for (let c = this.platform.x0; c < this.platform.x1 - 0.5; c += Math.min(8, Math.max(1, widthNear(c) / 4))) {
       this.cuts.push(c)
@@ -211,6 +198,47 @@ export class Sim {
     this.ground = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed())
     this.buildGround()
     arena?.setup(this)
+  }
+
+  /** Keep every character in the world, but build its collision geometry
+   * only when approached. Distant blocks at rest keep their exact pose. */
+  private activate(block: Block) {
+    if (this.active.has(block) || block.removed) return
+    this.active.add(block)
+    block.body.setEnabled(true)
+    block.body.wakeUp()
+    if (block.body.numColliders()) return
+    // Cube Club blocks collide as their drawn outline; everything else as its rectangles.
+    const { shape, body } = block
+    const cfg = this.cfg
+    const descs = shape.hull
+      ? [RAPIER.ColliderDesc.convexHull(new Float32Array(shape.hull.flatMap((p) => [p.x, p.y])))!]
+      : shape.rects.map((r) => RAPIER.ColliderDesc.cuboid(r.w / 2, r.h / 2).setTranslation(r.cx, r.cy))
+    for (const desc of descs) {
+      const collider = this.world.createCollider(
+        desc
+          .setDensity(cfg.density)
+          .setFriction(cfg.friction)
+          .setRestitution(cfg.restitution)
+          .setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS),
+        body,
+      )
+      this.byCollider.set(collider.handle, block)
+    }
+  }
+
+  lookAt(x: number) {
+    if (!this.long || Math.abs(x - this.center) < 120) return
+    this.center = x
+    for (const b of this.blocks) {
+      if (b.removed) continue
+      if (Math.abs(b.cur.x - x) <= 480) this.activate(b)
+      else if (this.active.has(b) && b.outAt === null && this.grab?.block !== b && b.body.isSleeping()) {
+        this.active.delete(b)
+        b.body.setEnabled(false)
+        b.prev = b.cur
+      }
+    }
   }
 
   /** A level makes room for its scenery: the platform now runs x0 to x1, in whole slabs. */
@@ -353,6 +381,7 @@ export class Sim {
 
   /** Grab `block` at a world point. */
   startGrab(block: Block, x: number, y: number): void {
+    this.activate(block)
     const t = block.body.translation()
     const a = block.body.rotation()
     const dx = x - t.x
@@ -393,7 +422,7 @@ export class Sim {
 
   step(): StepEvents {
     const out: StepEvents = { thuds: [], sizzles: [], crumbles: [] }
-    for (const b of this.blocks) if (!b.removed) b.prev = b.cur
+    for (const b of this.active) b.prev = b.cur
 
     if (this.grab) this.applyDrag(this.grab)
     this.world.step(this.events)
@@ -416,8 +445,7 @@ export class Sim {
     })
 
     const { x0, x1 } = this.platform
-    for (const b of this.blocks) {
-      if (b.removed) continue
+    for (const b of this.active) {
       const t = b.body.translation()
       b.cur = { x: t.x, y: t.y, a: b.body.rotation() }
       if (b.outAt === null) {
@@ -428,6 +456,7 @@ export class Sim {
         }
       } else if (this.time - b.outAt > SINK_S) {
         this.world.removeRigidBody(b.body)
+        this.active.delete(b)
         b.removed = true
       }
     }
