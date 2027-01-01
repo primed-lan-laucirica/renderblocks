@@ -152,9 +152,10 @@ export class Town {
     this.world.free()
   }
 
-  /** Which chunk a world x is in (chunks start after the widened rooftop). */
+  /** The starting building grows to the right without moving its left edge.
+   * All of it, including the area before offset, belongs to chunk zero. */
   chunkAt(x: number): number {
-    return Math.floor((x - this.offset) / CHUNK)
+    return Math.max(0, Math.floor((x - this.offset) / CHUNK))
   }
 
   /** Every windy stretch built so far. */
@@ -166,7 +167,7 @@ export class Town {
   ensure(x: number): void {
     const behind = Math.min(x, ...this.riders.map((r) => r.cur.x)) - 160
     const ahead = Math.max(x, ...this.riders.map((r) => r.cur.x)) + 140
-    for (let i = Math.max(0, this.chunkAt(behind)); i <= this.chunkAt(ahead); i++) if (!this.built.has(i)) this.build(i)
+    for (let i = this.chunkAt(behind); i <= this.chunkAt(ahead); i++) if (!this.built.has(i)) this.build(i)
     for (const [i, b] of this.built) {
       if ((i + 1) * CHUNK + this.offset >= behind) continue
       for (const s of b.seesaws) this.world.removeRigidBody(s.plank)

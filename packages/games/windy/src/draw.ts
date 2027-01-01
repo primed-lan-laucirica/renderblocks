@@ -119,13 +119,13 @@ function facets(g: Brush, c: Character, px: number, angle: number) {
 }
 
 /** Both the chooser and the town use the same shape, look and projection. */
-export function drawCharacter(g: Brush, c: Character, geo: Geo, px: number, angle = 0) {
+export function drawCharacter(g: Brush, c: Character, geo: Geo, px: number, angle = 0, wave = 0) {
   g.save()
   if (geo.hull) faceTransform(g, c.shape)
   else slab(g, c, geo, px)
   drawBody(g, c.n, c.shape, c.leftovers, px)
   if (geo.hull) facets(g, c, px, angle)
-  drawFeatures(g, c.n, c.shape, c.leftovers, c.look)
+  drawFeatures(g, c.n, c.shape, c.leftovers, c.look, wave)
   g.restore()
 }
 

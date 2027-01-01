@@ -6,7 +6,10 @@ import { fmt } from '@renderblocks/designer/shapes'
 import { fromKey, fromShared, standard, type Character } from './characters'
 import { ALL_SETS, defaultRange, lineupFor, rangeLabel, RANGES, type NumberRange, type SetId } from './sets'
 import { GRAVITY, initPhysics, riderBounds, STEP, Town, type Rider } from './sim'
-import { blowLeaves, drawLeaves, drawSkyline, drawTown, type Leaf } from './scene'
+import { drawTown, shadow } from './scene'
+import { drawAir } from './air'
+import { drawSky } from './sky'
+import { follow, framing, type Camera } from './camera'
 import { Icon } from './Icons'
 import './windy.css'
 import { blowing, silence, thud, wake, whoosh } from './sound'
@@ -255,6 +258,8 @@ function Play({ cast, storage, onLineup, onHome }: { cast: Character[]; storage:
   useEffect(() => {
     settings.current = { windOn, gravity }
   }, [windOn, gravity])
+  const focus = useRef<Rider | null>(null)
+  const [edges, setEdges] = useState<{ side: 'left' | 'right'; items: number[]; more: number }[]>([])
   const [board, setBoard] = useState<{ n: string; best: number; rank: number }[]>([])
 
   useEffect(() => {
@@ -264,17 +269,17 @@ function Play({ cast, storage, onLineup, onHome }: { cast: Character[]; storage:
     let raf = 0
     let alive = true
     let town: Town | null = null
+    let feet: number[] = []
+    let deck = 1.25
     let acc = 0
+    let drift = 0
     let last = performance.now()
     let view = { scale: 10, ox: 0, oy: 0 }
-    let cam = { x: 0, w: 40, top: 22 }
-    const leaves: Leaf[] = []
+    let cam: Camera | null = null
+    let airflow = 0
     let lastBoard = 0
     let holder = -1
-    // The camera follows the last character touched (until then, the pack); the edge arrows can be tapped to switch.
-    let focus: Rider | null = null
     let popped = 0
-    let arrows: { x0: number; y0: number; x1: number; y1: number; r: Rider }[] = []
 
     const toWorld = (e: PointerEvent) => {
       const r = el.getBoundingClientRect()
@@ -283,18 +288,10 @@ function Play({ cast, storage, onLineup, onHome }: { cast: Character[]; storage:
     const down = (e: PointerEvent) => {
       wake()
       if (!town || holder !== -1) return
-      const box = el.getBoundingClientRect()
-      const sx = e.clientX - box.left
-      const sy = e.clientY - box.top
-      const arrow = arrows.find((a) => sx >= a.x0 && sx <= a.x1 && sy >= a.y0 && sy <= a.y1)
-      if (arrow) {
-        focus = arrow.r
-        return
-      }
       const p = toWorld(e)
       const r = town.riderAt(p.x, p.y)
       if (r) {
-        focus = r
+        focus.current = r
         town.startGrab(r, p.x, p.y)
         holder = e.pointerId
         el.setPointerCapture?.(e.pointerId)
@@ -319,7 +316,8 @@ function Play({ cast, storage, onLineup, onHome }: { cast: Character[]; storage:
 
     const frame = (now: number) => {
       if (!alive || !town) return
-      acc = Math.min(0.1, acc + (now - last) / 1000)
+      const dt = Math.min(0.1, Math.max(0, (now - last) / 1000))
+      acc += dt
       last = now
       while (acc >= STEP) {
         for (const s of town.step()) thud(s)
@@ -335,7 +333,7 @@ function Play({ cast, storage, onLineup, onHome }: { cast: Character[]; storage:
       const poses = town.riders.map(pose)
       const outlines = town.riders.map((r, i) => riderBounds(r, poses[i]))
 
-      // Camera: everyone in view while they're close; otherwise follow the leaders.
+      // Frame the pack or the last character selected.
       const w = el.clientWidth
       const h = el.clientHeight
       const dpr = Math.min(2, window.devicePixelRatio || 1)
@@ -343,22 +341,15 @@ function Play({ cast, storage, onLineup, onHome }: { cast: Character[]; storage:
         el.width = Math.round(w * dpr)
         el.height = Math.round(h * dpr)
       }
-      const xs = poses.map((p) => p.x)
-      const lo = Math.min(...xs)
-      const hi = Math.max(...xs)
-      const spread = hi - lo
-      // Everyone in view while they're close; otherwise the middle of the pack (runaways get an arrow).
-      const sorted = [...xs].sort((a, b) => a - b)
-      const median = sorted[Math.floor(sorted.length / 2)]
-      const fi = focus ? town.riders.indexOf(focus) : -1
-      const fp = fi >= 0 ? poses[fi] : null
-      const wantW = fp ? 50 : Math.min(90, Math.max(40, spread + 24))
-      const wantX = fp ? fp.x + 6 : spread + 24 <= 90 ? (lo + hi) / 2 + 4 : median + 8
-      const wantTop = Math.max(22, (fp ? fp.y : Math.max(...poses.map((p) => p.y))) + 12)
-      cam = { x: cam.x + (wantX - cam.x) * 0.08, w: cam.w + (wantW - cam.w) * 0.05, top: cam.top + (wantTop - cam.top) * 0.05 }
-      // Keep the full road under the controls, even when fitting a long
-      // lineup into a narrow screen makes each world unit very small.
+      if (!w || !h) {
+        raf = requestAnimationFrame(frame)
+        return
+      }
+      // Keep the road clear under the controls. Hold the view steady
+      // while a finger is in contact, then follow the released character.
       const street = Math.min(h * 0.27, Math.max(82, Math.min(148, Math.min(w, h) * 0.16)))
+      const fi = focus.current ? town.riders.indexOf(focus.current) : -1
+      if (!cam || holder === -1) cam = follow(cam, framing(outlines, fi, w, h - street), dt)
       const scale = Math.min(w / cam.w, (h - street) / cam.top)
       const ox = w / 2 - cam.x * scale
       const oy = h - street
@@ -368,16 +359,18 @@ function Play({ cast, storage, onLineup, onHome }: { cast: Character[]; storage:
       const x1 = (w - ox) / scale
 
       g.setTransform(dpr, 0, 0, dpr, 0, 0)
-      const sky = g.createLinearGradient(0, 0, 0, h)
-      sky.addColorStop(0, '#7DD3FC')
-      sky.addColorStop(1, '#E0F2FE')
-      g.fillStyle = sky
-      g.fillRect(0, 0, w, h)
+      const breeze = town.windAt(cam.x)
+      drift += breeze * dt
+      airflow = Math.max(0, Math.min(1, airflow + dt * (breeze > 0 ? 2.4 : -1.65)))
+      drawSky(g, w, oy, cam.x, drift)
+      drawAir(g, w, oy, cam.x, drift, breeze, airflow)
       g.setTransform(scale * dpr, 0, 0, -scale * dpr, ox * dpr, oy * dpr)
-      drawSkyline(g, x0, x1)
-      drawTown(g, town, x0, x1, scale, street / scale)
-      blowLeaves(leaves, town, x0, x1, cam.top, 1 / 60)
-      drawLeaves(g, leaves, town)
+      drawTown(g, town, x0, x1, scale, street / scale, deck)
+      for (let i = 0; i < outlines.length; i++) {
+        const b = outlines[i]
+        if (b.right < x0 || b.left > x1) continue
+        shadow(g, town, b, feet[i] * Math.max(0.12, Math.cos(poses[i].a)))
+      }
       town.riders.forEach((r, i) => {
         const p = poses[i]
         if (outlines[i].right < x0 - 3 || outlines[i].left > x1 + 3) return
@@ -386,7 +379,8 @@ function Play({ cast, storage, onLineup, onHome }: { cast: Character[]; storage:
         g.translate(p.x, p.y)
         g.rotate(p.a)
         g.scale(s, s)
-        drawCharacter(g, r.c, r.geo, scale * s, p.a)
+        const lift = r.c.look.arms === 'short' ? Math.min(1, Math.max(0, r.rb.linvel().y / 12)) : 0
+        drawCharacter(g, r.c, r.geo, scale * s, p.a, lift)
         g.restore()
       })
       // Keep each number upright, including over a hat or another rider.
@@ -418,53 +412,21 @@ function Play({ cast, storage, onLineup, onHome }: { cast: Character[]; storage:
         g.strokeText(label, sx, sy, width)
         g.fillText(label, sx, sy, width)
       })
-      // Keep all tap targets between the scoreboard and the road.
-      arrows = []
-      const compact = h <= 490
-      g.font = `900 ${compact ? 15 : 18}px Nunito, system-ui, sans-serif`
-      for (const side of [-1, 1]) {
-        const first = side > 0 && w <= 600 && h > 490 ? 198 : 86
-        const last = oy - 4
-        // On short phones one target per side keeps the numbers visible.
-        const slots = compact ? 1 : Math.max(1, Math.min(4, Math.floor((last - first + 12) / 40)))
-        const off = town.riders
-          .map((r, i) => ({ r, sy: oy - poses[i].y * scale, x: poses[i].x }))
-          .filter((_, i) => side < 0 ? outlines[i].right < x0 : outlines[i].left > x1)
-          // Show the nearest riders first and count the others.
-          .sort((a, b) => (side < 0 ? b.x - a.x : a.x - b.x))
-        const more = Math.max(0, off.length - slots)
-        off.splice(slots)
-        off.sort((a, b) => a.sy - b.sy)
-        off.forEach((m, i) => {
-          const min = i === 0 ? first : off[i - 1].sy + 40
-          const max = last - (off.length - 1 - i) * 40 - (more ? 28 : 0)
-          m.sy = compact ? last - 10 : Math.max(min, Math.min(max, m.sy))
-          const name = fmt(m.r.c.n) + (compact && more ? '   +' + more : '')
-          const label = side < 0 ? `◀ ${name}` : `${name} ▶`
-          const tw = Math.min(w * 0.36, g.measureText(label).width + 20)
-          const bx = side < 0 ? 4 : w - 4 - tw
-          g.fillStyle = 'rgba(255,255,255,0.8)'
-          g.beginPath()
-          g.roundRect(bx, m.sy - 26, tw, 36, 12)
-          g.fill()
-          g.fillStyle = '#0F172A'
-          g.textAlign = 'left'
-          g.fillText(label, bx + 10, m.sy, tw - 20)
-          arrows.push({ x0: bx, y0: m.sy - 26, x1: bx + tw, y1: m.sy + 10, r: m.r })
-        })
-        if (!compact && more && off.length) {
-          g.fillStyle = 'rgba(15,23,42,0.6)'
-          g.textAlign = side < 0 ? 'left' : 'right'
-          g.fillText(`+${more}`, side < 0 ? 12 : w - 12, off[off.length - 1].sy + 28)
-        }
-      }
-      blowing(town.windAt(cam.x))
-      if (now - lastBoard > 250) {
+      blowing(breeze)
+      if (now - lastBoard > 180) {
         lastBoard = now
+        // Use fixed touch targets outside the action. Recompute along with
+        // the scoreboard instead of sorting offscreen riders at frame rate.
+        const limit = h <= 490 || w < 480 ? 1 : Math.min(4, Math.max(2, Math.floor((h - 390) / 90)))
+        const order = poses.map((_, i) => i).sort((i, j) => poses[i].x - poses[j].x)
+        setEdges((['left', 'right'] as const).map(side => {
+          const off = side === 'left' ? order.filter(i => outlines[i].right < x0).reverse() : order.filter(i => outlines[i].left > x1)
+          return { side, items: off.slice(0, limit), more: Math.max(0, off.length - limit) }
+        }))
         // The top five, plus whoever the camera is following.
         const all = town.riders.map((r) => ({ n: fmt(r.c.n), best: Math.max(0, Math.floor(r.best)), r })).sort((a, b) => b.best - a.best)
         const top = all.slice(0, 5)
-        const f = all.find((x) => x.r === focus)
+        const f = all.find((x) => x.r === focus.current)
         if (f && !top.includes(f)) top.push(f)
         setBoard(top.map(x => ({ n: x.n, best: x.best, rank: all.indexOf(x) + 1 })))
       }
@@ -474,11 +436,16 @@ function Play({ cast, storage, onLineup, onHome }: { cast: Character[]; storage:
     void initPhysics().then(() => {
       if (!alive) return
       town = new Town(cast)
+      // Designer legs are decorative and can extend beyond the collider.
+      // Reserve room for the longest pair so the ledge stays level as we pan.
+      feet = town.riders.map(({ c, geo }) => {
+        const leg = c.look.legs === 'long' ? 0.88 : c.look.legs === 'short' ? 0.49 : 0.1
+        return featureUnit(c.shape) * geo.scale * leg
+      })
+      deck = Math.max(1.25, Math.max(...feet) + 0.58)
       town.setWind(settings.current.windOn)
       town.setGravity(settings.current.gravity)
       townRef.current = town
-      const xs = town.riders.map((r) => r.cur.x)
-      cam = { x: (Math.min(...xs) + Math.max(...xs)) / 2 + 4, w: 40, top: 22 }
       last = performance.now()
       raf = requestAnimationFrame(frame)
     })
@@ -491,6 +458,7 @@ function Play({ cast, storage, onLineup, onHome }: { cast: Character[]; storage:
       window.removeEventListener('pointercancel', up)
       silence()
       townRef.current = null
+      focus.current = null
       town?.dispose()
       ;(window as unknown as { __windy?: unknown }).__windy = undefined
     }
@@ -501,9 +469,16 @@ function Play({ cast, storage, onLineup, onHome }: { cast: Character[]; storage:
     ;(window as unknown as { __windy?: () => Town | null }).__windy = () => townRef.current
   }, [])
 
-  function gust() {
+  function gust(button: HTMLButtonElement) {
     wake()
     townRef.current?.gust()
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      button.querySelector('svg')?.animate([
+        { transform: 'translateX(-14%) scale(.85)' },
+        { transform: 'translateX(14%) scale(1.16)', offset: 0.35 },
+        { transform: 'translateX(0) scale(1)' },
+      ], { duration: 410, easing: 'ease-out' })
+    }
     whoosh(0.6)
   }
   return (
@@ -522,6 +497,22 @@ function Play({ cast, storage, onLineup, onHome }: { cast: Character[]; storage:
           </div>
         ))}
       </div>}
+      {edges.map(({ side, items, more }) => items.length > 0 && (
+        <div className={`wy-edge wy-${side}`} key={side}>
+          {items.map(i => {
+            const n = fmt(cast[i].n)
+            return (
+              <button key={i} type="button" aria-label={`Follow ${n} to the ${side}`}
+                onClick={() => { focus.current = townRef.current?.riders[i] ?? null }}>
+                <Icon name="back" />
+                <b>{n}</b>
+                {items.length === 1 && more > 0 && <small>+{more}</small>}
+              </button>
+            )
+          })}
+          {items.length > 1 && more > 0 && <span>+{more}</span>}
+        </div>
+      ))}
       <div className="wy-weather">
         <button type="button" onClick={() => setWindOn((w) => !w)} aria-pressed={windOn}
           aria-label={windOn ? 'Turn the wind off' : 'Turn the wind on'}>
@@ -535,7 +526,7 @@ function Play({ cast, storage, onLineup, onHome }: { cast: Character[]; storage:
       </div>
       {windOn && (
         <button type="button" className="wy-gust" aria-label="Gust of wind"
-          onPointerDown={gust} onClick={(e) => { if (e.detail === 0) gust() }}>
+          onPointerDown={e => gust(e.currentTarget)} onClick={e => { if (e.detail === 0) gust(e.currentTarget) }}>
           <Icon name="wind" />
           Gust!
         </button>
