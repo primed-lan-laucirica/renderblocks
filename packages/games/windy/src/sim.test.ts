@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { standard } from './characters'
+import { mass, standard } from './characters'
+import { cubeProfile, project } from './projection'
 import { initPhysics, Town } from './sim'
 
 beforeAll(async () => {
@@ -15,6 +16,33 @@ const maxSpin = (t: Town) => Math.max(...t.riders.map((r) => Math.abs(r.rb.angve
 const maxTwist = (t: Town) => Math.max(...t.riders.map((r) => Math.abs((r.rb as unknown as { userTorque(): number }).userTorque())))
 
 describe('the town physics', () => {
+  it('grabs the front, top and side of a cube and gives it the mass of all its blocks', () => {
+    const t = new Town([8n, 27n, 64n, 1_000_000n].map(standard))
+    t.setWind(false)
+    t.step()
+    for (const r of t.riders) {
+      const { baseline } = cubeProfile(r.c.shape)
+      const k = Number(r.c.shape.cols)
+      const origin = r.rb.translation()
+      const a = r.rb.rotation()
+      expect(r.outline).toHaveLength(6)
+      expect(r.cols).toHaveLength(1)
+      expect(r.rb.mass() / mass(r.c.n)).toBeCloseTo(1, 4)
+      for (const point of [project(k / 2, k / 2, 0), project(k / 2, k, k / 2), project(k, k / 2, k / 2)]) {
+        const dx = point.x * r.geo.scale, dy = (point.y + baseline) * r.geo.scale
+        const x = origin.x + dx * Math.cos(a) - dy * Math.sin(a)
+        const y = origin.y + dx * Math.sin(a) + dy * Math.cos(a)
+        expect(r.cols[0].containsPoint({ x, y })).toBe(true)
+        expect(t.riderAt(x, y)).toBe(r)
+      }
+    }
+    t.setWind(true)
+    t.gust()
+    run(t, 2)
+    expect(t.riders[0].best).toBeGreaterThan(1)
+    for (const r of t.riders) expect(Object.values(r.cur).every(Number.isFinite)).toBe(true)
+  })
+
   it("never piles up twist from the wind (it spun them faster and faster, forever)", () => {
     const t = crowd()
     for (let s = 0; s < 6; s++) {

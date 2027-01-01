@@ -65,6 +65,12 @@ export function cubeSide(n: bigint): bigint {
   return k >= 2n && k * k * k === n ? k : 0n
 }
 
+/** The same cube for Designer and Windy, without searching for unrelated rectangles. */
+export function cubeShape(n: bigint): Shape | undefined {
+  const side = cubeSide(n)
+  if (side) return { kind: 'cube', cols: side, rows: side, left: 0n, deep: side }
+}
+
 /** The largest divisor of n no bigger than √n (1 for a prime); null when n is too big to search. */
 export function bestDivisor(n: bigint): bigint | null {
   if (n > SEARCH_LIMIT) return null
@@ -95,8 +101,8 @@ export function shapesFor(n: bigint): Shape[] {
   const r = isqrt(n)
   add(shapeOf(n, r))
   // A cube number can be a cube (Lan, Dec 17: an option, next to the flat shapes).
-  const side = cubeSide(n)
-  if (side) add({ kind: 'cube', cols: side, rows: side, left: 0n, deep: side })
+  const cube = cubeShape(n)
+  if (cube) add(cube)
   // One column wider: a different way for the leftovers to fall.
   if (r + 1n < n) add(shapeOf(n, r + 1n))
   const d = bestDivisor(n)

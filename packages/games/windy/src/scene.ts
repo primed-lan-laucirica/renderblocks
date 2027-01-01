@@ -35,12 +35,12 @@ function building(ctx: CanvasRenderingContext2D, p: Extract<Piece, { kind: 'buil
 }
 
 /** Everything fixed in the town (and the seesaw planks, where physics has them). */
-export function drawTown(ctx: CanvasRenderingContext2D, town: Town, x0: number, x1: number, px: number) {
+export function drawTown(ctx: CanvasRenderingContext2D, town: Town, x0: number, x1: number, px: number, streetHeight: number) {
   // Street.
   ctx.fillStyle = '#475569'
-  ctx.fillRect(x0 - 5, -3, x1 - x0 + 10, 3)
+  ctx.fillRect(x0 - 5, -streetHeight, x1 - x0 + 10, streetHeight)
   ctx.fillStyle = '#FDE68A'
-  for (let x = Math.floor(x0 / 4) * 4; x < x1; x += 4) ctx.fillRect(x, -1.6, 2, 0.2)
+  for (let x = Math.floor(x0 / 4) * 4; x < x1; x += 4) ctx.fillRect(x, -streetHeight * 0.53, 2, 0.2)
   for (const [i, b] of town.built) {
     if ((i + 1) * CHUNK + town.offset < x0 - 20 || i * CHUNK + town.offset > x1 + 20) continue
     for (const p of b.pieces) {

@@ -1,6 +1,7 @@
 import RAPIER from '@dimforge/rapier2d-compat'
 import { body, mass, type Character } from './characters'
 import { chunk, CHUNK, START, startRoof, type Piece, type Zone } from './course'
+import { areaOf, type Point } from './projection'
 import { gustNow, push, windAt } from './wind'
 
 let ready: Promise<void> | null = null
@@ -21,6 +22,7 @@ export interface Rider {
   c: Character
   geo: ReturnType<typeof body>
   rb: RAPIER.RigidBody
+  outline: Point[]
   /** Where he started (x), and the farthest he has been. */
   start: number
   best: number
@@ -31,6 +33,21 @@ export interface Rider {
   cols: RAPIER.Collider[]
   /** Carried up a wall by its updraft (so the air over the roof edge holds him till he's across). */
   lifted: boolean
+}
+
+/** Wind and number labels see the same silhouette as the physics engine. */
+export function riderBounds(r: Rider, p: Pose) {
+  const cos = Math.cos(p.a), sin = Math.sin(p.a)
+  let lo = Infinity, hi = -Infinity, left = Infinity, right = -Infinity
+  for (const v of r.outline) {
+    const x = p.x + v.x * cos - v.y * sin
+    const y = p.y + v.x * sin + v.y * cos
+    lo = Math.min(lo, y)
+    hi = Math.max(hi, y)
+    left = Math.min(left, x)
+    right = Math.max(right, x)
+  }
+  return { lo, hi, left, right }
 }
 
 /** Overlap tests check against everything. */
@@ -105,15 +122,20 @@ export class Town {
       const ox = x - geo.x0 * s
       const oy = roof.y - geo.y0 * s + 0.01
       const rb = this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(ox, oy).setCcdEnabled(true).setLinearDamping(0.05).setAngularDamping(0.15))
-      // Many little steps collide as their outline; everything else as its rectangles.
-      const area = geo.rects.reduce((a, r) => a + r.w * r.h, 0) * s * s
+      // Cubes hit the roof on their actual six-sided outline. They keep
+      // the mass of all k³ cells, including those behind the front face.
+      const area = geo.hull ? areaOf(geo.hull, s) : geo.rects.reduce((a, r) => a + r.w * s * (r.h * s), 0)
+      const boxes = geo.rects.length > 24 ? [{ x: geo.x0, y: geo.y0, w: geo.x1 - geo.x0, h: geo.y1 - geo.y0 }] : geo.rects
+      const outline = (geo.hull ?? boxes.flatMap(({ x, y, w, h }) => [{ x, y }, { x: x + w, y }, { x, y: y + h }, { x: x + w, y: y + h }]))
+        .map(({ x, y }) => ({ x: x * s, y: y * s }))
       const density = mass(c.n) / Math.max(0.01, area)
-      const descs =
-        geo.rects.length > 24
+      const descs = geo.hull
+        ? [RAPIER.ColliderDesc.convexHull(new Float32Array(outline.flatMap(({ x, y }) => [x, y])))!]
+        : geo.rects.length > 24
           ? [RAPIER.ColliderDesc.convexHull(new Float32Array(geo.rects.flatMap((r) => [r.x, r.y, r.x + r.w, r.y, r.x + r.w, r.y + r.h, r.x, r.y + r.h]).map((v) => v * s)))!]
           : geo.rects.map((r) => RAPIER.ColliderDesc.cuboid((r.w * s) / 2, (r.h * s) / 2).setTranslation((r.x + r.w / 2) * s, (r.y + r.h / 2) * s))
       const pose = { x: ox, y: oy, a: 0 }
-      const rider: Rider = { c, geo, rb, start: ox, best: 0, prev: pose, cur: pose, lastThud: -1, cols: [], lifted: false }
+      const rider: Rider = { c, geo, outline, rb, start: ox, best: 0, prev: pose, cur: pose, lastThud: -1, cols: [], lifted: false }
       for (const d of descs) {
         const col = this.world.createCollider(d.setDensity(density).setFriction(FRICTION).setRestitution(0.15).setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS), rb)
         this.byCollider.set(col.handle, rider)
@@ -122,6 +144,12 @@ export class Town {
       this.riders.push(rider)
       x += w + Math.max(0.8, 0.2 * w)
     })
+  }
+
+  /** Release the WASM allocations when returning to the lineup. */
+  dispose() {
+    this.events.free()
+    this.world.free()
   }
 
   /** Which chunk a world x is in (chunks start after the widened rooftop). */
@@ -309,28 +337,7 @@ export class Town {
       r.rb.resetTorques(true)
       if (!this.windOn) continue
       // What it shows the wind: the height of its tilted outline, pushed at the middle of it.
-      const t = r.rb.translation()
-      const a = r.rb.rotation()
-      const s = r.geo.scale
-      let lo = Infinity
-      let hi = -Infinity
-      let left = Infinity
-      let right = -Infinity
-      const corners = r.geo.rects.length > 24 ? [{ x: r.geo.x0, y: r.geo.y0, w: r.geo.x1 - r.geo.x0, h: r.geo.y1 - r.geo.y0 }] : r.geo.rects
-      for (const q of corners)
-        for (const [cx, cy] of [
-          [q.x, q.y],
-          [q.x + q.w, q.y],
-          [q.x, q.y + q.h],
-          [q.x + q.w, q.y + q.h],
-        ]) {
-          const x = t.x + cx * s * Math.cos(a) - cy * s * Math.sin(a)
-          const y = t.y + (cx * s) * Math.sin(a) + (cy * s) * Math.cos(a)
-          lo = Math.min(lo, y)
-          hi = Math.max(hi, y)
-          left = Math.min(left, x)
-          right = Math.max(right, x)
-        }
+      const { lo, hi, left, right } = riderBounds(r, { ...r.rb.translation(), a: r.rb.rotation() })
       const com = r.rb.worldCom()
       const wind = windAt(com.x, this.time, zones, boost)
       // Before a building's windward wall the wind turns upward: an updraft that carries anyone

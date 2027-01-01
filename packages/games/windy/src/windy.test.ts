@@ -5,7 +5,8 @@ import { BREEZE, gustNow, push, windAt } from './wind'
 
 describe('characters', () => {
   it('stands the Numberblocks as usual, and any number at all', () => {
-    expect(STANDARD.slice(0, 10).map((c) => `${c.shape.cols}x${c.shape.rows}`)).toEqual(['1x1', '1x2', '1x3', '2x2', '1x5', '2x3', '1x7', '2x4', '3x3', '2x5'])
+    expect(STANDARD.slice(0, 10).map((c) => `${c.shape.cols}x${c.shape.rows}`)).toEqual(['1x1', '1x2', '1x3', '2x2', '1x5', '2x3', '1x7', '2x2', '3x3', '2x5'])
+    expect(STANDARD[7].shape).toMatchObject({ kind: 'cube', deep: 2n })
     expect(STANDARD).toHaveLength(20)
     expect(standard(13n).shape).toMatchObject({ cols: 2n, rows: 6n, left: 1n })
     expect(standard(13n).leftovers).toEqual([0])

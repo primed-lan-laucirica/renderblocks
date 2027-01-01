@@ -5,8 +5,9 @@
  * design — a tall tower catches the wind, a wide square holds its ground —
  * and heavier the bigger its number.
  */
-import { draggable, shapesFor, slots, startSlots, type Shape } from '@renderblocks/designer/shapes'
+import { cubeShape, draggable, shapesFor, slots, startSlots, type Shape } from '@renderblocks/designer/shapes'
 import { DEFAULT_LOOK, fromDesign, type Design, type Look } from '@renderblocks/designer/look'
+import { cubeProfile, type Point } from './projection'
 
 export interface Character {
   key: string
@@ -24,14 +25,16 @@ export const MAX_SIZE = 9
 const sh = (kind: Shape['kind'], cols: number, rows: number, left = 0): Shape => ({ kind, cols: BigInt(cols), rows: BigInt(rows), left: BigInt(left) })
 
 /**
- * Any number as a Numberblock usually stands: 1–10 as in the show (towers,
- * Four and Nine squares, Six, Eight and Ten in two columns), 11–20 in two
- * columns with the odd one on top, bigger ones as square as they get.
+ * Use Designer's cube for every perfect cube, even a sixth power such as
+ * 64. One is a unit cube. An explicit saved arrangement takes its own path
+ * through fromShared, so a saved 8 × 8 and the usual 4³ can play together.
  */
 export function standard(n: bigint): Character {
   const v = Number(n)
+  const cube = n === 1n ? { ...sh('cube', 1, 1), deep: 1n } : cubeShape(n)
   let shape: Shape
-  if (n <= 10n) shape = v === 4 ? sh('square', 2, 2) : v === 9 ? sh('square', 3, 3) : v === 6 || v === 8 || v === 10 ? sh('rectangle', 2, v / 2) : sh('tower', 1, v)
+  if (cube) shape = cube
+  else if (n <= 10n) shape = v === 4 ? sh('square', 2, 2) : v === 9 ? sh('square', 3, 3) : v === 6 || v === 10 ? sh('rectangle', 2, v / 2) : sh('tower', 1, v)
   else if (n <= 20n) shape = sh('pairs', 2, Math.floor(v / 2), v % 2)
   else shape = shapesFor(n)[0]
   return { key: `n-${n}`, n, shape, leftovers: startSlots(shape), look: DEFAULT_LOOK, mine: false }
@@ -73,8 +76,12 @@ export interface Rect {
  * full rows): rectangles that together cover every block, its bounds, and
  * the scale it's drawn and simulated at (1, or smaller for giants).
  */
-export function body(c: Character): { rects: Rect[]; x0: number; x1: number; y0: number; y1: number; scale: number } {
+export function body(c: Character): { rects: Rect[]; hull?: Point[]; x0: number; x1: number; y0: number; y1: number; scale: number } {
   const s = c.shape
+  if (s.kind === 'cube') {
+    const { hull, w, h } = cubeProfile(s)
+    return { rects: [{ x: 0, y: 0, w, h }], hull, x0: 0, x1: w, y0: 0, y1: h, scale: Math.min(1, MAX_SIZE / Math.max(w, h)) }
+  }
   const cols = Number(s.cols)
   const rows = Number(s.rows)
   const rects: Rect[] = []
