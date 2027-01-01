@@ -54,12 +54,17 @@ export const variations = (moves: readonly string[]) => moves.flatMap(m => [m, m
 export const outer = variations(FACES)
 export const inner = variations(FACES.map(f => '2' + f))
 export const wide = variations(FACES.map(f => f + 'w'))
-export const possible = (n: Size) => n === 4 ? [...outer, ...inner, ...wide] : outer
+export const slices = variations(['M','E','S'])
+export const slice = (m: Move) => /^[MES]/.test(m)
+// M, E and S turn in the same direction as L, D and F respectively.
+export const sliceFor: Record<Face,Move> = {L:'M',R:"M'",D:'E',U:"E'",F:'S',B:"S'"}
+export const possible = (n: Size) => n===4 ? [...outer,...inner,...wide] : n===3 ? [...outer,...slices,...wide] : outer
 export const rotation = (m: Move) => /^[xyz]/.test(m)
-export const moveFace = (m: Move) => (m.match(/[URFDLB]/)?.[0] ?? ({x:'R',y:'U',z:'F'} as Record<string,Face>)[m[0]]) as Face
+export const moveFace = (m: Move) => (m.match(/[URFDLB]/)?.[0] ?? ({x:'R',y:'U',z:'F',M:'L',E:'D',S:'F'} as Record<string,Face>)[m[0]]) as Face
 export function affects(p: Vec, n: Size, m: Move) {
   if (rotation(m)) return true
   const depth = (n - 1 - dot(p, normal[moveFace(m)])) / 2
+  if (slice(m)) return depth===1
   return m[0] === '2' ? depth === 1 : m.includes('w') ? depth <= 1 : depth === 0
 }
 export function rotated(v: Vec, m: Move): Vec {
@@ -68,6 +73,10 @@ export function rotated(v: Vec, m: Move): Vec {
 export const reorient = (v: Vec, pose: Pose) => pose.reduce(rotated,v)
 export function relative(m: Move, pose: Pose) {
   if (!pose.length) return m
+  if (slice(m)) {
+    const base=sliceFor[faceOf(reorient(normal[moveFace(m)],pose))]
+    return turns(m)===2 ? base[0]+'2' : turns(m)===1 ? base : invert(base)
+  }
   return m.replace(/[URFDLB]/, f => faceOf(reorient(normal[f as Face], pose)))
 }
 export function combine(ms: Move[]) {
@@ -90,7 +99,7 @@ export function perm(n: Size, m: Move): number[] {
   const key = n + ':' + m
   let a = permCache.get(key)
   if (!a) {
-    if (!/^(?:[xyz]|[URFDLB]|2[URFDLB]|[URFDLB]w)[2']?$/.test(m)) throw Error('Invalid move ' + m)
+    if (!/^(?:[xyzMES]|[URFDLB]|2[URFDLB]|[URFDLB]w)[2']?$/.test(m) || (slice(m) && n!==3)) throw Error('Invalid move ' + m)
     a = tiles(n).map(({p, face, i}) => affects(p,n,m) ? indexAt(n,rotated(p,m),faceOf(rotated(normal[face],m))) : i)
     permCache.set(key,a)
   }

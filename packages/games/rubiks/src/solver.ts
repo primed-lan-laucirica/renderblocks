@@ -1,4 +1,4 @@
-import { apply, combine, complete, FACES, invert, moveFace, poseOf, possible, relative, reverse, scramble, snapshots, solved, token, turn, type Move, type Pose, type Size } from './cube'
+import { apply, combine, complete, FACES, invert, moveFace, poseOf, possible, relative, reverse, scramble, slice, snapshots, solved, token, turn, type Move, type Pose, type Size } from './cube'
 import { canonical, errors, validate } from './pieces'
 import { layers, type Sequence } from './layers'
 import { reduceFour } from './reduction'
@@ -26,13 +26,16 @@ export function plan(size: Size, start: string, parts: Sequence[], requireSoluti
  * a full lesson, including when a child just experimented on a solved cube. */
 const finishes = new Map<Size,Map<string,Move[]>>()
 function shortFinish(s: string, n: Size): Move[] | null {
-  const moves = possible(n)
+  const moves = possible(n).filter(m=>n!==3 || !m.includes('w'))
+  // A middle slice moves the fixed centers as a group. Normalize the
+  // reference frame so a simple M/E/S swipe has a one-move answer.
+  const key=(state:string)=>n===3 ? canonical(state,3) : state
   let near = finishes.get(n)
   if (!near) {
     near = new Map([[solved(n),[]]])
-    for (const a of moves) near.set(turn(solved(n),n,a),[invert(a)])
+    for (const a of moves) near.set(key(turn(solved(n),n,a)),[invert(a)])
     for (const a of moves) for (const b of moves) {
-      const at = apply(solved(n),n,[a,b])
+      const at = key(apply(solved(n),n,[a,b]))
       if (!near.has(at)) near.set(at, [invert(b),invert(a)])
     }
     finishes.set(n,near)
@@ -40,7 +43,7 @@ function shortFinish(s: string, n: Size): Move[] | null {
   const now = near.get(s)
   if (now) return now
   for (const a of moves) {
-    const rest = near.get(turn(s,n,a))
+    const rest = near.get(key(turn(s,n,a)))
     if (rest) return [a,...rest]
   }
   return null
@@ -62,6 +65,7 @@ export function patterns(n: Size): Sequence[] {
     lesson('One turn', 'First turn', 'R'),
     lesson('Four turns', 'First corners', "R U R' U'"),
     lesson('Insert a corner', 'First corners', "R U R'"),
+    ...(n === 3 ? [lesson('Middle slice','Slice turns','M')] : []),
     ...(n === 4 ? [
       lesson('Inside slice', 'Centers', '2R'),
       lesson('Center cycle','Centers',"U 2R 2U 2R' U' 2R 2U' 2R'"),
@@ -110,6 +114,7 @@ export function orientedMove(m: Move, pose: Pose) {
   return relative(m, poseOf(pose))
 }
 export function faceName(m: Move) {
+  if (slice(m)) return ({M:'Middle',E:'Equator',S:'Standing'} as Record<string,string>)[m[0]]+' slice'
   const side = ['Top','Right','Front','Bottom','Left','Back'][FACES.indexOf(moveFace(m))]
   return (m.startsWith('2') ? 'Inner ' : m.includes('w') ? 'Wide ' : '') + side.toLowerCase()
 }

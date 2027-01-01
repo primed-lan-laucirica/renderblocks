@@ -61,6 +61,7 @@ export class Stability {
   last = ''
   since = 0
   frames = 0
+  lastTime = 0
   locked = ''
   progress = 0
   reset(locked = '') {
@@ -75,11 +76,12 @@ export class Stability {
       this.frames = this.progress = 0
       return false
     }
-    if (value !== this.last) {
+    if (value !== this.last || now-this.lastTime>390) {
       this.last = value
       this.since = now
       this.frames = 0
     }
+    this.lastTime=now
     this.frames++
     this.progress = Math.min(1, (now-this.since)/hold, this.frames/4)
     return this.progress >= 1

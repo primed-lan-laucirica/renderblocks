@@ -1,13 +1,13 @@
 import { useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { grid, type Pose } from './cube'
 import { angle, Connection, facing, sync, trusted } from './link'
-import { done, jump, player, shown, type Player } from './playback'
+import { done, jump, mirror, player, shown, type Player } from './playback'
 import { errors } from './pieces'
 import { blank, capture, captured, nextFace, reconstruct, scanPose, Stability } from './scan'
 import { solve } from './solver'
 import type { Reading } from './tracker'
 import type { Scan } from './Scanner'
-import type { Detection, Palette, RGB } from './vision'
+import { scanHint, type Detection, type Palette, type RGB } from './vision'
 import type { CameraStatus, Lens } from './link'
 import type { View } from './render'
 
@@ -21,6 +21,7 @@ export function useTwin(s:Player,set:Set<Player>,pose:Pose,setPose:Set<Pose>) {
   const [across,setAcross]=useState(true)
   const [attempt,setAttempt]=useState(0)
   const [palette,setPalette]=useState<Palette>({})
+  const [guide,setGuide]=useState('')
   const [cells,setCells]=useState('')
   const [sample,setSample]=useState<RGB>([0,0,0])
   const [progress,setProgress]=useState(0)
@@ -37,6 +38,7 @@ export function useTwin(s:Player,set:Set<Player>,pose:Pose,setPose:Set<Pose>) {
     setView(undefined)
     setCells('')
     setProgress(0)
+    setGuide('')
     gate.current.reset()
     if (s.mode==='Imitate') set(old=>({...jump(old,old.index+Number(old.confirmed)),mode:'Follow'}))
   }
@@ -47,6 +49,7 @@ export function useTwin(s:Player,set:Set<Player>,pose:Pose,setPose:Set<Pose>) {
     delay.current=0
   }
   function edit(next:Scan) {
+    setGuide('')
     gate.current.reset()
     setProgress(0)
     setScan(next)
@@ -83,6 +86,7 @@ export function useTwin(s:Player,set:Set<Player>,pose:Pose,setPose:Set<Pose>) {
     const updated={...scan,draft,issue:undefined}
     setProgress(0)
     setCells('')
+    setGuide('')
     gate.current.reset(values)
     delay.current=performance.now()+650
     if (next) setScan({...updated,face:next})
@@ -120,8 +124,9 @@ export function useTwin(s:Player,set:Set<Player>,pose:Pose,setPose:Set<Pose>) {
       })
       // Ask for one face at a time during reconstruction. During
       // imitation a second face is valuable extra evidence.
-      const valid=!duplicate && !d.other && d.confidence>=0.8 && (d.main?.width ?? 0)>=86
-      const ready=gate.current.sample(valid ? found : null,now,650)
+      const hint=scanHint(d)
+      setGuide(found && !duplicate ? hint : '')
+      const ready=gate.current.sample(!duplicate && !hint ? found : null,now,650)
       setProgress(gate.current.progress)
       if (ready) take(found)
       return
@@ -140,6 +145,11 @@ export function useTwin(s:Player,set:Set<Player>,pose:Pose,setPose:Set<Pose>) {
     }
     if (s!==next) set(next)
   }
+  function showMine() {
+    if (!reading || !trusted(reading.status)) return
+    setPose(facing(reading.pose,across))
+    set(mirror(s,reading.state))
+  }
   function imitate(replan=false) {
     if (!reading) return startScan()
     if (!replan && reading.state===s.p.states[s.index] && !done(s)) {
@@ -155,9 +165,9 @@ export function useTwin(s:Player,set:Set<Player>,pose:Pose,setPose:Set<Pose>) {
   }
   return {
     scan,reading,camera,active,lens,attempt,palette,progress,view,across,flip,retry,onFrame,onStatus,
-    setAcross,disconnect,startScan,imitate,match,
+    setAcross,disconnect,startScan,imitate,match,showMine,
     scanner:scan && {
-      scan,n,status:camera,cells,sample,palette,setPalette,onEdit:edit,
+      scan,n,status:camera,cells,guide,sample,palette,setPalette,onEdit:edit,
       onCapture:()=>take(cells),onClear:()=>startScan(scan.manual),onRetry:retry,
       onMatch:match,onSolve:()=>check(scan),
     },

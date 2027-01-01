@@ -1,4 +1,4 @@
-import { add, affects, COLORS, cross, dot, faceOf, FACES, indexAt, moveFace, normal, opposite, poseOf, reorient, reverse, right, rotate, scale, turns, up, type Face, type Move, type Pose, type Size, type Vec } from './cube'
+import { add, affects, COLORS, cross, dot, faceOf, FACES, indexAt, invert, moveFace, normal, opposite, poseOf, reorient, reverse, right, rotate, scale, slice, sliceFor, turns, up, type Face, type Move, type Pose, type Size, type Vec } from './cube'
 import type { Point } from './vision'
 
 type Brush = CanvasRenderingContext2D
@@ -71,10 +71,7 @@ export function moveForSwipe(n: Size, hit: Hit, dx: number, dy: number) {
   const axis=cross(normal[hit.face],tangent)
   const pos=dot(hit.p,axis)
   const f=faceOf(axis)
-  if (!pos) {
-    const main=axis.findIndex(v => v !== 0)
-    return 'xyz'[main] + (axis[main]>0 ? "'" : '')
-  }
+  if (!pos) return invert(sliceFor[f])
   const layer=Math.abs(pos)===n-1 ? '' : '2'
   return layer + (pos<0 ? opposite(f) : f + "'")
 }
@@ -175,8 +172,8 @@ export function drawCube(g: Brush, width: number, height: number, scene: Scene):
   if (move && scene.arrow) {
     const z=still(axis)[2]
     const sign=-Math.sign(turns(move))
-    const layer=move.startsWith('2') ? n-3 : move.includes('w') ? n-2 : n-1
-    const faceOn=z>0.71 && !move.startsWith('2')
+    const layer=slice(move) ? 0 : move.startsWith('2') ? n-3 : move.includes('w') ? n-2 : n-1
+    const faceOn=z>0.71 && !slice(move) && !move.startsWith('2')
     const along=faceOn ? n+0.15 : layer
     const distance=faceOn ? n*0.68 : n*1.24
     const eye: Vec=[still(normal.R)[2],still(normal.U)[2],still(normal.F)[2]]

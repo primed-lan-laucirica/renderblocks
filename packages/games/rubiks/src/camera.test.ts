@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { apply, COLORS, faceRotation, FACES, grid, poses, scramble, solved, turn, type Face, type Size } from './cube'
 import { blank, capture, captured, order, reconstruct, replaceFace, scanPose, Stability } from './scan'
-import { detect, FRAME_SIZE, guide, mapping, type Frame, type Quad } from './vision'
+import { detect, FRAME_SIZE, guide, mapping, scanHint, type Frame, type Quad } from './vision'
 import { observe, Tracker } from './tracker'
 import { validate } from './pieces'
 import { lesson, solve } from './solver'
@@ -65,8 +65,28 @@ describe('on-device colour and orientation sensing', () => {
     const img=frame()
     show(img,'FRFLBDULU',3,a)
     show(img,'LLRDFRUBD',3,b)
-    const {view}=detect(img,3)
+    const detected=detect(img,3), {view}=detected
+    expect(scanHint(detected)).toBe('Show one side straight on')
     expect(Object.values(view).sort()).toEqual(['FRFLBDULU','LLRDFRUBD'].sort())
+  })
+  it('does not combine middle columns at the edge of a 4×4, even with a merged pair of stickers',()=>{
+    const a:Quad=[[19,51],[132,42],[132,214],[19,205]]
+    const b:Quad=[[132,42],[238,51],[238,205],[132,214]]
+    const img=frame(), left='BLBFBFRBFFFFDRLD',right='URBBUUBFULUUBLFD'
+    show(img,left,4,a)
+    show(img,right,4,b)
+    for(let y=67;y<70;y++) for(let x=200;x<222;x++) {
+      img.data.set([30,101,210,255],4*(y*256+x))
+    }
+    const seen=detect(img,4)
+    expect(seen.main).toBeDefined()
+    expect([left,right]).toContain(seen.main!.cells)
+    if (seen.other) expect(Object.values(seen.view).sort()).toEqual([left,right].sort())
+  })
+  it('refuses a sticker-sized obstruction crossing a seam',()=>{
+    const img=show(frame(),'DDUFFFFRL',3,guide(FRAME_SIZE))
+    for(let y=97;y<157;y++) for(let x=0;x<102;x++) img.data.set([219,149,108,255],4*(y*256+x))
+    expect(detect(img,3).view.F).toBeUndefined()
   })
   it('drops a blocked sticker, restarts stability after motion and prevents duplicate capture', () => {
     const img=show(frame(),'FRFLBDULU',3,guide(FRAME_SIZE))
@@ -78,6 +98,15 @@ describe('on-device colour and orientation sensing', () => {
     expect(gate.sample('good',2500)).toBe(false)
     expect(gate.sample(null,2700)).toBe(false)
     expect(gate.sample('other',2800)).toBe(false)
+  })
+  it('restarts the hold after a camera stalls and checks face angle separately from recognition',()=>{
+    const gate=new Stability()
+    for(const t of [0,150,340,1150]) expect(gate.sample('found',t)).toBe(false)
+    const s='DDURFFFRL'
+    const clear=detect(show(frame(),s,3,guide(FRAME_SIZE)),3)
+    expect(scanHint(clear)).toBe('')
+    expect(scanHint({...clear,main:{...clear.main!,width:76}})).toBe('Bring the cube closer')
+    expect(scanHint({...clear,main:{...clear.main!,roll:.75}})).toBe('Show one side straight on')
   })
   it('corrects only a uniquely resolvable face rotation', () => {
     const s=apply(solved(3),3,scramble(3,32,seeded(39)))

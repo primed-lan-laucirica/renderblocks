@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { apply, complete, grid, invert, poses, relative, solved, token, turn, type Size } from './cube'
 import { Connection, facing, ready, sync } from './link'
-import { changeMode, confirm, currentMove, done, finish, jump, manual, player, repeat, restart, shown, step, toggle } from './playback'
+import { changeMode, confirm, currentMove, done, finish, jump, manual, mirror, player, repeat, restart, shown, step, toggle } from './playback'
 import { correction, lesson, solve } from './solver'
 import { observe, Tracker } from './tracker'
 
@@ -102,6 +102,16 @@ describe('live imitation',()=>{
       expect(repair.moves).toEqual([m])
       expect(repair.states[1]).toBe(solved(3))
     }
+  })
+  it('mirrors free exploration without teaching an inverse until the learner presses Play',()=>{
+    const live=mirror(begin(),p.start)
+    const t=new Tracker(p.start,3)
+    const state=turn(p.start,3,'M')
+    const next=sync(live,t.read(observe(state,3,[],['F','R'])))
+    expect(shown(next)).toBe(state)
+    expect(next).toMatchObject({live:true,playing:false,mode:'Imitate'})
+    expect(complete(next.p.states.at(-1)!,3)).toBe(true)
+    expect(toggle(next)).toMatchObject({live:false,playing:true,mode:'Imitate'})
   })
   it('changes between camera and learner coordinates without mirroring twists',()=>{
     for(const pose of poses) {

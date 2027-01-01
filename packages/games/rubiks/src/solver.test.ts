@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { apply, complete, FACES, grid, perm, poses, possible, relative, reverse, scramble, solved, turn, type Size } from './cube'
 import { centers, corners, edges, validate, wings } from './pieces'
+import { moveForSwipe, type Hit } from './render'
 import { correction, lesson, patterns, solve, stageRange } from './solver'
 const sizes: Size[] = [2,3,4]
 function cycle(s: string, indices: number[]) {
@@ -29,6 +30,16 @@ describe('Twisty cube geometry', () => {
       }
     })
   }
+  it('slides the touched row, including actual middle slices, without moving the rest of the puzzle',()=>{
+    const front:Hit={p:[0,0,2],face:'F',poly:[],across:[1,0],above:[0,-1]}
+    const right:Hit={p:[2,0,0],face:'R',poly:[],across:[1,0],above:[0,-1]}
+    expect(moveForSwipe(3,front,60,0)).toBe('E')
+    expect(moveForSwipe(3,front,0,60)).toBe('M')
+    expect(moveForSwipe(3,right,0,60)).toBe('S')
+    expect(moveForSwipe(4,{...front,p:[1,1,3]},0,-60)).toBe('2R')
+    expect(grid(turn(solved(3),3,'M'),3,'F')).toBe('FUFFUFFUF')
+    expect(solve(turn(solved(3),3,'M'),3).moves).toEqual(["M'"])
+  })
   it('uses clockwise notation as viewed from the turning face', () => {
     const s = turn(solved(3),3,'R')
     expect(grid(s,3,'U')).toBe('UUFUUFUUF')

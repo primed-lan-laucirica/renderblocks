@@ -60,6 +60,7 @@ function GuideCube({scan,n}:{scan:Scan; n:Size}) {
 interface ScanProps {
   scan:Scan
   n:Size
+  guide:string
   status:CameraStatus
   cells:string
   sample:RGB
@@ -73,7 +74,7 @@ interface ScanProps {
   onMatch:()=>void
 }
 
-export function Scanner({scan,n,status,cells,sample,palette,setPalette,onEdit,onCapture,onSolve,onClear,onRetry,onMatch}:ScanProps) {
+export function Scanner({scan,n,status,cells,guide,sample,palette,setPalette,onEdit,onCapture,onSolve,onClear,onRetry,onMatch}:ScanProps) {
   const {draft,face,manual,paint,auto,tune,issue}=scan
   const got=captured(draft,n), count=counts(draft)
   const current=grid(draft,n,face)
@@ -120,7 +121,7 @@ export function Scanner({scan,n,status,cells,sample,palette,setPalette,onEdit,on
         {manual ? swatches :
           <div className="rk-scan-guide">
             <GuideCube n={n} scan={scan}/>
-            <span>{live?guidance[face]:cameraMessage[status]}</span>
+            <span>{live?guide || guidance[face]:cameraMessage[status]}</span>
             {cells && live && <Squares n={n} cells={cells}/>}
           </div>}
         {issue && <div role="alert" className="rk-warning"><Icon name="warn" size={18}/>{issue}</div>}

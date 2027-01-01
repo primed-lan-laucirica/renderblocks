@@ -9,6 +9,7 @@ type Props = {
   palette: Palette
   calibrate: boolean
   onStatus: (status:CameraStatus) => void
+  onFacing: (lens:Lens) => void
   onFrame: (seen:Detection, rgb:RGB, now:number) => void
 }
 const W=FRAME_SIZE
@@ -64,9 +65,10 @@ export function Camera(props:Props) {
     crop.width=crop.height=W
     const ctx=crop.getContext('2d',{willReadFrequently:true,alpha:false})
     if (!ctx || !el || !ink) return
-    let stream:MediaStream | undefined, generation=0, raf=0, last=0, sample=-1, fresh=0, stalled=false
+    let stream:MediaStream | undefined, generation=0, pending=false, raf=0, last=0, sample=-1, fresh=0, stalled=false
     const stop=() => {
       generation++
+      pending=false
       cancelAnimationFrame(raf)
       stream?.getTracks().forEach(t=>t.stop())
       stream=undefined
@@ -104,13 +106,17 @@ export function Camera(props:Props) {
       if (document.hidden) return latest.current.onStatus('sleep')
       if (!navigator.mediaDevices?.getUserMedia) return latest.current.onStatus('missing')
       const id=generation
+      pending=true
       latest.current.onStatus('request')
       try {
         const found=await navigator.mediaDevices.getUserMedia({audio:false,video:{
           facingMode:{ideal:lens},width:{ideal:960},height:{ideal:720},frameRate:{ideal:24},
         }})
         if (generation!==id) {found.getTracks().forEach(t=>t.stop());return}
+        pending=false
         stream=found
+        const facingMode=found.getVideoTracks()[0]?.getSettings?.().facingMode
+        if (facingMode==='user' || facingMode==='environment') latest.current.onFacing(facingMode)
         el.srcObject=found
         await el.play()
         if (generation!==id) return
@@ -128,11 +134,13 @@ export function Camera(props:Props) {
       }
     }
     const hide=() => { stop(); latest.current.onStatus('sleep') }
-    const resume=() => { if (!stream) void start() }
+    const resume=() => { if (!stream && !pending) void start() }
     document.addEventListener('visibilitychange',start)
     window.addEventListener('pagehide',hide)
     window.addEventListener('pageshow',resume)
-    void start()
+    // Do not request permission from a mount already cleaned up by
+    // React's strict-mode probe or an immediate back navigation.
+    queueMicrotask(()=>{ if (generation===0) void start() })
     return () => {
       document.removeEventListener('visibilitychange',start)
       window.removeEventListener('pagehide',hide)

@@ -133,3 +133,30 @@ export function Mini({n,state,pose=[],move,small=false}: {n: Size; state:string;
   },[key,n,state,move])
   return <canvas ref={ref} aria-hidden="true" width={small ? 112 : 236} height={small ? 112 : 236} className="rk-mini" />
 }
+
+/** A silent reminder beside the large target. Replaying this small
+ * example never changes the lesson index or the physical state. */
+export function Cue({n,state,pose,move,arrow,speed,teacherView}:{
+  n:Size; state:string; pose:Pose; move?:Move; arrow:boolean; speed:number; teacherView?:View
+}) {
+  const ref=useRef<HTMLCanvasElement>(null)
+  useLayoutEffect(()=>{
+    const ctx=ref.current?.getContext('2d')
+    if (!ctx) return
+    const start=performance.now()
+    let last=-100, raf=0
+    const draw=(now:number)=>{
+      raf=requestAnimationFrame(draw)
+      if (now-last<38) return
+      last=now
+      const ms=(now-start)*Math.min(speed,1.4)%2650
+      const t=ease(clamp((ms-445)/1160))
+      const view=move ? teacherView ?? VIEW : {yaw:-0.03-0.72*t,pitch:0.18,roll:0}
+      drawCube(ctx,208,208,{n,state,pose,view,move,twist:t,arrow:!!move && arrow && t<.97,
+        highlight:!!move && arrow && t<.97,compact:true})
+    }
+    draw(start)
+    return ()=>cancelAnimationFrame(raf)
+  },[n,state,pose,move,arrow,speed,teacherView])
+  return <canvas ref={ref} width="208" height="208" aria-hidden="true"/>
+}

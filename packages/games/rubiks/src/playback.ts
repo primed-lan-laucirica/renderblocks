@@ -11,6 +11,7 @@ export interface Player {
   mode: Mode
   waiting: boolean
   confirmed: boolean
+  live: boolean
   backwards: boolean
   single: boolean
   edit?: Move
@@ -19,7 +20,7 @@ export interface Player {
 }
 
 export function player(p: Plan, mode: Mode = 'Follow', epoch = 0): Player {
-  return {p,index:0,playing:false,mode,waiting:false,confirmed:false,backwards:false,
+  return {p,index:0,playing:false,mode,waiting:false,confirmed:false,live:false,backwards:false,
     single:false,epoch,loop:{begin:0,end:p.sequences[0]?.end ?? 0,scope:'sequence'}}
 }
 export const done = (s: Player) => !s.backwards && !s.edit && s.index >= s.p.moves.length
@@ -27,7 +28,7 @@ export const selected = (s: Player) => sequenceAt(s.p,Math.max(0,Math.min(s.p.mo
 export const shown = (s: Player) => s.p.states[s.index+Number(s.waiting)]
 export function jump(s: Player, index: number, playing = false): Player {
   return {...s,index:Math.min(s.p.moves.length,Math.max(0,index)),playing,waiting:false,
-    confirmed:false,backwards:false,single:false,edit:undefined,epoch:s.epoch+1}
+    confirmed:false,live:false,backwards:false,single:false,edit:undefined,epoch:s.epoch+1}
 }
 export function repeat(s: Player, scope: Scope, at: number, play = true): Player {
   at=Math.max(0,Math.min(s.p.moves.length-1,at))
@@ -48,7 +49,7 @@ export function restart(s: Player) {
 export function toggle(s: Player) {
   if (!s.p.moves.length && !s.edit) return s
   if (done(s)) return {...restart(s),playing:true}
-  return {...s,playing:!s.playing}
+  return {...s,live:false,playing:!s.playing}
 }
 export function step(s: Player, direction: 1|-1): Player {
   // A manual seek is never a visual confirmation.
@@ -67,6 +68,13 @@ export function step(s: Player, direction: 1|-1): Player {
     return jump(base,s.index+1)
   }
   return {...jump(base,s.index,true),single:true}
+}
+
+/** Rebuild a paused, ready-to-play solution as the learner experiments
+ * with the physical cube. A new tracked turn is not a mistake here. */
+export function mirror(s:Player, state:string): Player {
+  const p=state===s.p.start ? s.p : solve(state,s.p.size)
+  return {...player(p,'Imitate',s.epoch+1),live:true}
 }
 
 export function manual(s: Player, move: Move): Player {

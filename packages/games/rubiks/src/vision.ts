@@ -71,6 +71,13 @@ export function centerRGB(frame: Frame): RGB {
 interface Cell { center: Point; size: number }
 function components(pixels: Uint8Array, w: number, n: Size) {
   const marks = pixels.slice(), todo = new Int32Array(marks.length)
+  // Thin bridges from glare, sensor blur or antialiasing can join two
+  // same-colour stickers into a single component. Erode just the mask
+  // used for fitting. All colour votes still use the original pixels.
+  for (let p=0;p<marks.length;p++) {
+    const c=pixels[p]
+    if (c && (pixels[p-1]!==c || pixels[p+1]!==c || pixels[p-w]!==c || pixels[p+w]!==c)) marks[p]=0
+  }
   const cells: Cell[] = []
   const min = Math.max(7, w*0.17/n), max = w*1.04/n
   for (let i=0; i<marks.length; i++) {
@@ -87,7 +94,7 @@ function components(pixels: Uint8Array, w: number, n: Size) {
       if (marks[p-w]===id) { marks[p-w]=0; todo[end++]=p-w }
       if (marks[p+w]===id) { marks[p+w]=0; todo[end++]=p+w }
     }
-    const dx=x1-x0+1, dy=y1-y0+1, size=Math.sqrt(end)
+    const dx=x1-x0+1, dy=y1-y0+1, size=Math.sqrt(end)+2
     if (size<min || size>max || dx>dy*2.4 || dy>dx*2.4 || end < dx*dy*0.42) continue
     cells.push({center:[sx/end,sy/end],size})
   }
@@ -118,6 +125,8 @@ function candidates(cells: Cell[], w: number, n: Size) {
       const m = mapping([a.center,b.center,c.center,d.center]), k=0.5/(n-1)
       const q: Quad = [m(-k,-k),m(1+k,-k),m(1+k,1+k),m(-k,1+k)]
       if (q.some(p => p.some(v => !Number.isFinite(v) || v < -w*0.06 || v > w*1.06))) continue
+      const side=q.map((p,i)=>dist(p,q[(i+1)%4]))
+      if (side.some((span,i)=>span>1.48*side[(i+2)%4])) continue
       const pitch = Math.sqrt(len)/(n-1)
       if (pitch*n < w*0.26) continue
       let count = 0
@@ -126,7 +135,20 @@ function candidates(cells: Cell[], w: number, n: Size) {
         if (cells.some(g => dist(g.center,pt) < pitch*0.24)) count++
       }
       const fit=count/(n*n)
-      if (fit >= 0.61) candidates.push({q,fit})
+      if (fit < 0.61) continue
+      // Looking down a vertical or horizontal edge can produce a run of
+      // 2n aligned stickers. An n-wide strip *inside* that run has extra
+      // aligned columns on BOTH sides and cannot be a physical face.
+      const extendsPast = (vertical:boolean, j:number) => {
+        let near=0
+        for (let i=0;i<n;i++) {
+          const pt=vertical ? m(i/(n-1),j/(n-1)) : m(j/(n-1),i/(n-1))
+          if (cells.some(g=>dist(g.center,pt)<pitch*0.31)) near++
+        }
+        return near>=Math.ceil(0.6*n)
+      }
+      if ((extendsPast(false,-1) && extendsPast(false,n)) || (extendsPast(true,-1) && extendsPast(true,n))) continue
+      candidates.push({q,fit})
     }
   }
   candidates.sort((a,b) => b.fit-a.fit)
@@ -157,9 +179,56 @@ function inspect(pixels: Uint8Array,w: number,n: Size,q: Quad,fit: number): Seen
   }
   const separation=boundaries/(2*n*(n-1))
   if (separation < 0.44 && fit < 0.8) return null
+  if (fit<1) {
+    // Check seams from both sides. A finger can look orange or white
+    // while covering a sticker and the seam to the next one. Do not
+    // treat a consistent skin-coloured patch as a sticker.
+    let gaps=0, broken=0
+    for (let y=0;y<n;y++) for (let x=0;x<n;x++) for (const vertical of [false,true]) {
+      if (vertical ? !y : !x) continue
+      const prev=cells[y*n+x-(vertical?n:1)], curr=cells[y*n+x]
+      let dark=0, mismatch=0
+      for (const j of [0.23,0.5,0.77]) {
+        const at=(d:number)=>sample(x+(vertical?j:d),y+(vertical?d:j))
+        if (!at(0) || !at(-0.045) || !at(0.045)) dark++
+        const a=at(-0.155),b=at(0.155)
+        if ((a && labels[a]!==prev) || (b && labels[b]!==curr)) mismatch++
+      }
+      if (mismatch>=2) return null
+      if (dark>=2) gaps++
+      if (dark===0) broken++
+    }
+    if (gaps>=1.42*n*(n-1)) {
+      if (broken) return null
+      for (let j=0;j<n;j++) {
+        // An object coming in from outside can cover a whole sticker
+        // and leave the interior seams intact. Check the silhouette.
+        for (const edge of [
+          (t:number)=>sample(t,j+0.5), (t:number)=>sample(n-t,j+0.5),
+          (t:number)=>sample(j+0.5,t), (t:number)=>sample(j+0.5,n-t),
+        ]) {
+          const c=edge(0.5)
+          if (c && [-0.18,-0.08,-0.04,0,0.04,0.08,0.18].every(t=>edge(t)===c)) return null
+        }
+      }
+    }
+  }
   const width=(dist(q[0],q[1])+dist(q[0],q[3]))/2
   const score=0.54*agreement/(n*n) + 0.32*separation + 0.14*fit
   return {cells,quad:q,score,width,center:map(0.5,0.5),roll:Math.atan2(q[1][1]-q[0][1],q[1][0]-q[0][0])}
+}
+
+/** Guided capture expects one upright, roughly square face. Oblique
+ * views are still useful while following a known cube in real time. */
+export function scanHint(d:Detection):string {
+  const main=d.main
+  if (!main) return 'Find the grid'
+  if (main.width<86) return 'Bring the cube closer'
+  const [a,b,c,e]=main.quad
+  const ratio=(dist(a,b)+dist(c,e))/(dist(a,e)+dist(b,c))
+  if (d.other || ratio<0.79 || ratio>1.27 || Math.abs(main.roll)>0.48) return 'Show one side straight on'
+  if (d.confidence<0.8) return 'Hold the cube steady'
+  return ''
 }
 
 const adjacent: Face[] = ['U','R','D','L']
@@ -183,7 +252,10 @@ export function detect(frame: Frame, n: Size, palette: Palette = {}): Detection 
     const result=inspect(pixels,w,n,q,fit)
     if (result && result.score >= 0.76) faces.push(result)
   }
-  const quality = (r: SeenFace) => r.score + 0.25*r.width/w - 0.36*dist(r.center,[w/2,w/2])/w
+  // A complete projected face generally has the largest intact grid.
+  // The middle of a corner-on view is *between* faces. Center-bias
+  // would push the detector toward that tempting, but invalid, strip.
+  const quality = (r: SeenFace) => r.width/w + Math.min(r.score,0.94) + 0.2*Math.max(0,r.score-0.94)
   faces.sort((a,b) => quality(b)-quality(a))
   const main=faces[0]
   if (!main) return {view:{},confidence:0}
@@ -192,9 +264,21 @@ export function detect(frame: Frame, n: Size, palette: Palette = {}): Detection 
   for (const front of faces) for (const other of faces) {
     const next=neighbor(front,other)
     if (next && front.score >= 0.83 && other.score >= 0.83) {
-      const view: Observation = {F:front.cells,[next]:other.cells}
-      return {main:front,other,view,confidence:Math.min(front.score,other.score)}
+      // Near an edge-on tie, keep the same reference face instead of
+      // flipping the notation on tiny changes in apparent face size.
+      const swap=other.width>=front.width*0.82 && (next==='D' || next==='L')
+      const main=swap ? other : front, side=swap ? front : other
+      const where=swap ? next==='D' ? 'U' : 'R' : next
+      const view: Observation = {F:main.cells,[where]:side.cells}
+      return {main,other:side,view,confidence:Math.min(main.score,side.score)}
     }
+  }
+  // Conflicting overlapping grids have no reliable single front. A
+  // fresh angle is better than mutating the twin on that evidence.
+  for (const other of faces.slice(1)) {
+    if (other.cells===main.cells || quality(main)-quality(other)>0.062) continue
+    const delta=dist(main.center,other.center)/main.width
+    if (delta<0.76) return {view:{},confidence:0}
   }
   return {main,view:{F:main.cells},confidence:main.score}
 }

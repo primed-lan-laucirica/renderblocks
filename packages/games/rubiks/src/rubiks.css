@@ -158,9 +158,12 @@
 .rk-signal {padding:.6em .24em; color:#ffde90; font-size:.82em; justify-content:center; text-align:center}
 .rk-signal i {width:9px;height:9px; border-radius:50%; background:currentColor; flex:none}
 .rk-signal.good {color:var(--mint)}
-.rk-link-actions {font-size:.78em; justify-content:space-between; gap:4px}
-.rk-link-actions .rk-btn {height:max(40px,5.5vmin); border-radius:12px}
-.rk-link-actions .rk-btn:first-child {flex:1; gap:.4em; padding:0 .4em}
+.rk-link-actions {font-size:.8em; gap:4px}
+.rk .rk-link-actions .rk-btn {flex:1; padding:0; min-width:0; height:clamp(38px,5.8vmin,53px); border-radius:12px; gap:4px; box-shadow:none}
+.rk .rk-link-actions .rk-btn svg {display:none}
+@media (min-width:1320px) and (min-height:690px) {
+  .rk .rk-link-actions .rk-btn svg {display:block; width:19px}
+}
 .rk.scanning {--scan-width:min(43vw,calc(100dvh - var(--top) - 5vmin),680px)}
 .rk-scan {flex:1; display:grid; min-height:0; grid-template-columns:48% 52%; align-items:center}
 .rk.scanning .rk-camera {top:calc(50% + var(--top) / 2); left:24%; right:auto; width:var(--scan-width); transform:translate(-50%,-50%)}
@@ -214,7 +217,7 @@
   .rk .rk-camera {top:var(--top)}
   .rk.linked .rk-feed .rk-btn {top:3px; min-width:36px; height:36px}
   .rk.linked .rk-link-actions .rk-btn {min-width:33px; height:35px}
-  .rk.linked .rk-link-actions .rk-btn:first-child svg {display:none}
+
   .rk-scan-panel {gap:6px; padding:0 var(--pad) 8px 0}
   .rk-scan-panel .rk-btn {height:38px; min-width:38px; font-size:13px}
   .rk-scan-head strong {font-size:1.24em}
@@ -250,7 +253,7 @@
   .rk-info {top:1.5%}
   .rk-scene button.rk-title {max-width:49vw}
   .rk-teacher {top:8%;height:84%}
-  .rk.linked .rk-teacher {width:100%; top:calc(var(--lens) + 35px);height:calc(100% - var(--lens) - 54px)}
+  .rk.linked .rk-teacher {width:100%; top:calc(var(--lens) + 30px);height:calc(100% - var(--lens) - 53px)}
   .rk.linked .rk-camera {top:var(--top)}
   .rk.linked .rk-camera .rk-btn {min-width:35px; height:35px}
   .rk.linked .rk-camera .rk-btn svg {width:18px}
@@ -291,4 +294,47 @@
 @media (max-width:355px) {
   .rk .rk-actions .rk-btn[aria-label=Mix] {display:none}
   .rk-modes button svg {width:17px}
+}
+@media(max-height:560px) and (orientation:landscape) {
+  .rk .rk-signal {font-size:11px; padding:5px 2px}
+}
+@media(max-height:405px) and (orientation:landscape) {
+  .rk.linked .rk-camera {width:clamp(119px,22vw,180px)}
+  .rk.linked .rk-feed {width:min(100%,max(79px,calc(100dvh - 248px)));margin-inline:auto}
+  .rk .rk-link-actions .rk-btn {font-size:11px;height:34px}
+  .rk.linked .rk-camera {padding:4px}
+  .rk.linked .rk-live-tip {right:calc(clamp(119px,22vw,180px) + 7px)}
+}
+@media(max-height:755px) and (orientation:portrait) {
+ .rk.linked .rk-teacher {top:calc(var(--lens) + 20px);height:calc(100% - var(--lens) - 40px)}
+}
+.rk button.rk-reminder {
+  position:relative; width:clamp(82px,16vmin,178px); aspect-ratio:1; padding:5px;
+  background:#132c49; border:1px solid #6faee062; pointer-events:auto;
+}
+.rk-reminder canvas {width:100%;height:100%}
+.rk-reminder svg {position:absolute; right:-5px; bottom:-5px; background:#235677; border-radius:50%; padding:4px; width:26px; height:26px}
+.rk button.rk-reminder.angle {pointer-events:none; opacity:0; animation:rk-request .18s .42s forwards}
+@keyframes rk-request { to {opacity:1} }
+@media (orientation:landscape) and (max-height:630px) {
+  .rk .rk-info .rk-reminder {position:absolute; left:calc(100% + 14px); top:0; width:clamp(65px,15vmin,102px)}
+}
+@media (orientation:portrait) and (max-height:740px) {
+  .rk .rk-info .rk-reminder {width:clamp(66px,20vw,84px)}
+}
+@media (orientation:landscape) and (max-height:665px) {
+  .rk .rk-live-tip {display:none}
+}
+@media (orientation:landscape) and (max-height:420px) {
+  .rk-cue b {font-size:31px}
+  .rk-info {gap:3px}
+  .rk .rk-tools .rk-group {flex-direction:row}
+  .rk .rk-info .rk-reminder {left:94px; top:30px; width:60px}
+  .rk.linked .rk-camera {max-width:27vw}
+}
+@media (orientation:landscape) and (max-width:625px) {
+  .rk.linked .rk-ribbon {margin-right:auto;margin-left:var(--pad);max-width:calc(100% - 31vw)}
+  .rk.linked .rk-reminder {padding:1px}
+  .rk .rk-info .rk-reminder {left:89px;top:35px;width:54px}
+  .rk .rk-tools .rk-btn {display:none}
 }

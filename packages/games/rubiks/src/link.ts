@@ -1,5 +1,5 @@
 import { poseOf, type Pose } from './cube'
-import { confirm, done, player, type Player } from './playback'
+import { confirm, done, mirror, player, type Player } from './playback'
 import { correction } from './solver'
 import { Stability } from './scan'
 import { signature, Tracker, type Reading, type Tracking } from './tracker'
@@ -44,7 +44,9 @@ export function ready(s:Player, link?:Reading) {
 }
 
 export function sync(s:Player,read:Reading) {
-  if (s.mode!=='Imitate' || !s.playing || done(s)) return s
+  if (s.mode!=='Imitate') return s
+  if (read.status==='turned' && (s.live || done(s))) return mirror(s,read.state)
+  if (!s.playing || done(s)) return s
   if (read.status==='unexpected' && read.move && !s.confirmed) {
     const repair=correction(s.p,s.index,read.move)
     if (repair.start===read.state) return {...player(repair,'Imitate',s.epoch+1),playing:true}

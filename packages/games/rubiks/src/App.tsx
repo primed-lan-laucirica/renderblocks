@@ -8,7 +8,7 @@ import { cameraMessage, feedback, ready, trusted } from './link'
 import { changeMode, currentMove, done, finish, jump, manual, mark, player, selected, shown, toggle, type Mode, type Player } from './playback'
 import { Scanner } from './Scanner'
 import { faceName, lesson, mixed, orientedMove, solve, type Plan } from './solver'
-import { Teacher } from './Teacher'
+import { Cue, Teacher } from './Teacher'
 import { useTwin, type Twin } from './useTwin'
 import './rubiks.css'
 
@@ -23,7 +23,8 @@ function LensPanel({t,s}:{t:Twin;s:Player}) {
   return <aside className="rk-camera" aria-label="Live view">
     <div className="rk-feed">
       <Camera key={t.attempt} n={s.p.size} lens={t.lens} palette={t.palette} calibrate={!!scan?.tune}
-        onFrame={t.onFrame} onStatus={t.onStatus}/>
+        onFrame={t.onFrame} onStatus={t.onStatus}
+        onFacing={actual=>{if(actual!==t.lens)t.setAcross(actual==='user')}}/>
       {scan && <div className="rk-meter"><i style={{width:(100*t.progress)+'%'}}/></div>}
       <Btn label="Switch camera" icon="flip" onClick={t.flip}/>
       {!scan && <Btn label="Stop camera" icon="close" onClick={t.disconnect}/>}
@@ -31,9 +32,10 @@ function LensPanel({t,s}:{t:Twin;s:Player}) {
     {reading && <>
       <div className={'rk-signal'+(aligned?' good':'')} role="status"><i/>{prompt}</div>
       <div className="rk-link-actions">
+        {live && <Btn label="Show my cube" icon="view" disabled={!aligned} aria-pressed={s.live}
+          onClick={t.showMine}>My cube</Btn>}
         {live ? <Btn label="Solve from physical cube" disabled={!aligned} icon="cube" onClick={()=>t.imitate(true)}>Solve</Btn> :
           <Btn label="Restart camera" icon="restart" onClick={t.retry}/>}
-        <Btn label="Scan again" icon="imitate" onClick={()=>t.startScan()}/>
       </div>
     </>}
   </aside>
@@ -53,7 +55,7 @@ export default function App({services}:GameProps) {
   const active=imitation && s.playing && !done(s)
   const synced=ready(s,t.reading)
   const paused=!!panel || !!t.scan || (active && !synced)
-  const move=currentMove(s)
+  const move=s.live ? undefined : currentMove(s)
   const relative=move ? orientedMove(move,pose) : undefined
   const back=()=>{
     if (panel) setPanel(undefined)
@@ -86,9 +88,11 @@ export default function App({services}:GameProps) {
     if (imitation) set({...jump(s,s.index+Number(s.waiting)),mode:'Follow'})
     setPose(p)
   }
-  const title=s.edit?'Free play':done(s)?'Solved':q?.stage
+  const title=s.edit?'Free play':done(s)?'Solved':s.live?'My cube':q?.stage
   const locked=!!s.edit
   const run=!paused && s.playing && !s.waiting
+  const needsAngle=t.reading?.status==='hidden' || t.reading?.status==='uncertain'
+  const onPlay=()=>set(s.waiting ? jump(s,s.index,true) : toggle(s))
   return <div className={'rk'+(t.scan?' scanning':'')+(t.reading?' linked':'')} data-size={n}>
     <header className="rk-top">
       <div className="rk-brand">
@@ -116,7 +120,7 @@ export default function App({services}:GameProps) {
             inspect={inspect} running={run}
             onFinish={()=>set(old=>old.epoch===s.epoch?finish(old):old)}
             onTurn={m=>{if(!locked)set(manual(s,m))}} onGrip={grip}
-            onTap={()=>set(s.waiting?jump(s,s.index,true):toggle(s))}/>
+            onTap={onPlay}/>
           <div className="rk-info">
             <button className={'rk-title'+(done(s)?' solved':'')} disabled={!s.p.moves.length} onClick={()=>setPanel('Solution')}>
               {done(s)?<Icon name="check"/>:null}{title}{!!s.p.moves.length && <Icon name="down" size={16}/>}
@@ -125,6 +129,13 @@ export default function App({services}:GameProps) {
               {notation && <b>{mark(relative)}</b>}
               {arrows && <span className={turns(relative)===-1?'inverse':''}><Icon name="clockwise" size={28}/>{turns(relative)===2 && <small>2</small>}</span>}
             </div>}
+            {active && !panel && (needsAngle || (synced && s.waiting)) && <button
+              className={'rk-reminder'+(needsAngle?' angle':'')} aria-label={needsAngle?'Show a side of the cube':'Replay this move'}
+              disabled={needsAngle} onClick={onPlay}>
+              <Cue n={n} state={needsAngle ? t.reading!.state : s.p.states[s.index]} pose={pose}
+                move={needsAngle?undefined:move} teacherView={t.view} speed={speed} arrow={arrows}/>
+              <Icon name={needsAngle?'view':'restart'} size={17}/>
+            </button>}
           </div>
           <div className="rk-tools">
             <div className="rk-group">
@@ -137,7 +148,7 @@ export default function App({services}:GameProps) {
             <Icon name={synced?s.waiting?'turn':'watch':'imitate'}/>
             {synced ? s.waiting?'Your turn':'Watch' : t.reading && trusted(t.reading.status)?'Tap Solve':feedback[t.reading?.status??'lost']}
           </div>}
-          {done(s) && <button className="rk-solved" onClick={mix}><Icon name="mix"/>Mix</button>}
+          {done(s) && !t.reading && <button className="rk-solved" onClick={mix}><Icon name="mix"/>Mix</button>}
         </main>
         <Ribbon s={s} pose={pose} notation={notation} update={set} show={()=>setPanel('Solution')}/>
         <Bar s={s} update={set} onMode={mode} speed={speed} setSpeed={setSpeed} onMix={mix}/>
