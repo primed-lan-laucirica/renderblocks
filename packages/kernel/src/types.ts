@@ -1,6 +1,6 @@
 import type { ComponentType, ReactNode } from 'react'
 
-export type GameCapability = 'audio' | 'speech' | 'llm' | 'storage'
+export type GameCapability = 'camera' | 'audio' | 'speech' | 'llm' | 'storage'
 
 export interface GameTile {
   /** Tile background color (hex). */

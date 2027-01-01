@@ -10,6 +10,7 @@ import { base10Module } from '@renderblocks/base10/module'
 import { decomposableModule } from '@renderblocks/decomposable/module'
 import { periodicModule } from '@renderblocks/periodic/module'
 import { fractionsModule } from '@renderblocks/fractions/module'
+import { rubiksModule } from '@renderblocks/rubiks/module'
 import { geometryModule } from '@renderblocks/geometry/module'
 import { graphModule } from '@renderblocks/graph/module'
 import { numlineModule } from '@renderblocks/numline/module'
@@ -45,6 +46,7 @@ export const games: GameModule[] = [
   decomposableModule,
   periodicModule,
   fractionsModule,
+  rubiksModule,
   geometryModule,
   graphModule,
   numlineModule,
