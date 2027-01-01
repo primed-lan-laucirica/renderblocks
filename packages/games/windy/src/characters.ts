@@ -5,8 +5,9 @@
  * design — a tall tower catches the wind, a wide square holds its ground —
  * and heavier the bigger its number.
  */
-import { cubeShape, cubeSide, draggable, firstShape, fmt, slots, startSlots, type Shape } from '@renderblocks/designer/shapes'
+import { cubeShape, cubeSide, draggable, firstShape, fmt, slots, startSlots, steps, type Shape } from '@renderblocks/designer/shapes'
 import { DEFAULT_LOOK, fromDesign, visibleLook, type Design, type Look } from '@renderblocks/designer/look'
+import { lineupRanges, MAX_MEMBERS, type SetId } from './sets'
 import { cubeProfile, type Point } from './projection'
 
 export interface Character {
@@ -40,23 +41,63 @@ export function standard(n: bigint): Character {
   return { key: `n-${n}`, n, shape, leftovers: startSlots(shape), look: visibleLook(shape, DEFAULT_LOOK), mine: false }
 }
 
-/** Keep the numeral together with the side length, even at 10,000³. */
-export function numberLabel(n: bigint) {
-  const side = n === 1n ? 1n : cubeSide(n)
+/** Match the equation to the arrangement, including T(1) and 1³. */
+export function numberLabel(entry: bigint | Character) {
+  const n = typeof entry === 'bigint' ? entry : entry.n
   const value = fmt(n)
-  const power = side ? '= ' + fmt(side) + '³' : ''
+  const k = typeof entry !== 'bigint' && entry.shape.kind === 'steps' ? entry.shape.cols : 0n
+  const side = k ? 0n : n === 1n ? 1n : cubeSide(n)
+  const power = k ? '= T(' + fmt(k) + ')' : side ? '= ' + fmt(side) + '³' : ''
   return { value, power, full: power ? value + ' ' + power : value }
 }
 
 /** The cards shown: Numberblocks 1–20. */
 export const STANDARD = Array.from({ length: 20 }, (_, i) => standard(BigInt(i + 1)))
 
-/** A character from its lineup key: "n-<number>" (any number at all) or "mine-<number>" (his design). */
+const lastTriangle = BigInt(MAX_MEMBERS * (MAX_MEMBERS + 1) / 2)
+const stepCount = (n: bigint) => n <= lastTriangle ? steps(n) : 0n
+
+/** The same value can be an ordinary block, a specific design, or one
+ * member of Step Squad. Preserve the choice for each individual rider. */
+export function memberKey(set: SetId, n: number | string) {
+  return set === 'triangular' && stepCount(BigInt(n)) ? 'steps-' + n : 'n-' + n
+}
+
+function staircase(n: bigint): Character | null {
+  const k = stepCount(n)
+  if (!k) return null
+  const shape: Shape = { kind: 'steps', cols: k, rows: k, left: 0n }
+  return { key: 'steps-' + n, n, shape, leftovers: [], look: { ...DEFAULT_LOOK, arms: 'none', legs: 'none' }, mine: false }
+}
+
 export function fromKey(key: string, mine: Character[]): Character | null {
-  const m = /^(n|mine)-(\d+)$/.exec(key)
+  const m = /^(n|mine|steps)-([1-9]\d*)$/.exec(key)
   if (!m) return null
   if (m[1] === 'mine') return mine.find((c) => c.key === key) ?? null
-  return BigInt(m[2]) >= 1n ? standard(BigInt(m[2])) : null
+  const n = BigInt(m[2])
+  return m[1] === 'steps' ? staircase(n) : standard(n)
+}
+
+/** Older versions stored only the number. Recognize an intact Add All
+ * preset once. Leave single numbers, Designer items and partial runs alone. */
+export function restoreLineup(saved: unknown, mine: Character[], legacy: boolean): string[] {
+  if (!Array.isArray(saved)) return []
+  const keys = saved.filter((k): k is string => typeof k === 'string')
+    .map(k => k.replace(/^std-/, 'n-'))
+    .filter(k => /^n-[1-9]\d*$/.test(k) || fromKey(k, mine) !== null)
+  if (!legacy || !keys.includes('n-3')) return keys
+  const sizes = new Set(lineupRanges('triangular').map(r => Math.floor((Math.sqrt(8 * r.to + 1) - 1) / 2)))
+  for (let i = 0; i < keys.length; i++) {
+    if (keys[i] !== 'n-1' || keys[i + 1] !== 'n-3') continue
+    let k = 1
+    while (keys[i + k - 1] === 'n-' + (k * (k + 1) / 2)) k++
+    const length = k - 1
+    if (sizes.has(length)) {
+      for (let j = i; j < i + length; j++) keys[j] = keys[j].replace(/^n-/, 'steps-')
+    }
+    i += length - 1
+  }
+  return keys
 }
 
 /** His Designer characters (newest numbers first), from the shared "designs" record. */
@@ -93,6 +134,13 @@ export function body(c: Character): { rects: Rect[]; hull?: Point[]; x0: number;
   const cols = Number(s.cols)
   const rows = Number(s.rows)
   const rects: Rect[] = []
+  // Rapier already uses a convex hull above 24 columns. Its five outer
+  // vertices are known directly, without allocating 50,005,000 rectangles
+  // across a full lineup. The drawing still uses the exact step count.
+  if (s.kind === 'steps' && !c.mine && cols > 24) {
+    const hull = [{ x: 0, y: 0 }, { x: cols, y: 0 }, { x: cols, y: cols }, { x: cols - 1, y: cols }, { x: 0, y: 1 }]
+    return { rects, hull, x0: 0, x1: cols, y0: 0, y1: cols, scale: Math.min(1, MAX_SIZE / cols) }
+  }
   if (s.kind === 'steps') for (let k = 0; k < cols; k++) rects.push({ x: k, y: 0, w: 1, h: k + 1 })
   else if (rows > 0) rects.push({ x: 0, y: 0, w: cols, h: rows })
   if (draggable(s) && c.leftovers.length) {

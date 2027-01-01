@@ -55,7 +55,7 @@ function block(ctx: CanvasRenderingContext2D, x: number, y: number, fill: string
 }
 
 /** Index ranges of one band, split into its rainbow parts for a 7. */
-function bandParts(b: Band): { start: bigint; count: bigint; fill: string; edge: string | null }[] {
+export function bandParts(b: Band): { start: bigint; count: bigint; fill: string; edge: string | null }[] {
   if (b.place === 0 && (b.digit === 7 || b.digit === 9)) {
     return Array.from({ length: b.digit }, (_, j) => ({ start: b.start + BigInt(j), count: 1n, ...bandColour(b, 0, j) }))
   }
@@ -212,8 +212,13 @@ export function drawBody(ctx: CanvasRenderingContext2D, n: bigint, s: Shape, lef
   const total = n
   const draggableLeft = leftovers.length > 0
   const mainCount = draggableLeft ? total - s.left : total
-  if (total <= BigInt(PER_BLOCK) || s.kind === 'steps') {
-    // Block by block (steps are always few enough columns to draw this way).
+  if (s.kind === 'steps' && total > BigInt(PER_BLOCK)) {
+    // Draw a tall saved staircase directly, without visiting every block first.
+    ctx.fillStyle = bandColour(bs[0], 0).fill
+    for (let c = 0; c < Number(s.cols); c++) ctx.fillRect(c, 0, 1, c + 1)
+    return
+  }
+  if (total <= BigInt(PER_BLOCK)) {
     const count = Number(total)
     const slotCells = slots(s)
     for (let i = 0; i < count; i++) {
@@ -228,18 +233,8 @@ export function drawBody(ctx: CanvasRenderingContext2D, n: bigint, s: Shape, lef
         if (cell) block(ctx, cell.col, cell.row, fill, edge, px)
         continue
       }
-      if (s.kind === 'steps' && count > PER_BLOCK) {
-        // Big step squads: draw each column as one strip below.
-        continue
-      }
       const c = cellOf(s, i)
       block(ctx, c.col, c.row, fill, edge, px)
-    }
-    if (s.kind === 'steps' && count > PER_BLOCK) {
-      for (let c = 0; c < Number(s.cols); c++) {
-        ctx.fillStyle = bandColour(bs[0], 0).fill
-        ctx.fillRect(c, 0, 1, c + 1)
-      }
     }
   } else {
     // Bands of colour, then a grid while the blocks are big enough to see.

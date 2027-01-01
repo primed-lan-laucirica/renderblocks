@@ -2,7 +2,7 @@
  * A character needs at least one block, so only positive ranges apply. */
 import { defaultRange, MAX_MEMBERS, rangesFor, sameRange, spawnNumbers, type NumberRange, type SetId } from '@renderblocks/lava/sets'
 
-export { ALL_SETS, isCubeSet, sameRange, type NumberRange, type SetId } from '@renderblocks/lava/sets'
+export { ALL_SETS, MAX_MEMBERS, isCubeSet, sameRange, type NumberRange, type SetId } from '@renderblocks/lava/sets'
 
 export const lineupRanges = (set: SetId) => rangesFor(set, MAX_MEMBERS, true)
 

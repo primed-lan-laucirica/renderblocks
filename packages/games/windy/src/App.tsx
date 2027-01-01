@@ -4,7 +4,7 @@ import { SequenceBar } from '@renderblocks/lava/SequenceBar'
 import { featureUnit } from '@renderblocks/designer/draw'
 import { drawCharacter, drawPortrait } from './draw'
 import { fmt } from '@renderblocks/designer/shapes'
-import { fromKey, fromShared, numberLabel, type Character } from './characters'
+import { fromKey, fromShared, memberKey, numberLabel, restoreLineup, type Character } from './characters'
 import { ALL_SETS, lineupFor, lineupRanges, rangeForSet, rangeLabel, sameRange, type NumberRange, type SetId } from './sets'
 import { GRAVITY, initPhysics, riderBounds, STEP, Town, type Rider } from './sim'
 import { drawTown, shadow } from './scene'
@@ -35,7 +35,7 @@ function Portrait({ c }: { c: Character }) {
     watch.observe(el)
     return () => watch.disconnect()
   }, [c])
-  return <canvas ref={ref} aria-hidden="true" data-shape={c.shape.kind} data-depth={String(c.shape.kind === 'cube' ? c.shape.deep ?? c.shape.cols : 1n)} className="w-full h-full" />
+  return <canvas ref={ref} aria-hidden="true" data-shape={c.shape.kind} data-cols={String(c.shape.cols)} data-depth={String(c.shape.kind === 'cube' ? c.shape.deep ?? c.shape.cols : 1n)} className="w-full h-full" />
 }
 
 /**
@@ -45,19 +45,13 @@ function Portrait({ c }: { c: Character }) {
  */
 function App({ services }: GameProps) {
   const mine = useMemo(() => fromShared(services.shared.get('designs')), [services])
-  // The lineup: keys in order, repeats allowed, no limit ("n-7" any number, "mine-14" his design).
+  // Each lineup key keeps its own arrangement when sets are mixed.
   const [cast, setCast] = useState<string[]>(() => {
     try {
       // A first visit starts with a few; a cleared lineup stays cleared.
       const raw = services.storage.get('lineup')
       if (raw === null) return ['n-1', 'n-4', 'n-7', 'n-9', 'n-10']
-      const saved: unknown = JSON.parse(raw)
-      if (Array.isArray(saved)) {
-        return saved.filter((k): k is string => typeof k === 'string')
-          .map(k => k.replace(/^std-/, 'n-'))
-          .filter(k => /^n-[1-9]\d*$/.test(k) || mine.some(c => c.key === k))
-      }
-      return []
+      return restoreLineup(JSON.parse(raw), mine, services.storage.get('lineupShapes') === null)
     } catch {
       return ['n-1', 'n-4', 'n-7', 'n-9', 'n-10']
     }
@@ -68,7 +62,10 @@ function App({ services }: GameProps) {
   const [set, setSet] = useState<SetId>('integers')
   const [range, setRange] = useState<NumberRange>({ from: 1, to: 25 })
   const members = useMemo(() => lineupFor(set, range), [set, range])
-  useEffect(() => services.storage.set('lineup', JSON.stringify(cast)), [services, cast])
+  useEffect(() => {
+    services.storage.set('lineup', JSON.stringify(cast))
+    services.storage.set('lineupShapes', '1')
+  }, [services, cast])
 
   const chosen = useMemo(() => playing ? cast.map((k) => fromKey(k, mine)).filter((c): c is Character => !!c) : [], [playing, cast, mine])
   const setName = ALL_SETS.find((x) => x.id === set)?.name ?? ''
@@ -104,7 +101,7 @@ function App({ services }: GameProps) {
   }
   const card = (c: Character) => {
     const total = counts.get(c.key) ?? 0
-    const { value, power, full } = numberLabel(c.n)
+    const { value, power, full } = numberLabel(c)
     const stacked = !!power && value.length > 7
     // Leave room for the exponent and commas, even on the narrowest cards.
     const width = value.length + (stacked ? 0 : power.length * 0.68)
@@ -133,7 +130,7 @@ function App({ services }: GameProps) {
       <section className="wy-line" aria-label="Lineup">
         <span className="wy-total"><Icon name="people" />{cast.length.toLocaleString('en-US')}</span>
         <LineupStrip line={line} cast={cast} chip={(k, i) => {
-          const label = numberLabel(BigInt(k.split('-')[1]))
+          const label = numberLabel(fromKey(k, mine)!)
           return (
             <button key={`${k}-${i}`} type="button" data-mine={k.startsWith('mine')}
               aria-label={`Remove ${k.startsWith('mine') ? 'my ' : ''}${label.value}`}
@@ -145,7 +142,7 @@ function App({ services }: GameProps) {
         <button type="button" className="wy-clear" onClick={() => setCast([])} disabled={!cast.length}>Clear</button>
       </section>
       <div className="wy-scroll">
-        <SetPicker set={set} range={range} numbers={members} onSet={setSet} onRange={setRange} onAdd={(ns) => add(...ns.map((n) => `n-${n}`))} />
+        <SetPicker set={set} range={range} numbers={members} onSet={setSet} onRange={setRange} onAdd={(ns) => add(...ns.map((n) => memberKey(set, n)))} />
         {mine.length > 0 && (
           <section className="wy-mine">
             <h2>Mine <small>from Designer</small></h2>
@@ -154,13 +151,13 @@ function App({ services }: GameProps) {
         )}
         <section>
           <h2>{setName} <small>{rangeLabel(range)}</small></h2>
-          <NumberCards key={set + range.to} numbers={members} wide={range.to >= 1_000_000_000} card={card} />
+          <NumberCards key={set + range.to} set={set} numbers={members} wide={range.to >= 1_000_000_000} card={card} />
         </section>
       </div>
       {keypad && (
         <Keypad onDone={(n) => {
           setKeypad(false)
-          if (n) add(`n-${n}`)
+          if (n) add(memberKey(set, n))
         }} />
       )}
     </main>
@@ -421,7 +418,7 @@ function Play({ cast, storage, onLineup }: { cast: Character[]; storage: GamePro
         const hat = r.c.look.hat
         const lift = hat === 'none' ? 0 : (hat === 'party' ? 1.5 : 0.84) * featureUnit(r.c.shape) * s * scale
         let sy = oy - top * scale - size * 0.4 - lift + bob
-        const { value, power } = numberLabel(r.c.n)
+        const { value, power } = numberLabel(r.c)
         const sub = power ? Math.max(12, Math.round(size * 0.68)) : 0
         const mainFont = `900 ${Math.round(size)}px Nunito, system-ui, sans-serif`
         const subFont = `900 ${sub}px Nunito, system-ui, sans-serif`
@@ -476,7 +473,7 @@ function Play({ cast, storage, onLineup }: { cast: Character[]; storage: GamePro
         const top = all.slice(0, town.long ? 1 : 5)
         const f = focus.current
         if (!town.long && f && !top.includes(f)) top.push(f)
-        const scores = top.map(r => ({ label: numberLabel(r.c.n), best: Math.floor(r.best), rank: all.indexOf(r) + 1 }))
+        const scores = top.map(r => ({ label: numberLabel(r.c), best: Math.floor(r.best), rank: all.indexOf(r) + 1 }))
         const wide = scores.some(b => b.label.value.length > 8)
         setBoard(wide ? scores.slice(0, Math.max(1, Math.floor((w - 160) / 190))) : scores)
       }
@@ -541,7 +538,7 @@ function Play({ cast, storage, onLineup }: { cast: Character[]; storage: GamePro
         </button>
       </div>
       {cast.length > 200 && <SequenceBar index={position} length={cast.length} onSeek={seek}
-        caption={numberLabel(cast[position].n).full} />}
+        caption={numberLabel(cast[position]).full} />}
       {board.length > 0 && <div className="wy-board" aria-label="Distance in blocks">
         {board.map((b, i) => (
           <div key={`${b.label.value}-${i}`} title={b.label.full}>
@@ -554,7 +551,7 @@ function Play({ cast, storage, onLineup }: { cast: Character[]; storage: GamePro
       {edges.map(({ side, items, more }) => items.length > 0 && (
         <div className={`wy-edge wy-${side}`} key={side}>
           {items.map(i => {
-            const { value: n, power } = numberLabel(cast[i].n)
+            const { value: n, power } = numberLabel(cast[i])
             return (
               <button key={i} type="button" aria-label={`Follow ${n} to the ${side}`}
                 onClick={() => seek(i)}>

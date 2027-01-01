@@ -2,6 +2,7 @@ import { bounds, depthOf, drawBody, drawFeatures, featureUnit } from '@renderblo
 import { bandColour, bands, colourOf, isLargeCube } from '@renderblocks/designer/shapes'
 import type { Character, Rect } from './characters'
 import { body } from './characters'
+import { drawStairs } from './stairs'
 
 type Brush = CanvasRenderingContext2D
 type Geo = ReturnType<typeof body>
@@ -113,10 +114,13 @@ function facets(g: Brush, c: Character, px: number, angle: number) {
 /** Both the chooser and the town use the same shape, look and projection. */
 export function drawCharacter(g: Brush, c: Character, geo: Geo, px: number, angle = 0, wave = 0) {
   g.save()
-  if (!geo.hull) slab(g, c, geo, px)
-  drawBody(g, c.n, c.shape, c.leftovers, px)
-  if (geo.hull) facets(g, c, px, angle)
-  drawFeatures(g, c.n, c.shape, c.leftovers, c.look, wave)
+  if (c.shape.kind === 'steps' && !c.mine) drawStairs(g, c, px)
+  else {
+    if (c.shape.kind !== 'cube') slab(g, c, geo, px)
+    drawBody(g, c.n, c.shape, c.leftovers, px)
+    if (c.shape.kind === 'cube') facets(g, c, px, angle)
+    drawFeatures(g, c.n, c.shape, c.leftovers, c.look, wave)
+  }
   g.restore()
 }
 
@@ -130,7 +134,7 @@ export function drawPortrait(g: Brush, c: Character, w: number, h: number, dpr: 
   const x0 = Math.min(geo.x0 - arms, -hat)
   const x1 = Math.max(geo.x1 + arms, Number(c.shape.cols) + hat + rim)
   const y0 = c.look.legs === 'long' ? b.y0 : c.look.legs === 'none' ? -0.08 * u : -0.65 * u
-  const y1 = geo.y1 + extra + (geo.hull ? 0 : rim)
+  const y1 = geo.y1 + extra + (c.shape.kind === 'cube' ? 0 : rim)
   const scale = Math.min(w / (x1 - x0), h / (y1 - y0)) * 0.95
   g.setTransform(scale * dpr, 0, 0, -scale * dpr, (w - (x0 + x1) * scale) * dpr / 2, (h + (y0 + y1) * scale) * dpr / 2)
   drawCharacter(g, c, geo, scale)

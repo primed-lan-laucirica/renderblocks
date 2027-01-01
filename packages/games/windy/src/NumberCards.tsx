@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { standard, type Character } from './characters'
+import { fromKey, memberKey, type Character } from './characters'
+import type { SetId } from './sets'
 
 // Native scrolling over the full list. Only the nearby rows need canvases
 // or buttons. Measure the real CSS tracks so rotation and font changes agree
@@ -43,10 +44,10 @@ function useWindow(ref: RefObject<HTMLDivElement | null>, count: number, horizon
   return span
 }
 
-export function NumberCards({ numbers, wide, card }: { numbers: number[]; wide: boolean; card: (c: Character) => ReactNode }) {
+export function NumberCards({ set, numbers, wide, card }: { set: SetId; numbers: number[]; wide: boolean; card: (c: Character) => ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
   const { start, end, before, after } = useWindow(ref, numbers.length, false)
-  const cards = useMemo(() => numbers.slice(start, end).map(n => standard(BigInt(n))), [numbers, start, end])
+  const cards = useMemo(() => numbers.slice(start, end).map(n => fromKey(memberKey(set, n), [])!), [set, numbers, start, end])
   return (
     <div className="wy-grid" ref={ref} data-wide={wide} data-count={numbers.length}
       style={{ paddingTop: before, paddingBottom: after, overflowAnchor: 'none' }}>

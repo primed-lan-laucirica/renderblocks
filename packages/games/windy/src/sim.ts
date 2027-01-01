@@ -131,8 +131,8 @@ export class Town {
       const oy = roof.y - geo.y0 * s + 0.01
       const active = !this.long || ox <= 160
       const rb = this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setEnabled(active).setTranslation(ox, oy).setCcdEnabled(true).setLinearDamping(0.05).setAngularDamping(0.15))
-      // Cubes hit the roof on their actual six-sided outline. They keep
-      // the mass of all k³ cells, including those behind the front face.
+      // Cubes and tall staircases supply their outline directly. Density
+      // always follows the number of blocks, even for a scaled-down body.
       const area = geo.hull ? areaOf(geo.hull, s) : geo.rects.reduce((a, r) => a + r.w * s * (r.h * s), 0)
       const boxes = geo.rects.length > 24 ? [{ x: geo.x0, y: geo.y0, w: geo.x1 - geo.x0, h: geo.y1 - geo.y0 }] : geo.rects
       const outline = (geo.hull ?? boxes.flatMap(({ x, y, w, h }) => [{ x, y }, { x: x + w, y }, { x, y: y + h }, { x: x + w, y: y + h }]))

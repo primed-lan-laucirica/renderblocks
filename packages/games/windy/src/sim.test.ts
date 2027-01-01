@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { mass, standard } from './characters'
+import { fromKey, mass, memberKey, standard } from './characters'
 import { project } from './projection'
 import { initPhysics, riderBounds, Town } from './sim'
 
@@ -16,6 +16,32 @@ const maxSpin = (t: Town) => Math.max(...t.riders.map((r) => Math.abs(r.rb.angve
 const maxTwist = (t: Town) => Math.max(...t.riders.map((r) => Math.abs((r.rb as unknown as { userTorque(): number }).userTorque())))
 
 describe('the town physics', () => {
+  it('places small and giant Step Squad bodies on the roof without filling the empty corner', () => {
+    const town = new Town(Array.from({ length: 10000 }, (_, i) =>
+      fromKey(memberKey('triangular', (i + 1) * (i + 2) / 2), [])!))
+    try {
+      town.setWind(false)
+      for (const k of [4, 8, 24, 25, 100, 10000]) {
+        const r = town.riders[k - 1]
+        town.lookAt(r.cur.x)
+        run(town, 0.6)
+        expect(r.c.n).toBe(BigInt(k * (k + 1) / 2))
+        expect(r.geo.rects.length).toBe(k <= 24 ? k : 0)
+        expect(r.cols.length).toBe(k <= 24 ? k : 1)
+        expect(riderBounds(r, r.cur).lo).toBeCloseTo(6, 1)
+        expect(r.rb.mass() / mass(r.c.n)).toBeCloseTo(1, 3)
+        const size = r.geo.scale * k
+        const at = (x: number, y: number) => r.cols.some(col => col.containsPoint({
+          x: r.cur.x + x * size, y: r.cur.y + y * size,
+        }))
+        expect(at(0.1, 0.9)).toBe(false)
+        expect(at(0.9, 0.8)).toBe(true)
+      }
+    } finally {
+      town.dispose()
+    }
+  })
+
   it('keeps a single ordered trillion-cube lineup through far seeks, gusts and return trips', () => {
     const town = new Town(Array.from({ length: 10_000 }, (_, i) => standard(BigInt(i + 1) ** 3n)))
     try {

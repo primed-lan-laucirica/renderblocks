@@ -73,7 +73,8 @@ describe('the wind', () => {
   })
 })
 
-import { numberLabel } from './characters'
+import { memberKey, numberLabel, restoreLineup } from './characters'
+import { columnColours } from './stairs'
 import { ALL_SETS, lineupFor, lineupRanges, rangeForSet } from './sets'
 
 describe('LavaBlocks sets as lineups', () => {
@@ -114,5 +115,53 @@ describe('LavaBlocks sets as lineups', () => {
   })
   it('skips zero and negatives', () => {
     expect(lineupFor('evens', { from: -3, to: 10 })).toEqual([2, 4, 6, 8, 10])
+  })
+})
+
+describe('Step Squad', () => {
+  it('keeps all 10,000 triangular numbers as staircases through selection, saving and play', () => {
+    const range = lineupRanges('triangular').at(-1)!
+    expect(range).toEqual({ from: 1, to: 50_005_000 })
+    const keys = lineupFor('triangular', range).map(n => memberKey('triangular', n))
+    const saved = restoreLineup(JSON.parse(JSON.stringify(keys)), [], false)
+    expect(saved).toHaveLength(10000)
+    expect(saved.every((key, i) => {
+      const c = fromKey(key, [])!
+      const k = BigInt(i + 1)
+      return c.key === key && c.n === k * (k + 1n) / 2n && c.shape.kind === 'steps' &&
+        c.shape.cols === k && c.shape.rows === k && !c.shape.left
+    })).toBe(true)
+    expect(numberLabel(fromKey(saved.at(-1)!, [])!).full).toBe('50,005,000 = T(10,000)')
+  })
+
+  it('keeps each selection independent even where the numbers coincide', () => {
+    const ten = fromKey(memberKey('triangular', '10'), [])!
+    expect(body(ten).rects.map(r => r.h)).toEqual([1, 2, 3, 4])
+    expect(numberLabel(ten).full).toBe('10 = T(4)')
+    expect(numberLabel(fromKey(memberKey('triangular', 1), [])!).full).toBe('1 = T(1)')
+    expect(numberLabel(fromKey(memberKey('cubes', 1), [])!).full).toBe('1 = 1³')
+    expect(fromKey(memberKey('triangular', 36), [])!.shape).toMatchObject({ kind: 'steps', cols: 8n })
+    expect(fromKey(memberKey('squares', 36), [])!.shape.kind).toBe('square')
+    expect(fromKey(memberKey('integers', 10), [])!.shape.kind).toBe('rectangle')
+    expect(memberKey('triangular', '11')).toBe('n-11')
+    expect(restoreLineup(['steps-0', 'steps-7', 'steps-36', 'n-36', 'steps-36'], [], false))
+      .toEqual(['steps-36', 'n-36', 'steps-36'])
+  })
+
+  it('recognizes complete pre-update presets once, leaving other arrangements alone', () => {
+    const preset = lineupFor('triangular', { from: 1, to: 100 })
+    const before = ['std-1', 'n-4', ...preset.map(n => 'n-' + n), 'n-36', 'n-1', 'n-3', 'n-6']
+    const after = ['n-1', 'n-4', ...preset.map(n => 'steps-' + n), 'n-36', 'n-1', 'n-3', 'n-6']
+    expect(restoreLineup(before, [], true)).toEqual(after)
+    expect(restoreLineup(after, [], false)).toEqual(after)
+    expect(restoreLineup(['n-1', 'n-3', 'n-6', 'n-10'], [], false)).toEqual(['n-1', 'n-3', 'n-6', 'n-10'])
+  })
+
+  it('shows each column in its own number colours with the rainbow at seven', () => {
+    for (const k of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 17, 100, 512]) {
+      expect(columnColours(k).reduce((sum, p) => sum + p.count, 0n)).toBe(BigInt(k))
+    }
+    expect(new Set(columnColours(7).map(p => p.fill)).size).toBe(7)
+    expect(new Set([1, 2, 3, 4].map(k => columnColours(k)[0].fill)).size).toBe(4)
   })
 })
