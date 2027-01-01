@@ -1,8 +1,7 @@
-import { bounds, depthOf, drawBody, drawFeatures, featureUnit, PER_BLOCK } from '@renderblocks/designer/draw'
-import { bandColour, bands, colourOf } from '@renderblocks/designer/shapes'
+import { bounds, depthOf, drawBody, drawFeatures, featureUnit } from '@renderblocks/designer/draw'
+import { bandColour, bands, colourOf, isLargeCube } from '@renderblocks/designer/shapes'
 import type { Character, Rect } from './characters'
 import { body } from './characters'
-import { faceTransform } from './projection'
 
 type Brush = CanvasRenderingContext2D
 type Geo = ReturnType<typeof body>
@@ -84,23 +83,16 @@ function facets(g: Brush, c: Character, px: number, angle: number) {
   g.fillStyle = 'rgba(17,40,84,' + (0.13 + light * 0.045) + ')'
   g.fill()
   g.save()
-  // At medium sizes Designer fades its fine grid. Retain the visible
-  // divisions at phone scale, without iterating over giant hidden layers.
-  if (px >= 2.1 && k <= 128) {
-    const fine = c.n <= BigInt(PER_BLOCK) && px >= 3
+  // The shared solid-cube grid already wraps all three faces. Only
+  // reinforce the front of the small individually outlined blocks.
+  if (!isLargeCube(c.shape) && px >= 2.1) {
     g.strokeStyle = '#172649'
-    g.globalAlpha *= fine ? 0.23 : 0.34
-    g.lineWidth = (fine ? 0.86 : 0.7) / px
+    g.globalAlpha *= 0.23
+    g.lineWidth = 0.86 / px
     g.beginPath()
     for (let i = 1; i < k; i++) {
-      const z = i * d / k
       g.moveTo(i, 0); g.lineTo(i, k)
-      if (!fine) g.lineTo(i + d, k + d)
       g.moveTo(0, i); g.lineTo(k, i)
-      if (!fine) g.lineTo(k + d, i + d)
-      if (!fine && px >= 4) {
-        g.moveTo(z, k + z); g.lineTo(k + z, k + z); g.lineTo(k + z, z)
-      }
     }
     g.stroke()
   }
@@ -121,8 +113,7 @@ function facets(g: Brush, c: Character, px: number, angle: number) {
 /** Both the chooser and the town use the same shape, look and projection. */
 export function drawCharacter(g: Brush, c: Character, geo: Geo, px: number, angle = 0, wave = 0) {
   g.save()
-  if (geo.hull) faceTransform(g, c.shape)
-  else slab(g, c, geo, px)
+  if (!geo.hull) slab(g, c, geo, px)
   drawBody(g, c.n, c.shape, c.leftovers, px)
   if (geo.hull) facets(g, c, px, angle)
   drawFeatures(g, c.n, c.shape, c.leftovers, c.look, wave)

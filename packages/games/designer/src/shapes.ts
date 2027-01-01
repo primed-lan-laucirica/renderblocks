@@ -65,6 +65,9 @@ export function cubeSide(n: bigint): bigint {
   return k >= 2n && k * k * k === n ? k : 0n
 }
 
+/** Large solid cubes rest on their base. A flat layout of the same value still has limbs. */
+export const isLargeCube = (shape: Shape) => shape.kind === 'cube' && shape.cols >= 5n
+
 /** The same cube for Designer and Windy, without searching for unrelated rectangles. */
 export function cubeShape(n: bigint): Shape | undefined {
   const side = cubeSide(n)
@@ -129,7 +132,7 @@ export const fmt = (n: bigint) => n.toLocaleString('en-US')
 
 /** "13 = 3 × 4 + 1", "10 = 1 + 2 + 3 + 4", "16 = 4 × 4", "27 = 3 × 3 × 3". */
 export function readout(n: bigint, s: Shape): string {
-  if (s.kind === 'cube') return `${fmt(n)} = ${fmt(s.cols)} × ${fmt(s.rows)} × ${fmt(s.deep ?? s.cols)}`
+  if (s.kind === 'cube') return `${fmt(n)} = ${fmt(s.cols)}³ = ${fmt(s.cols)} × ${fmt(s.rows)} × ${fmt(s.deep ?? s.cols)}`
   if (s.kind === 'steps') {
     const parts = s.cols <= 6n ? Array.from({ length: Number(s.cols) }, (_, i) => String(i + 1)).join(' + ') : `1 + 2 + … + ${fmt(s.cols)}`
     return `${fmt(n)} = ${parts}`

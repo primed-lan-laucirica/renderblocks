@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { fmt, MOST_LOOSE, MOST_SQUARES, pairOf, slidersOf, tens, basesOf, bigStartsOf, divisors, MAX_SIDE, MOST_COPIES, nearStarts, startOf, typedStart, arrange, cellOf, CHAINS, choicesFor, count, cube, isCube, shell, factorsOf, hasStar, isRect, labelOf, MAX_K, optionsFor, rect, same, sidesOf, sliderOf, sneezeOf, spanOf, stairs, startsOf, sumOf, trailOf, unitOf, valueOf, written, type ChainId, type Shape } from './chains'
+import { sequenceKeys, pageContaining, startPage, fmt, MOST_LOOSE, MOST_SQUARES, pairOf, slidersOf, tens, basesOf, bigStartsOf, divisors, MAX_SIDE, MOST_COPIES, nearStarts, startOf, typedStart, arrange, cellOf, CHAINS, choicesFor, count, cube, isCube, shell, factorsOf, hasStar, isRect, labelOf, MAX_K, optionsFor, rect, same, sidesOf, sliderOf, sneezeOf, spanOf, stairs, startsOf, sumOf, trailOf, unitOf, valueOf, written, type ChainId, type Shape } from './chains'
 import { initPhysics } from '../sim'
 import { boxOf, RoadStage, STEP } from './stage'
 
@@ -791,5 +791,35 @@ describe('times and divide (Lan, Dec 13)', () => {
     expect(typedStart('table', 1, 1)).toBeNull()
     expect(typedStart('table', 7)).toBeNull()
     expect(startOf('table', pairOf(30, 30)).shape).toEqual(rect(30, 30))
+  })
+})
+
+describe('Complete Sneeze number pages', () => {
+  it('lists every splittable side, including 13³ and 18³ and the last partial page', () => {
+    const sides = Array.from({ length: 9999 }, (_, i) => i + 2)
+    const keys = sequenceKeys('cubes')
+    expect(keys).toEqual(sides.map(k => k ** 3))
+    expect(sequenceKeys('corner')).toEqual(sides.map(k => k * k))
+    expect(sequenceKeys('steps')).toEqual(sides.map(k => k * (k + 1) / 2))
+    const first = startPage('cubes', keys, 0)
+    expect(first.starts.map(s => s.key)).toEqual(keys.slice(0, 20))
+    expect(first.starts[11].title).toBe('2,197')
+    expect(first.starts[16].title).toBe('5,832')
+    expect(startPage('cubes', keys, 1).starts[0].key).toBe(22 ** 3)
+    const last = startPage('cubes', keys, pageContaining(keys, 1e12))
+    expect(last.starts.map(s => s.key)).toEqual(keys.slice(-19))
+    expect(last.starts.at(-1)?.title).toBe('1,000,000,000,000')
+  })
+  it('offers all sums, composites and distinct valid powers in order', () => {
+    expect(sequenceKeys('sums')).toEqual(Array.from({ length: 999 }, (_, i) => i + 2))
+    const composites = sequenceKeys('factors')
+    expect(composites).toHaveLength(8770)
+    expect(composites.slice(0, 7)).toEqual([4, 6, 8, 9, 10, 12, 14])
+    expect(composites.at(-1)).toBe(10000)
+    const powers = sequenceKeys('powers')
+    expect(powers.slice(0, 9)).toEqual([4, 8, 9, 16, 25, 27, 32, 36, 49])
+    expect(powers.at(-1)).toBe(1e9)
+    expect(powers.every((n, i) => (!i || n > powers[i - 1]) && typedStart('powers', n)?.key === n)).toBe(true)
+    expect(startPage('table', [], 0).starts).toEqual([])
   })
 })

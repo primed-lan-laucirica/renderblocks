@@ -96,7 +96,7 @@ function App({ services }: GameProps) {
     return true
   }), [services, keypad, playing])
 
-  if (playing) return <Play cast={chosen} storage={services.storage} onLineup={() => setPlaying(false)} onHome={services.exitToHome} />
+  if (playing) return <Play cast={chosen} storage={services.storage} onLineup={() => setPlaying(false)} />
 
   const add = (...keys: string[]) => {
     adding.current = true
@@ -240,7 +240,7 @@ function Keypad({ onDone }: { onDone: (n: string | null) => void }) {
 }
 
 /** The town: everyone blown along, the camera following, a finger to fling with. */
-function Play({ cast, storage, onLineup, onHome }: { cast: Character[]; storage: GameProps['services']['storage']; onLineup: () => void; onHome: () => void }) {
+function Play({ cast, storage, onLineup }: { cast: Character[]; storage: GameProps['services']['storage']; onLineup: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const townRef = useRef<Town | null>(null)
   // Wind on or off (off: they move only when flung), and gravity from a slider; both remembered.
@@ -490,7 +490,7 @@ function Play({ cast, storage, onLineup, onHome }: { cast: Character[]; storage:
       // Designer legs are decorative and can extend beyond the collider.
       // Reserve room for the longest pair so the ledge stays level as we pan.
       feet = town.riders.map(({ c, geo }) => {
-        const leg = c.look.legs === 'long' ? 0.88 : c.look.legs === 'short' ? 0.49 : 0.1
+        const leg = c.look.legs === 'long' ? 0.88 : c.look.legs === 'short' ? 0.49 : 0
         return featureUnit(c.shape) * geo.scale * leg
       })
       deck = Math.max(1.25, Math.max(...feet) + 0.58)
@@ -536,8 +536,9 @@ function Play({ cast, storage, onLineup, onHome }: { cast: Character[]; storage:
     <main className="wy wy-town" data-long={cast.length > 200}>
       <canvas ref={canvas} className="wy-stage" aria-label="Windy town" />
       <div className="wy-nav">
-        <button type="button" onClick={onHome} className="wy-icon" aria-label="Home"><Icon name="back" /></button>
-        <button type="button" onClick={onLineup} className="wy-icon" aria-label="Change the lineup"><Icon name="people" /></button>
+        <button type="button" onClick={onLineup} className="wy-icon wy-back" aria-label="Back to set picker">
+          <Icon name="back" /><Icon name="people" />
+        </button>
       </div>
       {cast.length > 200 && <SequenceBar index={position} length={cast.length} onSeek={seek}
         caption={numberLabel(cast[position].n).full} />}

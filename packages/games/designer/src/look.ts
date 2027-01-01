@@ -3,7 +3,7 @@
  * later read to dress its blocks (Character-Designer-research.md). Numbers
  * are stored as strings, since they can be any size.
  */
-import type { Shape, ShapeKind } from './shapes'
+import { isLargeCube, type Shape, type ShapeKind } from './shapes'
 
 export const EYES = ['oval', 'round', 'sleepy', 'star', 'wink', 'one', 'glasses'] as const
 export const MOUTHS = ['smile', 'grin', 'o', 'tongue', 'flat'] as const
@@ -20,6 +20,12 @@ export interface Look {
 }
 
 export const DEFAULT_LOOK: Look = { eyes: 'oval', mouth: 'smile', arms: 'short', legs: 'short', hat: 'none' }
+
+/** Only change the drawing. Keep the original choices in the saved design
+ * and restore them as soon as a small cube or a flat shape is selected. */
+export function visibleLook(shape: Shape, look: Look): Look {
+  return isLargeCube(shape) ? { ...look, arms: 'none', legs: 'none' } : look
+}
 
 /** The next style of one part (a tap on its button). */
 export function next<K extends keyof Look>(look: Look, part: K): Look {

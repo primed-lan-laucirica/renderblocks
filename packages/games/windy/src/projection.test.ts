@@ -44,8 +44,24 @@ describe('Windy shapes', () => {
     expect(body(fromShared(JSON.stringify({ 27: cube }))[0]).hull).toEqual(body(standard(27n)).hull)
   })
 
+  it('centres the big cubes on their bases without changing saved characters or other shapes', () => {
+    const look: Look = { eyes: 'wink', mouth: 'grin', hat: 'cap', arms: 'wave', legs: 'long' }
+    for (const side of [5n, 13n, 15n, 17n, 10_000n]) {
+      const n = side ** 3n
+      const c = standard(n)
+      expect(c.look).toMatchObject({ arms: 'none', legs: 'none' })
+      const saved = toDesign(n, c.shape, [], look)
+      const [mine] = fromShared(JSON.stringify({ [String(n)]: saved }))
+      expect(mine).toMatchObject({ n, shape: c.shape, mine: true, look: { ...look, arms: 'none', legs: 'none' } })
+      expect(saved.look).toMatchObject({ arms: 'wave', legs: 'long' })
+    }
+    const flat = toDesign(125n, shapesFor(125n)[0], [], look)
+    expect(fromShared(JSON.stringify({ 125: flat }))[0].look).toEqual(look)
+    expect(standard(64n).look).toEqual(DEFAULT_LOOK)
+  })
+
   it('maps the Designer grid to the projected solid and keeps its outer corners above the ground', () => {
-    const { hull, w, h, baseline } = cubeProfile(standard(64n).shape)
+    const { hull, w, h } = cubeProfile(standard(64n).shape)
     for (const x of [0, 4]) for (const y of [0, 4]) for (const z of [0, 4]) {
       const p = project(x, y, z)
       const face = project(x + z * LAYER, y + z * LAYER, 0)
@@ -53,9 +69,11 @@ describe('Windy shapes', () => {
       expect(face.y).toBeCloseTo(p.y)
       expect(p.x).toBeGreaterThanOrEqual(0)
       expect(p.x).toBeLessThanOrEqual(w)
-      expect(p.y + baseline).toBeGreaterThanOrEqual(0)
-      expect(p.y + baseline).toBeLessThanOrEqual(h)
+      expect(p.y).toBeGreaterThanOrEqual(0)
+      expect(p.y).toBeLessThanOrEqual(h)
     }
+    expect(hull.slice(0, 2)).toEqual([{ x: 0, y: 0 }, { x: 4, y: 0 }])
+    expect(hull[5]).toEqual({ x: 0, y: 4 })
     expect(Math.min(...hull.map(p => p.y))).toBeCloseTo(0)
     expect(areaOf(hull, 1)).toBeGreaterThan(16)
     expect(areaOf(hull, 1)).toBeLessThan(w * h)

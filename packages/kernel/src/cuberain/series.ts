@@ -308,7 +308,8 @@ function makeDecimalStepChar(k: number, scalePow: number, idx: number, total: nu
 function makePowerChar(base: number, exp: number, idx: number, total: number): RainCharacter {
   const raw = base ** exp
   const isFrac = exp < 0
-  const places = isFrac ? Math.min(4, Math.max(1, Math.ceil(-exp * Math.log10(base)) + 1)) : 0
+  // The fractional presets halve or divide by ten. Each step needs one more decimal.
+  const places = isFrac ? -exp : 0
   const val = isFrac ? Number(raw.toFixed(places)) : raw
 
   let cols = 1
@@ -442,22 +443,34 @@ const seq = (from: number, to: number): number[] => {
 // 7 Sets matching Sneeze²'s full breadth (Core + Bigger + Tiny/Decimals)
 // ---------------------------------------------------------------------------
 
-const RATOT_SIDES = [4, 8, 16, 32, 64, 100, 200, 400, 600, 800, 1000, 2000, 4000, 8000, 16000, 32000, 64000, 100000]
-const BIG_CUBES_1 = [25, 30, 40, 50, 60, 70, 80, 90, 100]
-const BIG_CUBES_2 = [100, 200, 300, 400, 500, 600, 700, 800, 900, 1000]
-const BIG_CUBES_3 = [1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000]
-const BIG_SQUARES_1 = [25, 30, 40, 50, 60, 70, 80, 90, 100]
-const BIG_SQUARES_2 = [200, 500, 1000, 2000, 3000, 5000, 7500, 10000]
-const BIG_STEPS_1 = [25, 30, 40, 50, 60, 75, 90, 100]
-const BIG_STEPS_2 = [200, 500, 1000, 2000, 5000, 10000]
+function isComposite(n: number): boolean {
+  for (let d = 2; d * d <= n; d++) if (n % d === 0) return true
+  return false
+}
 
-const SMALL_FACTORS = [12, 16, 18, 20, 24, 30, 36, 48, 60, 72, 100]
-const MED_FACTORS = [120, 144, 180, 200, 240, 300, 360, 400]
-const BIG_FACTORS = [500, 600, 720, 840, 1000, 1200, 2000, 2520, 3600, 5000, 5040, 7200, 10000]
+// Do not allocate the tens of thousands of characters in big presets at
+// app startup. Each range is built once, in order, when first requested.
+function lazyRun(build: () => RainCharacter[]) {
+  let cache: RainCharacter[] | undefined
+  return () => cache ??= build()
+}
+
+const RATOT_SIDES = [4, 8, 16, 32, 64, 100, 200, 400, 600, 800, 1000, 2000, 4000, 8000, 16000, 32000, 64000, 100000]
+const BIG_CUBES_1 = lazyRun(() => seq(25, 100).map((s, i, a) => makeCubeChar(s, i, a.length, 0.54, 0.42)))
+const BIG_CUBES_2 = lazyRun(() => seq(100, 1000).map((s, i, a) => makeCubeChar(s, i, a.length, 0.58, 0.55)))
+const BIG_CUBES_3 = lazyRun(() => seq(1000, 10000).map((s, i, a) => makeCubeChar(s, i, a.length, 0.62, 0.65)))
+const BIG_SQUARES_1 = lazyRun(() => seq(25, 100).map((s, i, a) => makeSquareChar(s, i, a.length, 0.52)))
+const BIG_SQUARES_2 = lazyRun(() => seq(200, 10000).map((s, i, a) => makeSquareChar(s, i, a.length, 0.58)))
+const BIG_STEPS_1 = lazyRun(() => seq(25, 100).map((k, i, a) => makeStepChar(k, i, a.length, 0.52)))
+const BIG_STEPS_2 = lazyRun(() => seq(200, 10000).map((k, i, a) => makeStepChar(k, i, a.length, 0.6)))
+
+const SMALL_FACTORS = lazyRun(() => seq(12, 100).filter(isComposite).map((n, i, a) => makeFactorChar(n, i, a.length)))
+const MED_FACTORS = lazyRun(() => seq(120, 400).filter(isComposite).map((n, i, a) => makeFactorChar(n, i, a.length)))
+const BIG_FACTORS = lazyRun(() => seq(500, 10000).filter(isComposite).map((n, i, a) => makeFactorChar(n, i, a.length)))
 
 const SMALL_RECTS: [number, number][] = [[2, 3], [3, 5], [4, 6], [5, 8], [6, 9], [6, 10], [8, 12], [8, 13], [13, 21]]
 const MED_RECTS: [number, number][] = [[12, 20], [15, 25], [16, 24], [18, 48], [20, 30], [21, 34], [34, 55]]
-const FIB_RECTS: [number, number][] = [[2, 3], [3, 5], [5, 8], [8, 13], [13, 21], [21, 34], [34, 55], [55, 89], [89, 144], [144, 233], [233, 377], [610, 987], [2584, 4181]]
+const FIB_RECTS: [number, number][] = [[2, 3], [3, 5], [5, 8], [8, 13], [13, 21], [21, 34], [34, 55], [55, 89], [89, 144], [144, 233], [233, 377], [377, 610], [610, 987], [987, 1597], [1597, 2584], [2584, 4181]]
 const BIG_RECTS: [number, number][] = [[55, 89], [89, 144], [100, 160], [100, 250], [144, 233], [233, 377], [360, 1000], [610, 987], [1000, 1600], [2584, 4181], [6000, 10000]]
 
 export const RAIN_SETS: RainSet[] = [
@@ -514,29 +527,29 @@ export const RAIN_SETS: RainSet[] = [
         badge: '25³–100³',
         stageTheme: 'teal-rain',
         musicStyle: 'cubes-rain2',
-        characters: BIG_CUBES_1.map((s, i, a) => makeCubeChar(s, i, a.length, 0.54, 0.42)),
+        get characters() { return BIG_CUBES_1() },
       },
       {
         id: 'cubes:100-1000',
         setId: 'cubes',
         tier: 'big',
         title: 'Million to Billion',
-        subtitle: '1M → 1,000,000,000',
+        subtitle: '1,000,000 → 1,000,000,000',
         badge: '100³–1,000³',
         stageTheme: 'storm-night',
         musicStyle: 'cubes-epic3',
-        characters: BIG_CUBES_2.map((s, i, a) => makeCubeChar(s, i, a.length, 0.58, 0.55)),
+        get characters() { return BIG_CUBES_2() },
       },
       {
         id: 'cubes:1000-10000',
         setId: 'cubes',
         tier: 'big',
         title: 'Billion to Trillion',
-        subtitle: '1B → 1,000,000,000,000',
-        badge: '1K³–10K³',
+        subtitle: '1,000,000,000 → 1,000,000,000,000',
+        badge: '1,000³–10,000³',
         stageTheme: 'synthwave-rain',
         musicStyle: 'cubes-epic3',
-        characters: BIG_CUBES_3.map((s, i, a) => makeCubeChar(s, i, a.length, 0.62, 0.65)),
+        get characters() { return BIG_CUBES_3() },
       },
       {
         id: 'cubes:tiny-tenths',
@@ -604,7 +617,7 @@ export const RAIN_SETS: RainSet[] = [
         badge: '25²–100²',
         stageTheme: 'teal-rain',
         musicStyle: 'cubes-classic',
-        characters: BIG_SQUARES_1.map((s, i, a) => makeSquareChar(s, i, a.length, 0.52)),
+        get characters() { return BIG_SQUARES_1() },
       },
       {
         id: 'squares:200-10000',
@@ -615,15 +628,15 @@ export const RAIN_SETS: RainSet[] = [
         badge: '200²–10K²',
         stageTheme: 'storm-night',
         musicStyle: 'cubes-epic3',
-        characters: BIG_SQUARES_2.map((s, i, a) => makeSquareChar(s, i, a.length, 0.58)),
+        get characters() { return BIG_SQUARES_2() },
       },
       {
         id: 'squares:ratot',
         setId: 'squares',
         tier: 'big',
-        title: 'RATOT Ladder',
+        title: 'Sneeze² milestones',
         subtitle: '16 → 10,000,000,000 (Sneeze²)',
-        badge: '4²–100K²',
+        badge: 'Sneeze² rounds',
         stageTheme: 'synthwave-rain',
         musicStyle: 'synthwave',
         characters: RATOT_SIDES.map((s, i, a) => makeSquareChar(s, i, a.length, 0.34)),
@@ -705,7 +718,7 @@ export const RAIN_SETS: RainSet[] = [
         badge: 'T(25)–T(100)',
         stageTheme: 'storm-night',
         musicStyle: 'cubes-epic3',
-        characters: BIG_STEPS_1.map((k, i, a) => makeStepChar(k, i, a.length, 0.52)),
+        get characters() { return BIG_STEPS_1() },
       },
       {
         id: 'steps:200-10000',
@@ -716,7 +729,7 @@ export const RAIN_SETS: RainSet[] = [
         badge: 'T(200)–T(10K)',
         stageTheme: 'synthwave-rain',
         musicStyle: 'cubes-epic3',
-        characters: BIG_STEPS_2.map((k, i, a) => makeStepChar(k, i, a.length, 0.6)),
+        get characters() { return BIG_STEPS_2() },
       },
       {
         id: 'steps:tiny-tenths',
@@ -817,14 +830,14 @@ export const RAIN_SETS: RainSet[] = [
         badge: '2¹⁰–2³⁰',
         stageTheme: 'storm-night',
         musicStyle: 'synthwave',
-        characters: [10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30].map((e, i, a) => makePowerChar(2, e, i, a.length)),
+        characters: seq(10, 30).map((e, i, a) => makePowerChar(2, e, i, a.length)),
       },
       {
         id: 'powers:tiny-halves',
         setId: 'powers',
         tier: 'tiny',
         title: 'Halving Decimals',
-        subtitle: '1 → 0.0039 · 2⁰ to 2⁻⁸',
+        subtitle: '1 → 0.00390625 · 2⁰ to 2⁻⁸',
         badge: '2⁰→2⁻⁸',
         stageTheme: 'teal-rain',
         musicStyle: 'cubes-rain2',
@@ -846,7 +859,7 @@ export const RAIN_SETS: RainSet[] = [
   {
     id: 'factors',
     title: 'Super Factors',
-    subtitle: 'Highly Composite · 12 to 10,000',
+    subtitle: 'Composite numbers · 12 to 10,000',
     badge: '×÷',
     gradient: ['#10B981', '#0F766E'],
     stageTheme: 'meadow',
@@ -863,7 +876,7 @@ export const RAIN_SETS: RainSet[] = [
         badge: '12–100',
         stageTheme: 'meadow',
         musicStyle: 'squares-funk',
-        characters: SMALL_FACTORS.map((n, i, a) => makeFactorChar(n, i, a.length)),
+        get characters() { return SMALL_FACTORS() },
       },
       {
         id: 'factors:med',
@@ -874,7 +887,7 @@ export const RAIN_SETS: RainSet[] = [
         badge: '120–400',
         stageTheme: 'teal-rain',
         musicStyle: 'cubes-classic',
-        characters: MED_FACTORS.map((n, i, a) => makeFactorChar(n, i, a.length)),
+        get characters() { return MED_FACTORS() },
       },
       {
         id: 'factors:big',
@@ -885,7 +898,7 @@ export const RAIN_SETS: RainSet[] = [
         badge: '500–10K',
         stageTheme: 'storm-night',
         musicStyle: 'cubes-epic3',
-        characters: BIG_FACTORS.map((n, i, a) => makeFactorChar(n, i, a.length)),
+        get characters() { return BIG_FACTORS() },
       },
     ],
   },
@@ -998,20 +1011,6 @@ export const RAIN_SET_BY_ID: Record<RainSetId, RainSet> = Object.fromEntries(
   RAIN_SETS.map((s) => [s.id, s]),
 ) as Record<RainSetId, RainSet>
 
-/** Sample up to `maxLen` evenly spaced integer points from `lo..hi` inclusive. */
-function sampleSpan(lo: number, hi: number, maxLen = 20): number[] {
-  const a = Math.min(lo, hi)
-  const b = Math.max(lo, hi)
-  const count = b - a + 1
-  if (count <= maxLen) return seq(a, b)
-  const out: number[] = []
-  for (let i = 0; i < maxLen; i++) {
-    const v = Math.round(a + (i / (maxLen - 1)) * (b - a))
-    if (out[out.length - 1] !== v) out.push(v)
-  }
-  return out
-}
-
 /** Build a playable RainRange from the Custom Range keypad for any Set. */
 export function buildCustomRange(
   setId: RainSetId,
@@ -1027,7 +1026,7 @@ export function buildCustomRange(
   const hi = clamp(Math.max(rawFrom, rawTo))
   if (!Number.isFinite(lo) || !Number.isFinite(hi)) return null
 
-  const nums = setId === 'cubes' ? seq(lo, hi) : sampleSpan(lo, hi, 20)
+  const nums = seq(lo, hi)
   let characters: RainCharacter[] = []
   let badge = `${fmtVal(lo)}–${fmtVal(hi)}`
 
@@ -1045,18 +1044,12 @@ export function buildCustomRange(
     const maxExp = safeBase === 2 ? 30 : safeBase === 3 ? 19 : safeBase === 5 ? 13 : 12
     const pLo = Math.min(lo, maxExp)
     const pHi = Math.min(hi, maxExp)
-    characters = sampleSpan(pLo, pHi, 20).map((e, i, a) => makePowerChar(safeBase, e, i, a.length))
+    characters = seq(pLo, pHi).map((e, i, a) => makePowerChar(safeBase, e, i, a.length))
     badge = `${safeBase}${toSup(pLo)}–${safeBase}${toSup(pHi)}`
   } else if (setId === 'factors') {
-    // Pick composite numbers in lo..hi
-    const comps = nums.filter((n) => {
-      for (let d = 2; d * d <= n; d++) if (n % d === 0) return true
-      return false
-    })
-    const finalNums = comps.length > 0 ? comps : nums
-    characters = finalNums.map((n, i, a) => makeFactorChar(n, i, a.length))
+    characters = nums.filter(isComposite).map((n, i, a) => makeFactorChar(n, i, a.length))
   } else if (setId === 'rects') {
-    characters = nums.map((r, i, a) => makeRectChar(r, Math.round(r * 1.618) + (r === Math.round(r * 1.618) ? 1 : 0), i, a.length))
+    characters = nums.map((r, i, a) => makeRectChar(r, Math.round(r * (1 + Math.sqrt(5)) / 2), i, a.length))
     badge = `${fmtVal(lo)}×… – ${fmtVal(hi)}×…`
   } else if (setId === 'factorials') {
     characters = nums.map((n, i, a) => makeFactorialChar(n, i, a.length))
@@ -1230,15 +1223,9 @@ export function buildRewardPlaylist(highlightNumber?: number, seed = Date.now())
 } {
   const pick = RAIN_SERIES[Math.abs(Math.floor(seed)) % RAIN_SERIES.length]
   const base = pick.characters
-  const stride = Math.max(1, Math.floor(base.length / 5))
-  const sampled: RainCharacter[] = []
-  for (let i = 0; i < base.length && sampled.length < 5; i += stride) {
-    sampled.push(base[i])
-  }
-  const last = base[base.length - 1]
-  if (sampled[sampled.length - 1]?.value !== last.value) {
-    sampled[sampled.length - 1] = last
-  }
+  // A short celebration is still five consecutive terms of its series.
+  const start = Math.floor(Math.abs(seed) / RAIN_SERIES.length) % Math.max(1, base.length - 4)
+  const excerpt = base.slice(start, start + 5)
 
   if (highlightNumber && Number.isFinite(highlightNumber) && highlightNumber >= 1) {
     const hero = {
@@ -1247,14 +1234,14 @@ export function buildRewardPlaylist(highlightNumber?: number, seed = Date.now())
       naturalChaos: 0.28,
     }
     return {
-      characters: [hero, ...sampled.filter((c) => c.value !== hero.value).slice(0, 5)],
+      characters: [hero, ...excerpt.slice(excerpt[0]?.value === hero.value ? 1 : 0)],
       stageTheme: pick.stageTheme,
       musicStyle: pick.musicStyle,
     }
   }
 
   return {
-    characters: sampled,
+    characters: excerpt,
     stageTheme: pick.stageTheme,
     musicStyle: pick.musicStyle,
   }

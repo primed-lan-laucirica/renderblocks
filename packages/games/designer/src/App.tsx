@@ -3,7 +3,7 @@ import type { GameProps } from '@renderblocks/kernel'
 import { Character } from './Character'
 import { bounds, drawBody } from './draw'
 import { DEFAULT_LOOK, fromDesign, next, surprise, toDesign, type Design, type Look } from './look'
-import { fmt, readout, shapesFor, startSlots, type Shape } from './shapes'
+import { fmt, isLargeCube, readout, shapesFor, startSlots, type Shape } from './shapes'
 
 const sfx = new Map<string, HTMLAudioElement>()
 function play(name: 'pop' | 'whoosh' | 'celebrate', volume = 0.6) {
@@ -99,6 +99,12 @@ function App({ services }: GameProps) {
 
   const current = pick.n === n ? pick : { n, shape: shapes[0], leftovers: startSlots(shapes[0]) }
 
+  const solid = isLargeCube(current.shape)
+  const randomize = () => {
+    const style = surprise()
+    restyle(solid ? { ...style, arms: look.arms, legs: look.legs } : style)
+  }
+
   return (
     <div className="h-dvh flex flex-col bg-gradient-to-b from-sky-100 to-amber-50 text-slate-900 select-none overflow-hidden">
       {/* The number: − and + to step, the keypad for any number at all. */}
@@ -157,12 +163,12 @@ function App({ services }: GameProps) {
 
       {/* Dress him up: each tap is the next style. */}
       <div className="flex items-center justify-center gap-2 sm:gap-3 p-2">
-        {PARTS.map((p) => (
+        {PARTS.filter(p => !solid || (p.part !== 'arms' && p.part !== 'legs')).map((p) => (
           <button key={p.part} type="button" onClick={() => restyle(next(look, p.part))} aria-label={p.label} className="w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-white shadow text-3xl sm:text-4xl active:scale-95 transition-transform">
             {p.emoji}
           </button>
         ))}
-        <button type="button" onClick={() => restyle(surprise())} aria-label="Surprise" className="w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-amber-300 shadow text-3xl sm:text-4xl active:scale-95 transition-transform">
+        <button type="button" onClick={randomize} aria-label="Surprise" className="w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-amber-300 shadow text-3xl sm:text-4xl active:scale-95 transition-transform">
           🎲
         </button>
       </div>
@@ -208,11 +214,11 @@ function ShapeCard({ n, shape, on, onClick }: { n: bigint; shape: Shape; on: boo
     g.setTransform(scale * dpr, 0, 0, -scale * dpr, (w / 2 - ((b.x0 + b.x1) / 2) * scale) * dpr, (h / 2 + ((b.y0 + b.y1) / 2) * scale) * dpr)
     drawBody(g, n, shape, startSlots(shape), scale)
   }, [n, shape])
-  const label = shape.kind === 'steps' ? 'steps' : shape.kind === 'cube' ? `${fmt(shape.cols)} × ${fmt(shape.rows)} × ${fmt(shape.deep ?? shape.cols)}` : `${fmt(shape.cols)} × ${fmt(shape.rows)}${shape.left ? ` + ${fmt(shape.left)}` : ''}`
+  const label = shape.kind === 'steps' ? 'steps' : shape.kind === 'cube' ? `${fmt(n)} = ${fmt(shape.cols)}³` : `${fmt(shape.cols)} × ${fmt(shape.rows)}${shape.left ? ` + ${fmt(shape.left)}` : ''}`
   return (
     <button type="button" onClick={onClick} className={`shrink-0 w-28 landscape:w-full rounded-2xl p-1.5 flex flex-col items-center gap-1 shadow transition-colors ${on ? 'bg-sky-500 text-white' : 'bg-white text-slate-600'}`}>
       <canvas ref={ref} className="w-full h-16 landscape:h-20" />
-      <span className="text-sm font-black tabular-nums truncate max-w-full">{label}</span>
+      <span className={`text-sm font-black tabular-nums max-w-full ${shape.kind === 'cube' ? 'break-words' : 'truncate'}`}>{label}</span>
     </button>
   )
 }

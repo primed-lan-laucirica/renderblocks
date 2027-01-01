@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { bandParts, bands, colourOf, NB_BRIGHT, NB_PALE, wearCountForValue } from './nbColor'
-import { buildCustomRange, characterForNumber, RAIN_SET_BY_ID, RAIN_SETS } from './series'
+import { buildCustomRange, buildRewardPlaylist, characterForNumber, RAIN_SET_BY_ID, RAIN_SETS } from './series'
 
 describe('Cube Raining — Designer place-value colour progression', () => {
   it('colours 512,000 as pale cyan 500k + bright red 10k + pale orange 2k (never all red)', () => {
@@ -55,6 +55,34 @@ describe('Cube Raining — mathematically exact block counts across all 7 sets',
     expect(cubes.every((c, i) => c.value === (i + 1) ** 3 && c.cols === i + 1 &&
       c.rows === c.cols && c.depth === c.cols)).toBe(true)
     expect(cubes.at(-1)?.value).toBe(1_000_000_000_000)
+  })
+
+  it('keeps every term in the large cube presets, square and step runs and custom ranges', () => {
+    for (const family of ['cubes', 'squares', 'steps'] as const) {
+      for (const range of RAIN_SET_BY_ID[family].ranges) {
+        const match = /:(\d+)-(\d+)$/.exec(range.id)
+        if (!match) continue
+        const lo = Number(match[1]), hi = Number(match[2])
+        expect(range.characters).toHaveLength(hi - lo + 1)
+        expect(range.characters.every((c, i) => c.cols === lo + i)).toBe(true)
+      }
+    }
+    const squares = buildCustomRange('squares', 101, 18)!.characters
+    expect(squares.map(c => c.value)).toEqual(Array.from({ length: 84 }, (_, i) => (i + 18) ** 2))
+    const stairs = buildCustomRange('steps', 1, 100)!.characters
+    expect(stairs.map(c => c.value)).toEqual(Array.from({ length: 100 }, (_, i) => (i + 1) * (i + 2) / 2))
+    expect(buildCustomRange('rects', 2, 100)!.characters.map(c => c.rows)).toEqual(Array.from({ length: 99 }, (_, i) => i + 2))
+    expect(buildCustomRange('factors', 13, 13)).toBeNull()
+    expect(buildCustomRange('factors', 10, 20)!.characters.map(c => c.value)).toEqual([10, 12, 14, 15, 16, 18, 20])
+  })
+  it('includes the odd exponents, exact halves, consecutive Fibonacci sides and ordered rewards', () => {
+    const powers = RAIN_SET_BY_ID.powers.ranges
+    expect(powers.find(r => r.id === 'powers:2:10-30')!.characters.map(c => c.value)).toEqual(Array.from({ length: 21 }, (_, i) => 2 ** (10 + i)))
+    expect(buildCustomRange('powers', 0, 30)!.characters.map(c => c.value)).toEqual(Array.from({ length: 31 }, (_, i) => 2 ** i))
+    expect(powers.find(r => r.id === 'powers:tiny-halves')!.characters.at(-1)).toMatchObject({ label: '0.00390625', value: 1 / 256 })
+    const fib = RAIN_SET_BY_ID.rects.ranges.find(r => r.id === 'rects:fib')!.characters
+    expect(fib.every((c, i) => !i || (c.rows === fib[i - 1].cols && c.cols === c.rows + fib[i - 1].rows))).toBe(true)
+    expect(buildRewardPlaylist(undefined, 0).characters.map(c => c.value)).toEqual([1, 8, 27, 64, 125])
   })
 
   it('gives factorials exact block counts (3! = 2×3 = 6, 4! = 4×6 = 24, 5! = 10×12 = 120, 6! = 24×30 = 720)', () => {

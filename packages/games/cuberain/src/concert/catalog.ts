@@ -162,7 +162,7 @@ export const groups = [
     series('factorials', 'Factorials', 0, 18, 5, n => {
       let unit = 1
       for (let i = 2; i < n; i++) unit *= i
-      return term((n || 1) * unit, n + '!', n ? times(unit, n) : '1', (n - 1) + '! × ' + n,
+      return term((n || 1) * unit, n + '!', n ? times(unit, n) : '1', n ? (n - 1) + '! × ' + n : '0! = 1',
         { kind: 'copies', count: n || 1, unit })
     }, n => n + '!'),
     series('fib', 'Fibonacci', 0, 78, 7, n => {
@@ -206,7 +206,7 @@ export const variations = [
     const t = factors(n, '')
     return { ...t, base: t.detail, detail: t.held, held: '1 × ' + label(n) }
   }),
-  series('golden', 'Golden rectangles', 2, LIMIT, 5, n => rectangle(n, Math.round(n * 1.618))),
+  series('golden', 'Golden rectangles', 2, LIMIT, 5, n => rectangle(n, Math.round(n * (1 + Math.sqrt(5)) / 2))),
   series('ladder', 'Fibonacci rectangles', 3, 38, 6, n => rectangle(fib[n], fib[n + 1])),
   series('mixed', 'Giant rectangles', 1, mixed.length, 3, n => {
     const { rows, cols } = mixed[n - 1]

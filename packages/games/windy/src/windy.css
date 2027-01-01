@@ -95,6 +95,7 @@
 }
 .wy-town button { transition: transform .14s ease-out }
 .wy-town .wy-icon { color: #135587; background: linear-gradient(#fff,#ebf8ff) }
+.wy-town .wy-icon.wy-back { display: flex; align-items: center; justify-content: center; width: 82px; height: clamp(40px,6vmin,56px); border-radius: 99px; gap: 6px }
 .wy-stage { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: none }
 .wy-nav { position: absolute; top: var(--edge); left: var(--edge) }
 .wy-weather,.wy-board {

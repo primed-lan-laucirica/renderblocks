@@ -35,8 +35,8 @@ describe('shapes', () => {
     for (const n of [1n, 9n, 16n, 26n, 100n, 10n ** 12n + 1n]) expect(shapesFor(n).some((x) => x.kind === 'cube')).toBe(false)
     // 64 is a square and a cube: both are there.
     expect(shapesFor(64n).map((x) => x.kind)).toEqual(expect.arrayContaining(['square', 'cube']))
-    expect(readout(27n, shapesFor(27n)[1])).toBe('27 = 3 × 3 × 3')
-    expect(readout(125000n, shapesFor(125000n)[1])).toBe('125,000 = 50 × 50 × 50')
+    expect(readout(27n, shapesFor(27n)[1])).toBe('27 = 3³ = 3 × 3 × 3')
+    expect(readout(125000n, shapesFor(125000n)[1])).toBe('125,000 = 50³ = 50 × 50 × 50')
   })
   it('keeps a cube when a design is saved and read back, and still reads designs from before cubes', () => {
     const cube = shapesFor(27n)[1]

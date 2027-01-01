@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { mass, standard } from './characters'
-import { cubeProfile, project } from './projection'
+import { project } from './projection'
 import { initPhysics, riderBounds, Town } from './sim'
 
 beforeAll(async () => {
@@ -30,6 +30,7 @@ describe('the town physics', () => {
         expect(town.active.length).toBeLessThan(200)
         expect(r.rb.isEnabled()).toBe(true)
         expect(riderBounds(r, r.cur).lo).toBeCloseTo(6, 1)
+        expect(r.cur.a).toBeCloseTo(0, 2)
         expect(town.built.has(0)).toBe(true)
       }
       town.setWind(true)
@@ -55,7 +56,6 @@ describe('the town physics', () => {
     t.setWind(false)
     t.step()
     for (const r of t.riders) {
-      const { baseline } = cubeProfile(r.c.shape)
       const k = Number(r.c.shape.cols)
       const origin = r.rb.translation()
       const a = r.rb.rotation()
@@ -63,7 +63,7 @@ describe('the town physics', () => {
       expect(r.cols).toHaveLength(1)
       expect(r.rb.mass() / mass(r.c.n)).toBeCloseTo(1, 4)
       for (const point of [project(k / 2, k / 2, 0), project(k / 2, k, k / 2), project(k, k / 2, k / 2)]) {
-        const dx = point.x * r.geo.scale, dy = (point.y + baseline) * r.geo.scale
+        const dx = point.x * r.geo.scale, dy = point.y * r.geo.scale
         const x = origin.x + dx * Math.cos(a) - dy * Math.sin(a)
         const y = origin.y + dx * Math.sin(a) + dy * Math.cos(a)
         expect(r.cols[0].containsPoint({ x, y })).toBe(true)

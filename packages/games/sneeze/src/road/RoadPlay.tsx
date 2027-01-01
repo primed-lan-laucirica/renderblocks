@@ -687,13 +687,15 @@ export function RoadPlay({
       for (const l of labels) {
         g.font = `800 ${Math.round(l.size)}px Nunito, system-ui, sans-serif`
         const y = l.y - l.size * 0.35
-        const text = written(l.says)
+        const value = written(l.says)
+        const text = stop === 'cubes' && (l.sides || value === '1') ? value + ' = ' + (l.sides ? fmt(Number(l.sides[0])) : '1') + '³' : value
         g.lineJoin = 'round'
         g.lineWidth = Math.max(4, l.size * .19)
         g.strokeStyle = '#ffffffe8'
-        g.strokeText(text, l.x, y)
-        g.fillText(text, l.x, y)
-        const half = g.measureText(text).width / 2 + 12
+        const maxWidth = w * 0.88
+        g.strokeText(text, l.x, y, maxWidth)
+        g.fillText(text, l.x, y, maxWidth)
+        const half = Math.min(maxWidth, g.measureText(text).width) / 2 + 12
         if (l.sides) {
           // Its sides, small, over its number.
           g.font = `800 ${Math.round(Math.max(13, l.size * 0.55))}px Nunito, system-ui, sans-serif`

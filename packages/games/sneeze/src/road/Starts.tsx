@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { Look } from '@renderblocks/designer/look'
-import { bigStartsOf, fmt, MOST, nearStarts, startsOf, typedStart, type ChainId, type Start } from './chains'
+import { bigStartsOf, fmt, MOST, nearStarts, pageContaining, sequenceKeys, startPage, startsOf, typedStart, type ChainId, type Start } from './chains'
 import { Picture } from './Road'
 import { NAMES, stageOf, STAGES, WINDOWS } from './windows'
 
@@ -15,7 +15,8 @@ function Card({ start, on, lookFor, onPick }: { start: Start; on: boolean; lookF
       <span className="font-black tabular-nums leading-tight whitespace-nowrap" style={{ fontSize: start.title.length <= 9 ? 24 : start.title.length <= 13 ? 17 : 13.5 }}>
         {start.title}
       </span>
-      <span className="font-bold tabular-nums text-slate-400 leading-none h-4 whitespace-nowrap" style={{ fontSize: start.sub.length <= 16 ? 14 : start.sub.length <= 21 ? 11 : 9.5 }}>
+      {start.shape.deep && <span className="font-black text-orange-700 leading-tight">= {fmt(start.shape.length)}³</span>}
+      <span className="font-bold tabular-nums text-slate-600 leading-none h-4 whitespace-nowrap" style={{ fontSize: start.sub.length <= 16 ? 14 : start.sub.length <= 21 ? 11 : 9.5 }}>
         {start.sub}
       </span>
     </button>
@@ -98,6 +99,13 @@ function Keypad({ stop, onDone }: { stop: ChainId; onDone: (key: number | null) 
 export function Starts({ stop, starred, guess, last, lookFor, onGuess, onPick, onBack }: { stop: ChainId; starred: boolean; guess: boolean; /** The number he started from last time. */ last: number | null; lookFor: (n: bigint) => Look; onGuess: (on: boolean) => void; onPick: (n: number) => void; onBack: () => void }) {
   const colour = STAGES[stageOf(stop)].colour
   const [keypad, setKeypad] = useState(false)
+  const keys = useMemo(() => sequenceKeys(stop), [stop])
+  const [index, setIndex] = useState(() => pageContaining(keys, last))
+  const [examples, setExamples] = useState(false)
+  const showExamples = !keys.length || examples
+  const { page, pages, starts } = useMemo(() => startPage(stop, keys, index), [stop, keys, index])
+  const title = (s: Start) => stop === 'cubes' ? fmt(s.shape.length) + '³' : stop === 'corner' ? fmt(s.shape.length) + '²' : s.title
+  const card = (s: Start) => <Card key={s.key} start={s} on={s.key === last} lookFor={lookFor} onPick={() => onPick(s.key)} />
   return (
     <div className="sn-select h-dvh flex flex-col bg-gradient-to-b from-orange-100 to-amber-50 text-slate-900 select-none">
       <div className="flex items-center gap-2 p-2">
@@ -116,30 +124,47 @@ export function Starts({ stop, starred, guess, last, lookFor, onGuess, onPick, o
         <button
           type="button"
           onClick={() => onGuess(!guess)}
-          className={`h-14 px-4 rounded-2xl shadow font-black text-lg ${guess ? 'bg-sky-500 text-white' : 'bg-white text-slate-500'}`}
+          className={`h-11 px-3 rounded-2xl shadow font-black ${guess ? 'bg-sky-500 text-white' : 'bg-white text-slate-500'}`}
           aria-label={guess ? 'Guess first: on' : 'Guess first: off'}
         >
           🤔 = ? {guess ? 'On' : 'Off'}
         </button>
+        {keys.length > 0 && (['All ' + fmt(keys.length), 'Examples'] as const).map((name, i) =>
+          <button key={name} type="button" aria-pressed={examples === (i === 1)}
+            className="h-11 px-3 font-black rounded-2xl shadow bg-white aria-pressed:bg-orange-600 aria-pressed:text-white"
+            onClick={() => { setExamples(i === 1); if (!i) setIndex(0) }}>{name}</button>)}
+        <button type="button" data-keypad onClick={() => setKeypad(true)}
+          className="h-11 px-3 rounded-2xl bg-white shadow font-black text-orange-700 active:scale-95">
+          {ANY[stop]} 🔢
+        </button>
       </div>
-      <div className="flex-1 min-h-0 overflow-y-auto px-3 pb-6">
+      {!showExamples && (
+        <div className="mx-3 mb-2 px-1 flex items-center gap-3 bg-white shadow rounded-2xl font-black">
+          <button type="button" aria-label="Previous numbers" className="w-11 h-11 text-3xl text-orange-700 disabled:opacity-25"
+            disabled={!page} onClick={() => setIndex(page - 1)}>‹</button>
+          <div className="flex-1 min-w-0 text-center tabular-nums">
+            <div className="flex justify-center items-center gap-3 leading-tight">
+              <b>{title(starts[0])} – {title(starts[starts.length - 1])}</b>
+              <small className="text-slate-500">{fmt(page + 1)} / {fmt(pages)}</small>
+            </div>
+            <input type="range" aria-label="Number pages" min={1} max={pages} step={1} value={page + 1}
+              className="block w-full h-6 accent-orange-600 touch-none" onChange={e => setIndex(Number(e.target.value) - 1)} />
+          </div>
+          <button type="button" aria-label="Next numbers" className="w-11 h-11 text-3xl text-orange-700 disabled:opacity-25"
+            disabled={page + 1 === pages} onClick={() => setIndex(page + 1)}>›</button>
+        </div>
+      )}
+      <div className="flex-1 min-h-0 overflow-y-auto px-3 pb-6" key={showExamples ? 'examples' : page}>
+        {showExamples && <h2 className="font-black text-slate-600 text-lg px-1 pb-2">Examples</h2>}
         <div className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-3">
-          {startsOf(stop).map((s) => (
-            <Card key={s.key} start={s} on={s.key === last} lookFor={lookFor} onPick={() => onPick(s.key)} />
-          ))}
+          {(showExamples ? startsOf(stop) : starts).map(card)}
         </div>
-        {/* The big ones, in round numbers, as Sneeze²'s Rounds are; and any number of the chain's own, typed (Lan, Nov 13). */}
-        <h2 className="font-black text-slate-600 text-lg px-1 pt-4 pb-2">Bigger</h2>
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-3" data-big>
-          {bigStartsOf(stop).map((s) => (
-            <Card key={s.key} start={s} on={s.key === last} lookFor={lookFor} onPick={() => onPick(s.key)} />
-          ))}
-        </div>
-        <div className="pt-4">
-          <button type="button" data-keypad onClick={() => setKeypad(true)} className="h-14 px-5 rounded-2xl bg-white shadow font-black text-lg text-orange-700 active:scale-95 transition-transform">
-            {ANY[stop]} 🔢
-          </button>
-        </div>
+        {showExamples && <>
+          <h2 className="font-black text-slate-600 text-lg px-1 pt-4 pb-2">Bigger examples</h2>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-3" data-big>
+            {bigStartsOf(stop).map(card)}
+          </div>
+        </>}
       </div>
       {keypad && (
         <Keypad

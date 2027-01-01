@@ -624,6 +624,41 @@ export function nearStarts(chain: ChainId, n: number): Start[] {
   return found.filter((s): s is Start => !!s && s.key !== n)
 }
 
+/** The picker lists every valid starting number. Store just keys here.
+ * A 10,000³ start alone has 10,000 columns, so only build the visible
+ * cards. One is the end of a split, hence the first splittable side is 2. */
+export function sequenceKeys(chain: ChainId): number[] {
+  const range = (lo: number, hi: number) => Array.from({ length: hi - lo + 1 }, (_, i) => lo + i)
+  switch (chain) {
+    case 'corner': return range(2, MAX_SIDE).map(k => k * k)
+    case 'cubes': return range(2, MAX_SIDE).map(k => k ** 3)
+    case 'steps': return range(2, MAX_SIDE).map(triangle)
+    case 'sums': return range(2, MOST.sums)
+    case 'factors': return range(4, MOST.factors).filter(n => factorsOf('factors', n).length > 0)
+    case 'powers': {
+      const powers = new Set<number>()
+      for (let base = 2; base <= MOST_COPIES; base++) {
+        for (let v = base * base; v <= MOST.powers; v *= base) powers.add(v)
+      }
+      return [...powers].sort((a, b) => a - b)
+    }
+    // These are two independent sides, not a sequence of scalar values.
+    case 'rect': case 'table': return []
+  }
+}
+
+const PAGE_SIZE = 20
+export function startPage(chain: ChainId, keys: number[], index: number) {
+  const pages = Math.ceil(keys.length / PAGE_SIZE)
+  const page = Math.max(0, Math.min(pages - 1, Math.trunc(index)))
+  const starts = keys.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map(n => startOf(chain, n))
+  return { page, pages, starts }
+}
+
+export function pageContaining(keys: number[], key: number | null) {
+  return key === null ? 0 : Math.max(0, Math.floor(keys.indexOf(key) / PAGE_SIZE))
+}
+
 /** What a remembered key starts: one of the cards, or a number he typed; else the chain's first. */
 export function startOf(chain: ChainId, key: number): Start {
   const card = [...STARTS[chain], ...BIG[chain]].find((s) => s.key === key)

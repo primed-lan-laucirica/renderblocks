@@ -7,7 +7,7 @@
  * from the front and a little above and to the right: its front face flat,
  * as any other shape, and its top and side going back.
  */
-import { bandColour, bands, cellOf, slots, type Band, type Shape } from './shapes'
+import { bandColour, bands, cellOf, isLargeCube, slots, type Band, type Shape } from './shapes'
 import type { Look } from './look'
 
 /** Characters with at most this many blocks are drawn block by block. */
@@ -56,7 +56,10 @@ function block(ctx: CanvasRenderingContext2D, x: number, y: number, fill: string
 
 /** Index ranges of one band, split into its rainbow parts for a 7. */
 function bandParts(b: Band): { start: bigint; count: bigint; fill: string; edge: string | null }[] {
-  if (b.digit !== 7 || b.place === 0) {
+  if (b.place === 0 && (b.digit === 7 || b.digit === 9)) {
+    return Array.from({ length: b.digit }, (_, j) => ({ start: b.start + BigInt(j), count: 1n, ...bandColour(b, 0, j) }))
+  }
+  if (b.digit !== 7) {
     const c = bandColour(b, 0)
     return [{ start: b.start, count: b.count, ...c }]
   }
@@ -116,7 +119,7 @@ function drawCube(ctx: CanvasRenderingContext2D, n: bigint, s: Shape, px: number
   const k = Number(s.cols)
   const o = LAYER
   const D = k * o
-  if (n <= BigInt(PER_BLOCK)) {
+  if (!isLargeCube(s)) {
     const at = (col: number, row: number, layer: number) => {
       const i = BigInt(row * k * k + layer * k + col)
       const b = bs.find((x) => i < x.start + x.count) ?? bs[bs.length - 1]
@@ -136,32 +139,44 @@ function drawCube(ctx: CanvasRenderingContext2D, n: bigint, s: Shape, px: number
       }
     return
   }
-  // A big cube, in bands of colour. The front and the side show the first row of each slab, so a slab is the
-  // colour its first block is; the top shows the top slab, whose rows go back, so it is banded from front to back.
-  const slab = s.cols * s.cols
-  const ceil = (a: bigint, b: bigint) => Number((a + b - 1n) / b)
-  const topStart = slab * (s.cols - 1n)
-  for (const b of bs)
-    for (const part of bandParts(b)) {
-      const end = part.start + part.count
-      const y0 = ceil(part.start, slab)
-      const y1 = Math.min(k, ceil(end, slab))
-      if (y1 > y0) {
-        ctx.fillStyle = part.fill
-        ctx.fillRect(0, y0, k, y1 - y0)
-        slant(ctx, [[k, y0], [k + D, y0 + D], [k + D, y1 + D], [k, y1]], shade(part.fill, 0.78), px, false)
-      }
-      if (end > topStart) {
-        const from = part.start > topStart ? part.start - topStart : 0n
-        const l0 = ceil(from, s.cols) * o
-        const l1 = Math.min(k, ceil(end - topStart, s.cols)) * o
-        if (l1 > l0) slant(ctx, [[l0, k + l0], [k + l0, k + l0], [k + l1, k + l1], [l1, k + l1]], shade(part.fill, 1.22), px, false)
-      }
+  // Project each place-value band onto the three visible faces. Counting
+  // visible cells before an index preserves partial rows and the very last
+  // unit on top, even when a side contains ten thousand cells.
+  const side = s.cols
+  const slab = side * side
+  const topStart = slab * (side - 1n)
+  const front = (i: bigint) => (i / slab) * side + (i % slab < side ? i % slab : side)
+  const right = (i: bigint) => i / side
+  const top = (i: bigint) => i > topStart ? i - topStart : 0n
+  const parts = bs.flatMap(bandParts)
+  function paintFace(prefix: (i: bigint) => bigint, light: number) {
+    for (const part of parts) {
+      const start = prefix(part.start)
+      const count = prefix(part.start + part.count) - start
+      if (!count) continue
+      ctx.fillStyle = light === 1 ? part.fill : shade(part.fill, light)
+      for (const r of runRects(start, count, side)) ctx.fillRect(r.x, r.y, r.w, r.h)
     }
+  }
+  ctx.save()
+  ctx.transform(1, 0, o, o, 0, k)
+  paintFace(top, 1.22)
+  ctx.restore()
+  ctx.save()
+  ctx.transform(o, o, 0, 1, k, 0)
+  paintFace(right, 0.78)
+  ctx.restore()
+  paintFace(front, 1)
+  const light = ctx.createLinearGradient(0, k, k * 0.25, 0)
+  light.addColorStop(0, 'rgba(255,255,255,0.16)')
+  light.addColorStop(0.48, 'rgba(255,255,255,0)')
+  light.addColorStop(1, 'rgba(15,26,59,0.10)')
+  ctx.fillStyle = light
+  ctx.fillRect(0, 0, k, k)
   ctx.lineJoin = 'round'
-  if (px >= 4) {
-    ctx.lineWidth = 1.2 / px
-    ctx.strokeStyle = `rgba(0,0,0,${Math.min(0.25, (px - 4) / 40)})`
+  if (px >= 2.1) {
+    ctx.lineWidth = Math.min(0.15, 1 / px)
+    ctx.strokeStyle = `rgba(23,38,73,${Math.min(0.29, (px - 2) / 8)})`
     ctx.beginPath()
     for (let i = 1; i < k; i++) {
       // The front's lines, and each carried on over the top or along the side.
@@ -365,7 +380,7 @@ function eye(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, sty
   }
 }
 
-function mouth(ctx: CanvasRenderingContext2D, x: number, y: number, u: number, style: Look['mouth']) {
+function mouth(ctx: CanvasRenderingContext2D, x: number, y: number, u: number, style: Look['mouth'], contrast = false) {
   const w = 0.3 * u
   const lw = 0.055 * u
   ctx.beginPath()
@@ -407,6 +422,7 @@ function mouth(ctx: CanvasRenderingContext2D, x: number, y: number, u: number, s
   // The lopsided Numberblocks smile.
   ctx.moveTo(x - w * 0.85, y + w * 0.2)
   ctx.quadraticCurveTo(x - w * 0.05, y - w * 0.75, x + w * 0.8, y + w * 0.05)
+  if (contrast) line(ctx, lw * 1.75, 'rgba(255,255,255,0.68)')
   line(ctx, lw, INK)
 }
 
@@ -498,7 +514,7 @@ function colourAt(n: bigint, s: Shape, col: number, row: number, bs: Band[]): st
   return bandColour(b, Number(j / 10n ** BigInt(b.place)), Number(j)).fill
 }
 
-/** Face on the top row, arms on the sides, legs underneath, hat on top. `wave` (0–1) lifts the arms for a jump. */
+/** Center a cube’s expression on the front plane. Flat arrangements keep the face near the top. `wave` (0–1) lifts the arms for a jump. */
 export function drawFeatures(ctx: CanvasRenderingContext2D, n: bigint, s: Shape, leftovers: number[], look: Look, wave = 0) {
   const { w, h } = bodySize(s)
   const u = featureUnit(s)
@@ -515,30 +531,33 @@ export function drawFeatures(ctx: CanvasRenderingContext2D, n: bigint, s: Shape,
   const fx = faceOnTop ? (Math.min(...topCols) + Math.max(...topCols) + 1) / 2 : s.kind === 'steps' ? w - 0.5 : w / 2
   const faceW = faceOnTop ? Math.max(...topCols) - Math.min(...topCols) + 1 : s.kind === 'steps' ? 1 : w
   // Faces fill most of their blocks, as in the show: bigger on bigger characters, never wider than the blocks they sit on.
-  const fu = Math.min(Math.max(1, 0.3 * Math.min(w, Math.max(1, h))), Math.max(1, 0.9 * faceW))
+  const cube = s.kind === 'cube'
+  const fu = cube ? Math.max(1, w * 0.4) : Math.min(Math.max(1, 0.3 * Math.min(w, Math.max(1, h))), Math.max(1, 0.9 * faceW))
   const faceRowTop = faceOnTop ? h + 1 : h
-  const fy = faceRowTop - Math.min(0.5, fu * 0.45) - (fu > 1 ? fu * 0.15 : 0)
+  const fy = cube ? h * 0.54 : faceRowTop - Math.min(0.5, fu * 0.45) - (fu > 1 ? fu * 0.15 : 0)
   // Limbs in the units colour (Fourteen's are green, Ten's red), as numbers over ten have them in the show.
   const last = bs[bs.length - 1]
   const unitsColour = (() => {
     const c = bandColour(last, last.digit === 7 ? 6 : 0, Number(last.count) - 1)
     return last.place === 0 ? c.fill : (c.edge ?? c.fill)
   })()
-  const topRow = Math.max(0, Math.floor(h) - 1)
+  const topRow = Math.max(0, cube ? Math.floor(fy) : Math.floor(h) - 1)
   const skin = faceOnTop ? unitsColour : colourAt(n, s, Math.floor(fx), topRow, bs)
   // Arms: stubby, a darker shade of the block they come from, round mitten hands.
-  if (look.arms !== 'none') {
-    const ay = Math.max(u * 0.5, h * 0.6)
+  const limbs = !isLargeCube(s)
+  if (limbs && look.arms !== 'none') {
+    const ay = cube ? h * 0.34 : Math.max(u * 0.5, h * 0.6)
     const len = (look.arms === 'long' ? 1.15 : 0.7) * u
     for (const side of [-1, 1]) {
       const colour = shade(unitsColour, 0.8)
-      // (A cube's right arm comes from the middle of its side, which goes back.)
-      const back = side > 0 ? depthOf(s) / 2 : 0
+      // Both shoulders are halfway back. The far arm is occluded up
+      // to the left edge, with equal reach beyond each silhouette.
+      const back = depthOf(s) / 2
       const x0 = side < 0 ? -leftSide : (s.kind === 'steps' ? w : w + rightSide) + back
       const y0 = (s.kind === 'steps' && side < 0 ? Math.min(ay, 0.6) : ay) + back
       const lift = look.arms === 'up' ? 1.05 : look.arms === 'wave' && side > 0 ? 0.95 : 0.3
       const a = lift + wave * 0.7
-      const hx = x0 + side * len * Math.cos(a)
+      const hx = x0 + side * len * Math.cos(a) + (side > 0 ? back : 0)
       const hy = y0 + len * Math.sin(a)
       ctx.beginPath()
       ctx.moveTo(x0, y0)
@@ -551,9 +570,12 @@ export function drawFeatures(ctx: CanvasRenderingContext2D, n: bigint, s: Shape,
     }
   }
   // Legs: short stubs with rounded feet, in the bottom blocks' darker shade.
-  if (look.legs !== 'none') {
+  if (limbs && look.legs !== 'none') {
     const len = (look.legs === 'long' ? 0.85 : 0.45) * u
-    const spots = w <= 1 ? [0.3, 0.7] : [w * 0.3, w * 0.7]
+    // The body hides the tops of the legs. Offset both feet a little
+    // toward the centre of the footprint, keeping them below the base.
+    const inset = depthOf(s) * 0.22
+    const spots = [w * 0.3 + inset, w * 0.7 + inset]
     for (const x of spots) {
       const colour = shade(unitsColour, 0.75)
       ctx.beginPath()
@@ -573,12 +595,12 @@ export function drawFeatures(ctx: CanvasRenderingContext2D, n: bigint, s: Shape,
     eye(ctx, fx - r * 1.3, fy + r * 0.3, r, look.eyes, true, skin)
     eye(ctx, fx + r * 1.3, fy + r * 0.3, r, look.eyes, false, skin)
   }
-  mouth(ctx, fx, fy - r * 1.45, fu, look.mouth)
+  mouth(ctx, fx, fy - r * 1.45, fu, look.mouth, !limbs)
   // Hat on whatever is highest above the face.
   if (look.hat !== 'none') {
     const above = !faceOnTop && occupied.some((c) => c.row >= h && Math.abs(c.col + 0.5 - fx) < 0.6) ? 1 : 0
     // (On a cube it sits in the middle of the top.)
-    hat(ctx, fx + depthOf(s) / 2, faceRowTop + above + depthOf(s) / 2, Math.max(u, fu), look.hat)
+    hat(ctx, fx + depthOf(s) / 2, faceRowTop + above + depthOf(s) / 2, cube ? Math.max(1, w * 0.3) : Math.max(u, fu), look.hat)
   }
 }
 

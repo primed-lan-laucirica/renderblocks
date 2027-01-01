@@ -6,7 +6,7 @@
  * and heavier the bigger its number.
  */
 import { cubeShape, cubeSide, draggable, firstShape, fmt, slots, startSlots, type Shape } from '@renderblocks/designer/shapes'
-import { DEFAULT_LOOK, fromDesign, type Design, type Look } from '@renderblocks/designer/look'
+import { DEFAULT_LOOK, fromDesign, visibleLook, type Design, type Look } from '@renderblocks/designer/look'
 import { cubeProfile, type Point } from './projection'
 
 export interface Character {
@@ -37,7 +37,7 @@ export function standard(n: bigint): Character {
   else if (n <= 10n) shape = v === 4 ? sh('square', 2, 2) : v === 9 ? sh('square', 3, 3) : v === 6 || v === 10 ? sh('rectangle', 2, v / 2) : sh('tower', 1, v)
   else if (n <= 20n) shape = sh('pairs', 2, Math.floor(v / 2), v % 2)
   else shape = firstShape(n)
-  return { key: `n-${n}`, n, shape, leftovers: startSlots(shape), look: DEFAULT_LOOK, mine: false }
+  return { key: `n-${n}`, n, shape, leftovers: startSlots(shape), look: visibleLook(shape, DEFAULT_LOOK), mine: false }
 }
 
 /** Keep the numeral together with the side length, even at 10,000³. */
@@ -66,7 +66,7 @@ export function fromShared(raw: string | null): Character[] {
     return Object.values(designs)
       .map((d) => fromDesign(d))
       .filter((d): d is NonNullable<typeof d> => d !== null)
-      .map((d) => ({ key: `mine-${d.n}`, n: d.n, shape: d.shape, leftovers: d.leftovers, look: d.look, mine: true }))
+      .map((d) => ({ key: `mine-${d.n}`, n: d.n, shape: d.shape, leftovers: d.leftovers, look: visibleLook(d.shape, d.look), mine: true }))
   } catch {
     return []
   }
